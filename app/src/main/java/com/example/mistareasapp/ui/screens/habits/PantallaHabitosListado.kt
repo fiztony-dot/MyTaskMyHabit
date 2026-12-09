@@ -613,10 +613,13 @@ fun DialogoLimiteMaximoFecha(
     val unidad = habito.unidad ?: ""
     val registrado = historial?.valorProgresoDecimal ?: 0.0
 
+    // Modo: añadir cantidad al acumulado del día  vs.  reemplazar el total del día
+    var modoEdicion by remember { mutableStateOf(false) }
     var textoValor by remember { mutableStateOf("") }
     var tipoBebida by remember { mutableStateOf(TipoBebidaUBE.CERVEZA_SIDRA) }
     var textoMl by remember { mutableStateOf("") }
     var expandidoBebida by remember { mutableStateOf(false) }
+    var mostrarConfirmEliminar by remember { mutableStateOf(false) }
 
     val valorDecimal = textoValor.replace(",", ".").toDoubleOrNull() ?: 0.0
     val mlDecimal = textoMl.replace(",", ".").toDoubleOrNull() ?: 0.0
@@ -637,17 +640,38 @@ fun DialogoLimiteMaximoFecha(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    "Límite: $limStr $unidad".trim(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                val limStr2 = if (limiteMaximo == limiteMaximo.toLong().toDouble()) limiteMaximo.toLong().toString() else "%.1f".format(limiteMaximo)
+
+                // Selector modo Añadir / Editar total
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !modoEdicion,
+                        onClick = { modoEdicion = false; textoValor = "" },
+                        label = { Text("Añadir", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = modoEdicion,
+                        onClick = {
+                            modoEdicion = true
+                            textoValor = if (registrado == registrado.toLong().toDouble())
+                                registrado.toLong().toString()
+                            else "%.1f".format(registrado)
+                        },
+                        label = { Text("Editar total", fontSize = 12.sp) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Acumulado vs límite
+                val limStr2 = limStr
                 val regStr = if (registrado == registrado.toLong().toDouble()) registrado.toLong().toString() else "%.1f".format(registrado)
                 val pct = if (limiteMaximo > 0) (registrado / limiteMaximo).toFloat().coerceIn(0f, 1f) else 0f
                 val colorBarra = if (registrado > limiteMaximo) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 Text(
-                    "Acumulado hoy: $regStr / $limStr2 $unidad".trim(),
+                    "Acumulado: $regStr / $limStr2 $unidad".trim(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -656,7 +680,9 @@ fun DialogoLimiteMaximoFecha(
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                     color = colorBarra
                 )
+
                 HorizontalDivider()
+
                 // UBE converter
                 if (habito.ubeActivo) {
                     Text("Convertir a UBE", style = MaterialTheme.typography.labelMedium)
@@ -692,16 +718,22 @@ fun DialogoLimiteMaximoFecha(
                     }
                     HorizontalDivider()
                 }
+
                 // Campo valor
-                Text("Cantidad ($unidad)".trim(), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (modoEdicion) "Total del día ($unidad)".trim() else "Cantidad a añadir ($unidad)".trim(),
+                    style = MaterialTheme.typography.labelMedium
+                )
                 OutlinedTextField(
                     value = textoValor,
                     onValueChange = { textoValor = it },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true, placeholder = { Text("0") },
+                    singleLine = true,
+                    placeholder = { Text(if (modoEdicion) regStr else "0") },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                 )
+
                 // Botones rápidos suma
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0.5, 1.0, 2.0, 5.0).forEach { v ->
@@ -714,6 +746,7 @@ fun DialogoLimiteMaximoFecha(
                         ) { Text("+${if (v == v.toLong().toDouble()) v.toLong() else v}", fontSize = 12.sp) }
                     }
                 }
+
                 // Botones rápidos resta
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0.5, 1.0, 2.0, 5.0).forEach { v ->
@@ -726,19 +759,59 @@ fun DialogoLimiteMaximoFecha(
                         ) { Text("-${if (v == v.toLong().toDouble()) v.toLong() else v}", fontSize = 12.sp) }
                     }
                 }
+
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                     Button(
                         onClick = {
-                            if (valorDecimal > 0) {
+                            if (modoEdicion) {
+                                // Reemplazar el total del día (permite cualquier valor ≥ 0)
+                                viewModel.establecerTotalLimiteMaximo(habito, historial, valorDecimal, fecha)
+                            } else if (valorDecimal != 0.0) {
+                                // Sumar al acumulado del día
                                 viewModel.registrarLimiteMaximo(habito, historial, valorDecimal, fecha)
                             }
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f), enabled = valorDecimal > 0
+                        modifier = Modifier.weight(1f),
+                        enabled = modoEdicion || valorDecimal != 0.0
                     ) { Text("Guardar") }
+                }
+
+                // Eliminar registro del día (solo si existe historial)
+                if (historial != null) {
+                    TextButton(
+                        onClick = { mostrarConfirmEliminar = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Eliminar registro del día", fontSize = 12.sp)
+                    }
                 }
             }
         }
+    }
+
+    if (mostrarConfirmEliminar && historial != null) {
+        AlertDialog(
+            onDismissRequest = { mostrarConfirmEliminar = false },
+            title = { Text("Eliminar registro") },
+            text = { Text("¿Eliminar el registro del ${fecha.dayOfMonth}/${fecha.monthValue} para '${habito.nombre}'?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.eliminarRegistroDia(historial)
+                        mostrarConfirmEliminar = false
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Eliminar") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { mostrarConfirmEliminar = false }) { Text("Cancelar") }
+            }
+        )
     }
 }
