@@ -21,7 +21,7 @@ enum class TipoVistaHabitos { FLASH, LISTADO, ESTADISTICAS }
 
 class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
 
-    var vistaActual by mutableStateOf(TipoVistaHabitos.FLASH)
+    var vistaActual by mutableStateOf(TipoVistaHabitos.LISTADO)
         private set
 
     fun cambiarVista(nuevaVista: TipoVistaHabitos) {
