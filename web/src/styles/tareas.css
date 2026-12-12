@@ -110,7 +110,7 @@
 
 /* ── Sección colapsable ── */
 .t-section {
-  margin: 0 0.5rem 0.75rem;
+  margin: 0 0.75rem 0.75rem;
 }
 .t-section-header {
   display: flex;
@@ -423,7 +423,7 @@
 }
 @media (max-width: 480px) {
   .t-page { max-width: 100%; }
-  .t-section { margin: 0 0.25rem 0.375rem; }
+  .t-section { margin: 0 0.75rem 0.5rem; }
   .m-row { grid-template-columns: 1fr; }
   .ti-titulo { white-space: normal; }
 }

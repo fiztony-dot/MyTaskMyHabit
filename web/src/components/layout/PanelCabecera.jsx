@@ -27,7 +27,9 @@ export default function PanelCabecera({
       <div className="panel-header-title-wrap">
         <h1 className="panel-header-title">{titulo}</h1>
         {count != null && (
-          <span className="panel-header-count">{count} tarea{count !== 1 ? 's' : ''}</span>
+          <span className="panel-header-count">
+            {count}<span className="panel-header-count-unit">&nbsp;{count !== 1 ? 'tareas' : 'tarea'}</span>
+          </span>
         )}
       </div>
 
