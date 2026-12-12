@@ -1226,6 +1226,57 @@ async function handleDeleteAdjunto(request, env, tareaIdRaw, adjuntoIdRaw) {
 
 // ── Handlers de lugares ────────────────────────────────────────────────────────
 
+async function handleBuscarLugar(request, env) {
+  const auth = await requireAuth(request, env)
+  if (auth.error) return auth.error
+
+  const url = new URL(request.url)
+  const q = (url.searchParams.get('q') || '').trim()
+  if (q.length < 2) return json({ data: [] })
+
+  const nominatimUrl = new URL('https://nominatim.openstreetmap.org/search')
+  nominatimUrl.searchParams.set('q', q)
+  nominatimUrl.searchParams.set('format', 'json')
+  nominatimUrl.searchParams.set('limit', '5')
+  nominatimUrl.searchParams.set('addressdetails', '1')
+  nominatimUrl.searchParams.set('accept-language', 'es')
+
+  let resp
+  try {
+    resp = await fetch(nominatimUrl.toString(), {
+      headers: { 'User-Agent': 'MyTaskMyHabit/1.0 (mytaskmyhabitpwa.pages.dev)' }
+    })
+  } catch {
+    return json({ error: 'Error de red al buscar lugar' }, 502)
+  }
+
+  if (!resp.ok) return json({ error: 'Error del servicio de geocodificación' }, 502)
+
+  let resultados
+  try { resultados = await resp.json() } catch { return json({ data: [] }) }
+
+  const data = (resultados || []).slice(0, 5).map(r => {
+    const addr = r.address || {}
+    const nombre = addr.amenity || addr.tourism || addr.historic || addr.natural ||
+                   addr.city || addr.town || addr.village || addr.county ||
+                   addr.municipality || r.name || (r.display_name || '').split(',')[0].trim()
+    const region = addr.state || addr.region || addr.county || null
+    const pais_codigo = (addr.country_code || '').toUpperCase()
+    const pais_nombre = addr.country || pais_codigo
+    return {
+      nombre,
+      region,
+      pais_nombre,
+      pais_codigo,
+      lat: parseFloat(r.lat),
+      lng:  parseFloat(r.lon),
+      display: [nombre, region, pais_nombre].filter(Boolean).join(', '),
+    }
+  })
+
+  return json({ data })
+}
+
 async function handleGetLugares(request, env) {
   const auth = await requireAuth(request, env)
   if (auth.error) return auth.error
@@ -1248,16 +1299,23 @@ async function handlePostLugar(request, env) {
 
   let body
   try { body = await request.json() } catch { body = {} }
-  const { nombre, pais_codigo, pais_nombre, anio, lat, lng, etiqueta, notas } = body || {}
+  const { nombre, pais_codigo, pais_nombre, lat, lng, etiqueta, notas, fecha_visita } = body || {}
+  let { anio } = body || {}
+
+  // Derivar anio de fecha_visita si se proporciona
+  if (fecha_visita && /^\d{4}-\d{2}-\d{2}$/.test(fecha_visita)) {
+    anio = parseInt(fecha_visita.substring(0, 4), 10)
+  }
 
   if (!nombre || !pais_codigo || !pais_nombre || !anio) {
-    return json({ error: 'Se requieren nombre, pais_codigo, pais_nombre y anio' }, 400)
+    return json({ error: 'Se requieren nombre, pais_codigo, pais_nombre y fecha de visita' }, 400)
   }
   if (typeof anio !== 'number' || anio < 1900 || anio > 2100) {
-    return json({ error: 'anio debe ser un número entre 1900 y 2100' }, 400)
+    return json({ error: 'El año de visita debe estar entre 1900 y 2100' }, 400)
   }
 
   const nuevo = { usuario_id: usuarioId, nombre, pais_codigo, pais_nombre, anio }
+  if (fecha_visita) nuevo.fecha_visita = fecha_visita
   if (lat != null) nuevo.lat = lat
   if (lng != null) nuevo.lng = lng
   if (etiqueta) nuevo.etiqueta = etiqueta
@@ -1279,17 +1337,23 @@ async function handlePutLugar(request, env, lugarId) {
 
   let body
   try { body = await request.json() } catch { body = {} }
-  const { nombre, pais_codigo, pais_nombre, anio, lat, lng, etiqueta, notas } = body || {}
+  const { nombre, pais_codigo, pais_nombre, lat, lng, etiqueta, notas, fecha_visita } = body || {}
+  let { anio } = body || {}
+
+  if (fecha_visita && /^\d{4}-\d{2}-\d{2}$/.test(fecha_visita)) {
+    anio = parseInt(fecha_visita.substring(0, 4), 10)
+  }
 
   if (!nombre || !pais_codigo || !pais_nombre || !anio) {
-    return json({ error: 'Se requieren nombre, pais_codigo, pais_nombre y anio' }, 400)
+    return json({ error: 'Se requieren nombre, pais_codigo, pais_nombre y fecha de visita' }, 400)
   }
   if (typeof anio !== 'number' || anio < 1900 || anio > 2100) {
-    return json({ error: 'anio debe ser un número entre 1900 y 2100' }, 400)
+    return json({ error: 'El año de visita debe estar entre 1900 y 2100' }, 400)
   }
 
   const campos = {
     nombre, pais_codigo, pais_nombre, anio,
+    fecha_visita: fecha_visita || null,
     lat: lat ?? null, lng: lng ?? null,
     etiqueta: etiqueta ?? null, notas: notas ?? null,
   }
@@ -1796,9 +1860,10 @@ async function dispatch(request, env, ctx) {
   }
 
   // Lugares
+  if (pathname === '/api/lugares/buscar' && method === 'GET') return handleBuscarLugar(request, env)
   if (pathname === '/api/lugares' && method === 'GET')  return handleGetLugares(request, env)
   if (pathname === '/api/lugares' && method === 'POST') return handlePostLugar(request, env)
-  if (p[0]==='api' && p[1]==='lugares' && p[2] && p.length===3) {
+  if (p[0]==='api' && p[1]==='lugares' && p[2] && p[2]!=='buscar' && p.length===3) {
     if (method === 'PUT')    return handlePutLugar(request, env, p[2])
     if (method === 'DELETE') return handleDeleteLugar(request, env, p[2])
   }

@@ -7,8 +7,17 @@ import Categorias from './pages/Categorias'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import CambiarPassword from './pages/CambiarPassword'
-import Lugares from './pages/Lugares'
+import MyTravel from './pages/MyTravel'
 import ProtectedRoute from './components/ProtectedRoute'
+
+function RootRedirect() {
+  let destino = '/tareas'
+  try {
+    const app = localStorage.getItem('mtmh_app')
+    if (app === 'travel') destino = '/travel'
+  } catch {}
+  return <Navigate to={destino} replace />
+}
 
 function App() {
   return (
@@ -42,15 +51,26 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* MyTravel — rutas /travel y /travel/lista */}
           <Route
-            path="/lugares"
+            path="/travel"
             element={
               <ProtectedRoute>
-                <Lugares />
+                <MyTravel />
               </ProtectedRoute>
             }
           />
-          <Route path="/" element={<Navigate to="/tareas" replace />} />
+          <Route
+            path="/travel/lista"
+            element={
+              <ProtectedRoute>
+                <MyTravel />
+              </ProtectedRoute>
+            }
+          />
+          {/* Redirect /lugares → /travel (retrocompat) */}
+          <Route path="/lugares" element={<Navigate to="/travel" replace />} />
+          <Route path="/" element={<ProtectedRoute><RootRedirect /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/tareas" replace />} />
         </Routes>
       </AuthProvider>

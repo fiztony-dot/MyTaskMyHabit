@@ -14,7 +14,7 @@ const TIEMPO_ITEMS = [
   { key: 'todas',    label: 'Todas',       icono: 'list'       },
 ]
 
-const THEME_ICON = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
+const THEME_ICON  = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
 const THEME_LABEL = { auto: 'Tema automático', light: 'Tema claro', dark: 'Tema oscuro' }
 
 export default function Sidebar({
@@ -48,7 +48,7 @@ export default function Sidebar({
     <>
       {/* ── Cabecera ── */}
       <div className="sidebar-header">
-        <span className="sidebar-logo">MyTaskMyHabit</span>
+        <span className="sidebar-logo">MyTask</span>
         <span
           className="sidebar-realtime"
           style={{ background: realtimeConectado ? '#22c55e' : '#6b7280' }}
@@ -69,30 +69,6 @@ export default function Sidebar({
             </span>
           </button>
         )}
-        <button
-          className="sidebar-logout-btn"
-          onClick={cyclePref}
-          aria-label={THEME_LABEL[pref]}
-          title={THEME_LABEL[pref]}
-        >
-          <span className="material-icons">{THEME_ICON[pref]}</span>
-        </button>
-        <button
-          className="sidebar-logout-btn"
-          onClick={() => navigate('/cambiar-password')}
-          aria-label="Cambiar contraseña"
-          title="Cambiar contraseña"
-        >
-          <span className="material-icons">lock_reset</span>
-        </button>
-        <button
-          className="sidebar-logout-btn"
-          onClick={onLogout}
-          aria-label="Cerrar sesión"
-          title="Cerrar sesión"
-        >
-          <span className="material-icons">exit_to_app</span>
-        </button>
       </div>
 
       {/* ── Bandeja de entrada ── */}
@@ -166,15 +142,6 @@ export default function Sidebar({
         />
       </SidebarSeccion>
 
-      {/* ── Explorar ── */}
-      <SidebarSeccion titulo="Explorar">
-        <SidebarItem
-          icono="public"
-          label="Mis lugares"
-          onClick={() => navigate('/lugares')}
-        />
-      </SidebarSeccion>
-
       {/* ── Notificaciones push ── */}
       <div className="sidebar-push-section">
         <p className="sidebar-push-label">Notificaciones</p>
@@ -225,6 +192,37 @@ export default function Sidebar({
           </button>
         </div>
       )}
+
+      {/* ── Controles globales (solo visibles en móvil vía rail) ── */}
+      <div className="sidebar-mobile-global">
+        <button
+          className="sidebar-mobile-global-btn"
+          onClick={cyclePref}
+          aria-label={THEME_LABEL[pref]}
+          title={THEME_LABEL[pref]}
+        >
+          <span className="material-icons" aria-hidden="true">{THEME_ICON[pref]}</span>
+          Tema
+        </button>
+        <button
+          className="sidebar-mobile-global-btn"
+          onClick={() => navigate('/cambiar-password')}
+          aria-label="Cambiar contraseña"
+          title="Cambiar contraseña"
+        >
+          <span className="material-icons" aria-hidden="true">lock_reset</span>
+          Contraseña
+        </button>
+        <button
+          className="sidebar-mobile-global-btn"
+          onClick={onLogout}
+          aria-label="Cerrar sesión"
+          title="Cerrar sesión"
+        >
+          <span className="material-icons" aria-hidden="true">exit_to_app</span>
+          Salir
+        </button>
+      </div>
     </>
   )
 }

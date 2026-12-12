@@ -7,6 +7,7 @@ import { useOrden } from '../hooks/useOrden'
 import { getIconColor, getIconColorSaturated } from '../lib/iconColors'
 import AppLayout from '../components/layout/AppLayout'
 import Sidebar from '../components/layout/Sidebar'
+import Rail from '../components/layout/Rail'
 import PanelCabecera from '../components/layout/PanelCabecera'
 import OrdenMenu from '../components/layout/OrdenMenu'
 import BuscadorTareas from '../components/tareas/BuscadorTareas'
@@ -197,9 +198,17 @@ export default function Tareas() {
 
   const modoFlat = modo === 'bandeja' || modo === 'completadas'
 
+  // ── document.title + app localStorage ───────────────────────────────────
+  // (using a simple side-effect in render body — no useEffect needed for static values)
+  if (typeof document !== 'undefined') {
+    document.title = 'MyTask'
+    try { localStorage.setItem('mtmh_app', 'task') } catch {}
+  }
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <AppLayout
+      rail={<Rail onMenuOpen={() => setSidebarOpen(true)} />}
       sidebarOpen={sidebarOpen}
       onCloseSidebar={() => setSidebarOpen(false)}
       sidebar={
