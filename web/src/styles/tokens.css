@@ -1,0 +1,214 @@
+/* ═══════════════════════════════════════════════
+   MTMH Design Tokens — tokens.css
+   ═══════════════════════════════════════════════ */
+
+/* ── Tema claro (por defecto) ── */
+:root {
+  /* Fondos y superficies */
+  --color-bg:              #EEF1FA;
+  --color-surface:         #FFFFFF;
+  --color-surface-2:       #F6F7FD;
+
+  /* Texto */
+  --color-text:            #1E1B4B;
+  --color-text-muted:      #6B7280;
+
+  /* Bordes */
+  --color-border:          #E5E7EB;
+  --color-border-soft:     #F3F4F6;
+
+  /* Primario */
+  --color-primary:         #6366F1;
+  --color-primary-hover:   #4F46E5;
+  --color-primary-strong:  #4338CA;
+  --color-primary-tint:    #E0E7FF;
+  --color-primary-tint-2:  #EEF2FF;
+  --color-on-primary:      #FFFFFF;
+
+  /* Cabecera (sidebar + panel) */
+  --color-header-bg:       #6366F1;
+  --color-header-fg:       rgba(255,255,255,0.80);
+  --color-header-fg-full:  #FFFFFF;
+  --color-header-hover:    rgba(255,255,255,0.15);
+  --color-header-active:   rgba(255,255,255,0.25);
+
+  /* Sub-cabecera (barra de búsqueda, pestañas) */
+  --color-subheader-bg:    #4F46E5;
+
+  /* Peligro */
+  --color-danger:          #DC2626;
+  --color-danger-tint:     #FEE2E2;
+  --color-danger-text:     #991B1B;
+
+  /* Píldoras de fecha */
+  --pill-vencida-bg:       #FEE2E2;
+  --pill-vencida-text:     #991B1B;
+  --pill-hoy-bg:           #FEF3C7;
+  --pill-hoy-text:         #92400E;
+  --pill-neutro-bg:        #E5E7EB;
+  --pill-neutro-text:      #374151;
+  --pill-ok-bg:            #DCFCE7;
+  --pill-ok-text:          #166534;
+
+  /* Colores semánticos de sección (fijos, no adaptan al tema) */
+  --section-vencidas:      #EF4444;
+  --section-hoy:           #F59E0B;
+  --section-semana:        #10B981;
+  --section-resto:         #6B7280;
+
+  /* Variables de mapa */
+  --mapa-pendiente:        #DDE2F2;
+  --mapa-antes:            #818CF8;
+  --mapa-actual:           #4338CA;
+  --mapa-ciudad:           #F97316;
+  --mapa-borde:            #FFFFFF;
+
+  /* Espaciado */
+  --sp-1:  4px;
+  --sp-2:  8px;
+  --sp-3:  12px;
+  --sp-4:  16px;
+  --sp-6:  24px;
+
+  /* Radios */
+  --r-sm:   8px;
+  --r-md:   12px;
+  --r-pill: 999px;
+
+  /* Tipografía */
+  --text-xs:    12px;
+  --text-sm:    13px;
+  --text-base:  14px;
+  --text-md:    16px;
+  --text-lg:    20px;
+  --text-xl:    24px;
+  --text-2xl:   26px;
+  --fw-normal:  400;
+  --fw-medium:  500;
+  --fw-semibold: 600;
+
+  /* Transiciones */
+  --t-fast: 120ms ease;
+  --t-std:  180ms ease;
+
+  /* Anillo de foco */
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary);
+}
+
+/* ── Oscuro: preferencia del sistema cuando no hay tema forzado ── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg:              #12131A;
+    --color-surface:         #1B1D27;
+    --color-surface-2:       #222534;
+
+    --color-text:            #E8E9F5;
+    --color-text-muted:      #A3A7BD;
+
+    --color-border:          rgba(255,255,255,0.10);
+    --color-border-soft:     rgba(255,255,255,0.06);
+
+    --color-primary:         #818CF8;
+    --color-primary-hover:   #A5B4FC;
+    --color-primary-strong:  #C7D2FE;
+    --color-primary-tint:    #2A2D52;
+    --color-primary-tint-2:  #232641;
+    --color-on-primary:      #12131A;
+
+    --color-header-bg:       #1E2144;
+    --color-header-fg:       rgba(232,233,245,0.80);
+    --color-header-fg-full:  #E8E9F5;
+    --color-header-hover:    rgba(232,233,245,0.10);
+    --color-header-active:   rgba(232,233,245,0.18);
+    --color-subheader-bg:    #161830;
+
+    --color-danger:          #F87171;
+    --color-danger-tint:     #3B1A1E;
+    --color-danger-text:     #FCA5A5;
+
+    --pill-vencida-bg:       #3B1A1E;
+    --pill-vencida-text:     #FCA5A5;
+    --pill-hoy-bg:           #3A2E12;
+    --pill-hoy-text:         #FCD34D;
+    --pill-neutro-bg:        #2A2D3A;
+    --pill-neutro-text:      #D1D5DB;
+    --pill-ok-bg:            #14301F;
+    --pill-ok-text:          #86EFAC;
+
+    --section-vencidas:      #F87171;
+    --section-hoy:           #FCD34D;
+    --section-semana:        #34D399;
+    --section-resto:         #9CA3AF;
+
+    --mapa-pendiente:        #2A2D3E;
+    --mapa-antes:            #6366F1;
+    --mapa-actual:           #A5B4FC;
+    --mapa-ciudad:           #FB923C;
+    --mapa-borde:            #1B1D27;
+
+    --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary);
+  }
+}
+
+/* ── Oscuro forzado ── */
+:root[data-theme="dark"] {
+  --color-bg:              #12131A;
+  --color-surface:         #1B1D27;
+  --color-surface-2:       #222534;
+
+  --color-text:            #E8E9F5;
+  --color-text-muted:      #A3A7BD;
+
+  --color-border:          rgba(255,255,255,0.10);
+  --color-border-soft:     rgba(255,255,255,0.06);
+
+  --color-primary:         #818CF8;
+  --color-primary-hover:   #A5B4FC;
+  --color-primary-strong:  #C7D2FE;
+  --color-primary-tint:    #2A2D52;
+  --color-primary-tint-2:  #232641;
+  --color-on-primary:      #12131A;
+
+  --color-header-bg:       #1E2144;
+  --color-header-fg:       rgba(232,233,245,0.80);
+  --color-header-fg-full:  #E8E9F5;
+  --color-header-hover:    rgba(232,233,245,0.10);
+  --color-header-active:   rgba(232,233,245,0.18);
+  --color-subheader-bg:    #161830;
+
+  --color-danger:          #F87171;
+  --color-danger-tint:     #3B1A1E;
+  --color-danger-text:     #FCA5A5;
+
+  --pill-vencida-bg:       #3B1A1E;
+  --pill-vencida-text:     #FCA5A5;
+  --pill-hoy-bg:           #3A2E12;
+  --pill-hoy-text:         #FCD34D;
+  --pill-neutro-bg:        #2A2D3A;
+  --pill-neutro-text:      #D1D5DB;
+  --pill-ok-bg:            #14301F;
+  --pill-ok-text:          #86EFAC;
+
+  --section-vencidas:      #F87171;
+  --section-hoy:           #FCD34D;
+  --section-semana:        #34D399;
+  --section-resto:         #9CA3AF;
+
+  --mapa-pendiente:        #2A2D3E;
+  --mapa-antes:            #6366F1;
+  --mapa-actual:           #A5B4FC;
+  --mapa-ciudad:           #FB923C;
+  --mapa-borde:            #1B1D27;
+
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary);
+}
+
+/* ── Respeta prefers-reduced-motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

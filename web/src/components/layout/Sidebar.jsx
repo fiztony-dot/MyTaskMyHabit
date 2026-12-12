@@ -3,6 +3,7 @@ import SidebarItem from './SidebarItem'
 import SidebarSeccion from './SidebarSeccion'
 import { getIconColor } from '../../lib/iconColors'
 import { usePushNotifications } from '../../hooks/usePushNotifications'
+import { useTheme } from '../../context/ThemeContext'
 import '../../styles/layout.css'
 
 const TIEMPO_ITEMS = [
@@ -12,6 +13,9 @@ const TIEMPO_ITEMS = [
   { key: 'resto',    label: 'Resto',       icono: 'schedule'   },
   { key: 'todas',    label: 'Todas',       icono: 'list'       },
 ]
+
+const THEME_ICON = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
+const THEME_LABEL = { auto: 'Tema automático', light: 'Tema claro', dark: 'Tema oscuro' }
 
 export default function Sidebar({
   modo,
@@ -29,6 +33,7 @@ export default function Sidebar({
   onLogout,
 }) {
   const navigate = useNavigate()
+  const { pref, cyclePref } = useTheme()
   const hayBandeja = contadores.bandeja > 0
   const catActivas = categoriasLista.filter((c) => c.activa !== false)
   const {
@@ -48,6 +53,7 @@ export default function Sidebar({
           className="sidebar-realtime"
           style={{ background: realtimeConectado ? '#22c55e' : '#6b7280' }}
           title={realtimeConectado ? 'Realtime activo' : 'Sin Realtime'}
+          aria-hidden="true"
         />
         {soportado && !permisoDenegado && (
           <button
@@ -56,13 +62,21 @@ export default function Sidebar({
             disabled={pushCargando}
             aria-label={suscrito ? 'Desactivar notificaciones push' : 'Activar notificaciones push'}
             title={suscrito ? 'Notificaciones activas — pulsa para desactivar' : 'Activar notificaciones push'}
-            style={{ color: suscrito ? '#6366f1' : undefined }}
+            style={suscrito ? { color: 'var(--color-primary)' } : undefined}
           >
             <span className="material-icons">
               {suscrito ? 'notifications_active' : 'notifications_none'}
             </span>
           </button>
         )}
+        <button
+          className="sidebar-logout-btn"
+          onClick={cyclePref}
+          aria-label={THEME_LABEL[pref]}
+          title={THEME_LABEL[pref]}
+        >
+          <span className="material-icons">{THEME_ICON[pref]}</span>
+        </button>
         <button
           className="sidebar-logout-btn"
           onClick={() => navigate('/cambiar-password')}
@@ -75,6 +89,7 @@ export default function Sidebar({
           className="sidebar-logout-btn"
           onClick={onLogout}
           aria-label="Cerrar sesión"
+          title="Cerrar sesión"
         >
           <span className="material-icons">exit_to_app</span>
         </button>
@@ -114,7 +129,7 @@ export default function Sidebar({
         onLink={() => navigate('/categorias')}
       >
         {catActivas.length === 0 && (
-          <p style={{ padding: '0.25rem 0.875rem', fontSize: '0.8125rem', color: '#9ca3af', margin: 0 }}>
+          <p style={{ padding: '0.25rem 0.875rem', fontSize: '0.8125rem', color: 'var(--color-text-muted)', margin: 0 }}>
             Sin categorías
           </p>
         )}
@@ -135,7 +150,7 @@ export default function Sidebar({
             label="Sin categoría"
             badge={contadores.sinCat}
             activo={categorias.has(null)}
-            iconColor="#9ca3af"
+            iconColor="var(--color-text-muted)"
             onClick={() => onToggleCategoria(null)}
           />
         )}
@@ -152,39 +167,31 @@ export default function Sidebar({
       </SidebarSeccion>
 
       {/* ── Notificaciones push ── */}
-      <div style={{ borderTop: '1px solid #e5e7eb', margin: '0.5rem 0 0', padding: '0.75rem 0.875rem 0' }}>
-        <p style={{ fontSize: '0.6875rem', fontWeight: 600, textTransform: 'uppercase',
-          letterSpacing: '0.05em', color: '#9ca3af', margin: '0 0 0.5rem' }}>
-          Notificaciones
-        </p>
+      <div className="sidebar-push-section">
+        <p className="sidebar-push-label">Notificaciones</p>
 
         {!soportado ? (
-          <p style={{ fontSize: '0.8125rem', color: '#9ca3af', margin: 0 }}>
-            No soportadas en este navegador.
-          </p>
+          <p className="sidebar-push-text">No soportadas en este navegador.</p>
         ) : permisoDenegado ? (
-          <p style={{ fontSize: '0.8125rem', color: '#6b7280', margin: 0, lineHeight: 1.4 }}>
+          <p className="sidebar-push-text">
             <span className="material-icons" style={{ fontSize: '1rem', verticalAlign: 'middle', marginRight: '0.25rem' }}>lock</span>
-            Permiso denegado. Para activarlas, haz clic en el candado (🔒) de la barra de direcciones y permite las notificaciones.
+            Permiso denegado. Haz clic en el candado de la barra de direcciones y permite las notificaciones.
           </p>
         ) : suscrito ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <span style={{ fontSize: '0.8125rem', color: '#6366f1', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <span className="material-icons" style={{ fontSize: '1rem' }}>notifications_active</span>
+          <div className="sidebar-push-col">
+            <span className="sidebar-push-active">
+              <span className="material-icons">notifications_active</span>
               Activas
             </span>
             <button
               onClick={enviarPrueba}
               disabled={cargandoPrueba}
-              style={{ background: 'none', border: '1px solid #d1d5db', borderRadius: '6px',
-                padding: '0.3rem 0.6rem', fontSize: '0.8125rem', cursor: cargandoPrueba ? 'default' : 'pointer',
-                color: cargandoPrueba ? '#9ca3af' : '#374151', textAlign: 'left' }}
+              className="sidebar-push-btn"
             >
               {cargandoPrueba ? 'Enviando…' : 'Enviar notificación de prueba'}
             </button>
             {mensajePrueba && (
-              <p style={{ fontSize: '0.75rem', margin: 0,
-                color: mensajePrueba.includes('✓') ? '#16a34a' : '#dc2626' }}>
+              <p className={`sidebar-push-feedback ${mensajePrueba.includes('✓') ? 'sidebar-push-feedback--ok' : 'sidebar-push-feedback--err'}`}>
                 {mensajePrueba}
               </p>
             )}
@@ -193,9 +200,7 @@ export default function Sidebar({
           <button
             onClick={suscribir}
             disabled={pushCargando}
-            style={{ background: 'none', border: '1px solid #d1d5db', borderRadius: '6px',
-              padding: '0.3rem 0.6rem', fontSize: '0.8125rem', cursor: pushCargando ? 'default' : 'pointer',
-              color: pushCargando ? '#9ca3af' : '#374151' }}
+            className="sidebar-push-btn"
           >
             {pushCargando ? 'Activando…' : 'Activar notificaciones'}
           </button>

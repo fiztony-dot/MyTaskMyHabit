@@ -18,18 +18,15 @@ export default function SeccionVencimiento({ config, tareas, catData, onEdit, on
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        <span className="t-section-dot" style={{ background: config.color }} />
-        <span
-          className="material-icons t-section-mat-icon"
-          style={{ color: config.color }}
-        >
+        <span className="t-section-dot" style={{ background: config.color }} aria-hidden="true" />
+        <span className="material-icons t-section-mat-icon" aria-hidden="true">
           {config.icono}
         </span>
-        <span className="t-section-name" style={{ color: config.color }}>
+        <span className="t-section-name">
           {config.label}
         </span>
         <span className="t-section-count">{tareas.length}</span>
-        <span className="material-icons t-section-chevron">
+        <span className="material-icons t-section-chevron" aria-hidden="true">
           {open ? 'expand_less' : 'expand_more'}
         </span>
       </button>
