@@ -7,6 +7,7 @@ import Categorias from './pages/Categorias'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import CambiarPassword from './pages/CambiarPassword'
+import Lugares from './pages/Lugares'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function App() {
@@ -38,6 +39,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <CambiarPassword />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/lugares"
+            element={
+              <ProtectedRoute>
+                <Lugares />
               </ProtectedRoute>
             }
           />

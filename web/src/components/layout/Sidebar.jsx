@@ -166,6 +166,15 @@ export default function Sidebar({
         />
       </SidebarSeccion>
 
+      {/* ── Explorar ── */}
+      <SidebarSeccion titulo="Explorar">
+        <SidebarItem
+          icono="public"
+          label="Mis lugares"
+          onClick={() => navigate('/lugares')}
+        />
+      </SidebarSeccion>
+
       {/* ── Notificaciones push ── */}
       <div className="sidebar-push-section">
         <p className="sidebar-push-label">Notificaciones</p>

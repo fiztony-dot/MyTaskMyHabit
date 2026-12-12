@@ -1224,6 +1224,101 @@ async function handleDeleteAdjunto(request, env, tareaIdRaw, adjuntoIdRaw) {
   return json({ data: { deleted: true, id: adjuntoId } })
 }
 
+// ── Handlers de lugares ────────────────────────────────────────────────────────
+
+async function handleGetLugares(request, env) {
+  const auth = await requireAuth(request, env)
+  if (auth.error) return auth.error
+  const usuarioId = await resolveUser(auth.user.sub, env)
+  if (usuarioId === null) return json({ error: 'Usuario no encontrado' }, 404)
+
+  const { data, error } = await supabaseRequest(
+    env, 'GET',
+    `lugares?usuario_id=eq.${usuarioId}&order=anio.desc,creado_en.desc`
+  )
+  if (error) return json({ error: error.message }, error.status || 500)
+  return json({ data: data || [] })
+}
+
+async function handlePostLugar(request, env) {
+  const auth = await requireAuth(request, env)
+  if (auth.error) return auth.error
+  const usuarioId = await resolveUser(auth.user.sub, env)
+  if (usuarioId === null) return json({ error: 'Usuario no encontrado' }, 404)
+
+  let body
+  try { body = await request.json() } catch { body = {} }
+  const { nombre, pais_codigo, pais_nombre, anio, lat, lng, etiqueta, notas } = body || {}
+
+  if (!nombre || !pais_codigo || !pais_nombre || !anio) {
+    return json({ error: 'Se requieren nombre, pais_codigo, pais_nombre y anio' }, 400)
+  }
+  if (typeof anio !== 'number' || anio < 1900 || anio > 2100) {
+    return json({ error: 'anio debe ser un número entre 1900 y 2100' }, 400)
+  }
+
+  const nuevo = { usuario_id: usuarioId, nombre, pais_codigo, pais_nombre, anio }
+  if (lat != null) nuevo.lat = lat
+  if (lng != null) nuevo.lng = lng
+  if (etiqueta) nuevo.etiqueta = etiqueta
+  if (notas) nuevo.notas = notas
+
+  const { data, error } = await supabaseRequest(env, 'POST', 'lugares', nuevo)
+  if (error) return json({ error: error.message }, error.status || 500)
+  return json({ data: Array.isArray(data) ? data[0] : data }, 201)
+}
+
+async function handlePutLugar(request, env, lugarId) {
+  const id = parseInt(lugarId)
+  if (isNaN(id)) return json({ error: 'ID inválido' }, 400)
+
+  const auth = await requireAuth(request, env)
+  if (auth.error) return auth.error
+  const usuarioId = await resolveUser(auth.user.sub, env)
+  if (usuarioId === null) return json({ error: 'Usuario no encontrado' }, 404)
+
+  let body
+  try { body = await request.json() } catch { body = {} }
+  const { nombre, pais_codigo, pais_nombre, anio, lat, lng, etiqueta, notas } = body || {}
+
+  if (!nombre || !pais_codigo || !pais_nombre || !anio) {
+    return json({ error: 'Se requieren nombre, pais_codigo, pais_nombre y anio' }, 400)
+  }
+  if (typeof anio !== 'number' || anio < 1900 || anio > 2100) {
+    return json({ error: 'anio debe ser un número entre 1900 y 2100' }, 400)
+  }
+
+  const campos = {
+    nombre, pais_codigo, pais_nombre, anio,
+    lat: lat ?? null, lng: lng ?? null,
+    etiqueta: etiqueta ?? null, notas: notas ?? null,
+  }
+
+  const { data, error } = await supabaseRequest(
+    env, 'PUT', `lugares?id=eq.${id}&usuario_id=eq.${usuarioId}`, campos
+  )
+  if (error) return json({ error: error.message }, error.status || 500)
+  if (!data || data.length === 0) return json({ error: 'Lugar no encontrado' }, 404)
+  return json({ data: Array.isArray(data) ? data[0] : data })
+}
+
+async function handleDeleteLugar(request, env, lugarId) {
+  const id = parseInt(lugarId)
+  if (isNaN(id)) return json({ error: 'ID inválido' }, 400)
+
+  const auth = await requireAuth(request, env)
+  if (auth.error) return auth.error
+  const usuarioId = await resolveUser(auth.user.sub, env)
+  if (usuarioId === null) return json({ error: 'Usuario no encontrado' }, 404)
+
+  const { data, error } = await supabaseRequest(
+    env, 'DELETE', `lugares?id=eq.${id}&usuario_id=eq.${usuarioId}`
+  )
+  if (error) return json({ error: error.message }, error.status || 500)
+  if (!data || data.length === 0) return json({ error: 'Lugar no encontrado' }, 404)
+  return json({ data: { deleted: true, id } })
+}
+
 // ── Push subscription handlers ────────────────────────────────────────────────
 
 async function handlePushSubscribe(request, env) {
@@ -1698,6 +1793,14 @@ async function dispatch(request, env, ctx) {
       if (method === 'PUT')    return handlePutTarea(request, env, p[2])
       if (method === 'DELETE') return handleDeleteTarea(request, env, p[2])
     }
+  }
+
+  // Lugares
+  if (pathname === '/api/lugares' && method === 'GET')  return handleGetLugares(request, env)
+  if (pathname === '/api/lugares' && method === 'POST') return handlePostLugar(request, env)
+  if (p[0]==='api' && p[1]==='lugares' && p[2] && p.length===3) {
+    if (method === 'PUT')    return handlePutLugar(request, env, p[2])
+    if (method === 'DELETE') return handleDeleteLugar(request, env, p[2])
   }
 
   return notFound()
