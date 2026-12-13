@@ -506,6 +506,43 @@
   .panel-header-count-unit { display: none; }
 }
 
+/* ── Sidebar colapsado en desktop (MyTravel) ── */
+@media (min-width: 768px) {
+  .app-sidebar.sidebar-collapsed {
+    width: 0;
+    overflow: hidden;
+    border-right: none;
+    flex-shrink: 0;
+    transition: width 0.22s ease;
+  }
+}
+
+/* ── Sidebar MyTravel: cabecera con botón colapsar ── */
+.travel-sidebar-header {
+  justify-content: space-between;
+}
+
+.travel-sidebar-collapse-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--color-header-fg);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--t-fast);
+}
+.travel-sidebar-collapse-btn:hover { background: var(--color-header-hover); }
+.travel-sidebar-collapse-btn .material-icons { font-size: 20px; }
+
+@media (min-width: 768px) {
+  .travel-sidebar-collapse-btn { display: flex; }
+}
+
 /* ── Controles globales del sidebar en móvil ── */
 .sidebar-mobile-global { display: none; }
 

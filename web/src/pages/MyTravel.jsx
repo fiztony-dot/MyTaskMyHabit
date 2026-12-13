@@ -1,973 +1,1030 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
-import { useLugares } from '../hooks/useLugares'
-import { buscarLugar } from '../api/lugares'
-import { PAISES, PAISES_POR_A2 } from '../data/paises'
+import { useEffect, useRef, useState, useCallback } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import SidebarMyTravel from '../components/layout/SidebarMyTravel'
 import MapaMundi from '../components/mapa/MapaMundi'
+import { useLugares } from '../hooks/useLugares'
+import { useAuth } from '../hooks/useAuth'
+import { buscarLugar } from '../api/lugares'
+import { PAISES } from '../data/paises'
+import { getCentroPais } from '../lib/geoCentroid'
 import '../styles/lugares.css'
 import '../styles/travel.css'
 
-const HOY = new Date().toISOString().slice(0, 10)
-const ANIO_MAX = new Date().getFullYear()
-const ANIO_MIN = 1950
-const PAISES_ORDENADOS = [...PAISES].sort((a, b) => a[1].localeCompare(b[1], 'es'))
-const ETIQUETAS_SUGERIDAS = ['viaje', 'familia', 'trabajo', 'escapada']
-const NO_FILL = {
-  autoComplete: 'off',
-  'data-dashlane-ignore': 'true',
-  'data-lpignore': 'true',
-  'data-1p-ignore': 'true',
-  'data-bwignore': 'true',
-}
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-function detectarPrecision(inicial) {
-  if (!inicial) return 'exacta'
-  if (inicial._keepPrecision) return inicial._keepPrecision
-  if (inicial.fecha_visita) return 'exacta'
-  if (inicial.anio != null) return 'anio'
-  return 'sin_fecha'
-}
-
-// ── Formulario de búsqueda y lugar ──────────────────────────────────────────
-
-function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuardarYSiguiente }) {
-  const isEdicion = Boolean(inicial?.id)
-
-  const [lugarSeleccionado, setLugarSeleccionado] = useState(
-    inicial?.pais_codigo
-      ? {
-          nombre:     inicial.nombre || '',
-          pais_codigo: inicial.pais_codigo,
-          pais_nombre: inicial.pais_nombre || '',
-          lat:         inicial.lat ?? null,
-          lon:         inicial.lon ?? inicial.lng ?? null,
-          display:     [inicial.nombre, inicial.pais_nombre].filter(Boolean).join(' · '),
-        }
-      : null
-  )
-  const [busqueda,     setBusqueda]     = useState('')
-  const [resultados,   setResultados]   = useState([])
-  const [buscando,     setBuscando]     = useState(false)
-  const [errorBusq,    setErrorBusq]    = useState(null)
-  const [dropdownOpen, setDropdownOpen] = useState(false)
-  const [idxActivo,    setIdxActivo]    = useState(-1)
-  const [manualAbierto, setManualAbierto] = useState(false)
-
-  // Precisión de fecha: 'exacta' | 'anio' | 'sin_fecha'
-  const [precision, setPrecision] = useState(() => detectarPrecision(inicial))
-  const [fechaInput, setFechaInput] = useState(() => {
-    if (inicial?._keepFechaInput) return inicial._keepFechaInput
-    if (inicial?.fecha_visita) return inicial.fecha_visita
-    return HOY
-  })
-  const [anioInput, setAnioInput] = useState(() => {
-    if (inicial?._keepAnioInput) return inicial._keepAnioInput
-    if (inicial?.anio != null) return inicial.anio.toString()
-    return ANIO_MAX.toString()
-  })
-
-  const [etiqueta, setEtiqueta] = useState(inicial?._keepEtiqueta || inicial?.etiqueta || '')
-  const [notas,    setNotas]    = useState(inicial?.notas || '')
-
-  const [paisManual, setPaisManual] = useState(inicial?.pais_codigo || '')
-  const [latManual,  setLatManual]  = useState(inicial?.lat?.toString() || '')
-  const [lngManual,  setLngManual]  = useState((inicial?.lng ?? inicial?.lon)?.toString() || '')
-
-  const inputRef    = useRef(null)
-  const listRef     = useRef(null)
-  const debounceRef = useRef(null)
-  const abortRef    = useRef(null)
-
-  useEffect(() => { inputRef.current?.focus() }, [])
-
-  useEffect(() => {
-    if (lugarSeleccionado) return
-    clearTimeout(debounceRef.current)
-    if (busqueda.length < 2) { setResultados([]); setDropdownOpen(false); return }
-
-    debounceRef.current = setTimeout(async () => {
-      setBuscando(true)
-      setErrorBusq(null)
-      if (abortRef.current) abortRef.current = false
-      let cancelado = false
-      abortRef.current = () => { cancelado = true }
-      try {
-        const data = await buscarLugar(busqueda)
-        if (!cancelado) {
-          setResultados(data || [])
-          setDropdownOpen(true)
-          setIdxActivo(-1)
-        }
-      } catch {
-        if (!cancelado) {
-          setErrorBusq('La búsqueda no está disponible. Puedes introducir los datos a mano.')
-          setResultados([])
-          setDropdownOpen(false)
-        }
-      } finally {
-        if (!cancelado) setBuscando(false)
-      }
-    }, 300)
-
-    return () => {
-      clearTimeout(debounceRef.current)
-      if (abortRef.current) abortRef.current()
-    }
-  }, [busqueda, lugarSeleccionado])
-
-  function seleccionarResultado(r) {
-    setLugarSeleccionado(r)
-    setBusqueda('')
-    setResultados([])
-    setDropdownOpen(false)
-    setIdxActivo(-1)
-    setPaisManual(r.pais_codigo)
-    setLatManual(r.lat?.toString() || '')
-    setLngManual(r.lon?.toString() || '')
-  }
-
-  function limpiarSeleccion() {
-    setLugarSeleccionado(null)
-    setBusqueda('')
-    setTimeout(() => inputRef.current?.focus(), 50)
-  }
-
-  function handleKeyDown(e) {
-    if (!dropdownOpen || resultados.length === 0) return
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setIdxActivo(i => Math.min(i + 1, resultados.length - 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setIdxActivo(i => Math.max(i - 1, -1))
-    } else if (e.key === 'Enter' && idxActivo >= 0) {
-      e.preventDefault()
-      seleccionarResultado(resultados[idxActivo])
-    } else if (e.key === 'Escape') {
-      setDropdownOpen(false)
-      setIdxActivo(-1)
-    }
-  }
-
-  function buildBody() {
-    const lugarFinal = lugarSeleccionado || null
-    const pais_codigo = lugarFinal ? lugarFinal.pais_codigo : (paisManual || '')
-    const pais_nombre = lugarFinal
-      ? lugarFinal.pais_nombre
-      : (PAISES_POR_A2[paisManual]?.nombre || paisManual)
-    const nombre = lugarFinal ? lugarFinal.nombre : busqueda.trim()
-    const lat = lugarFinal
-      ? lugarFinal.lat
-      : (latManual ? parseFloat(latManual) : null)
-    const lng = lugarFinal
-      ? lugarFinal.lon
-      : (lngManual ? parseFloat(lngManual) : null)
-
-    let fecha_visita = null
-    let anio = null
-    if (precision === 'exacta') {
-      fecha_visita = fechaInput || null
-      anio = fecha_visita ? parseInt(fecha_visita.substring(0, 4), 10) : null
-    } else if (precision === 'anio') {
-      anio = anioInput ? parseInt(anioInput, 10) : null
-    }
-
-    return {
-      nombre, pais_codigo, pais_nombre, lat, lng,
-      fecha_visita, anio,
-      etiqueta: etiqueta.trim() || null,
-      notas: notas.trim() || null,
-    }
-  }
-
-  function validar() {
-    const lugarFinal = lugarSeleccionado
-    const pais = lugarFinal ? lugarFinal.pais_codigo : paisManual
-    const nombre = lugarFinal ? lugarFinal.nombre : busqueda.trim()
-    if (!nombre) return 'Selecciona o escribe un lugar'
-    if (!pais) return 'Selecciona un país'
-    if (precision === 'exacta') {
-      if (!fechaInput) return 'Indica la fecha de visita'
-      if (fechaInput > HOY) return 'La fecha de visita no puede ser futura'
-    }
-    if (precision === 'anio') {
-      if (!anioInput) return 'Indica el año de visita'
-      const a = parseInt(anioInput, 10)
-      if (isNaN(a) || a < 1900 || a > ANIO_MAX) return `El año debe estar entre 1900 y ${ANIO_MAX}`
-    }
-    if (latManual && (parseFloat(latManual) < -90 || parseFloat(latManual) > 90))
-      return 'La latitud debe estar entre -90 y 90'
-    if (lngManual && (parseFloat(lngManual) < -180 || parseFloat(lngManual) > 180))
-      return 'La longitud debe estar entre -180 y 180'
-    return null
-  }
-
-  async function handleSubmit(e, siguienteTambien = false) {
-    e.preventDefault()
-    const err = validar()
-    if (err) return
-    if (siguienteTambien) {
-      onGuardarYSiguiente(buildBody(), { precision, fechaInput, anioInput, etiqueta })
-    } else {
-      onGuardar(buildBody())
-    }
-  }
-
-  const errorValidacion = validar()
-
-  return (
-    <form onSubmit={handleSubmit} className="lugar-modal" noValidate {...NO_FILL}>
-      <h2 className="lugar-modal-titulo">
-        {isEdicion ? 'Editar lugar' : 'Añadir lugar'}
-      </h2>
-
-      {errorMsg && <p className="lugar-modal-error">{errorMsg}</p>}
-
-      {/* ── Búsqueda de lugar ── */}
-      <div className="lugar-modal-campo">
-        <label className="lugar-modal-label" htmlFor="lf-buscar">Buscar lugar *</label>
-
-        {lugarSeleccionado ? (
-          <div className="lf-seleccionado">
-            <span className="material-icons" aria-hidden="true">location_on</span>
-            <div className="lf-seleccionado-info">
-              <p className="lf-seleccionado-nombre">{lugarSeleccionado.nombre}</p>
-              <p className="lf-seleccionado-pais">{lugarSeleccionado.pais_nombre}</p>
-            </div>
-            <button
-              type="button"
-              className="lf-seleccionado-cambiar"
-              onClick={limpiarSeleccion}
-              aria-label="Cambiar lugar"
-            >
-              Cambiar
-            </button>
-          </div>
-        ) : (
-          <div className="lf-buscar-wrap" role="combobox" aria-expanded={dropdownOpen} aria-haspopup="listbox">
-            <div className="lf-buscar-input-row">
-              <span className="material-icons lf-buscar-icono" aria-hidden="true">search</span>
-              <input
-                ref={inputRef}
-                id="lf-buscar"
-                className="lugar-modal-input lf-buscar-input"
-                value={busqueda}
-                onChange={e => { setBusqueda(e.target.value); setLugarSeleccionado(null) }}
-                onKeyDown={handleKeyDown}
-                onFocus={() => resultados.length > 0 && setDropdownOpen(true)}
-                onBlur={() => setTimeout(() => setDropdownOpen(false), 150)}
-                placeholder="Nombre del lugar, ciudad o punto de interés…"
-                aria-autocomplete="list"
-                aria-controls="lf-resultados"
-                {...NO_FILL}
-              />
-              {buscando && <span className="lf-buscar-spinner" aria-hidden="true" />}
-            </div>
-
-            {errorBusq && <p className="lf-buscar-error">{errorBusq}</p>}
-
-            {dropdownOpen && resultados.length > 0 && (
-              <ul
-                id="lf-resultados"
-                ref={listRef}
-                className="lf-resultados"
-                role="listbox"
-                aria-label="Resultados de búsqueda"
-              >
-                {resultados.map((r, i) => (
-                  <li
-                    key={i}
-                    role="option"
-                    aria-selected={i === idxActivo}
-                    className={`lf-resultado${i === idxActivo ? ' activo' : ''}`}
-                    onMouseDown={() => seleccionarResultado(r)}
-                  >
-                    <span className="material-icons lf-resultado-icono" aria-hidden="true">place</span>
-                    <span className="lf-resultado-texto">{r.display}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {dropdownOpen && resultados.length === 0 && !buscando && busqueda.length >= 2 && !errorBusq && (
-              <p className="lf-sin-resultados">No hemos encontrado ese lugar</p>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* ── Cuándo lo visitaste (3 niveles de precisión) ── */}
-      <div className="lugar-modal-campo">
-        <label className="lugar-modal-label">Cuándo lo visitaste</label>
-        <div className="lf-precision-tabs" role="group" aria-label="Precisión de la fecha">
-          {[
-            { value: 'exacta',    label: 'Fecha exacta' },
-            { value: 'anio',      label: 'Solo el año' },
-            { value: 'sin_fecha', label: 'No lo recuerdo' },
-          ].map(op => (
-            <button
-              key={op.value}
-              type="button"
-              className={`lf-precision-tab${precision === op.value ? ' activo' : ''}`}
-              onClick={() => setPrecision(op.value)}
-              aria-pressed={precision === op.value}
-            >
-              {op.label}
-            </button>
-          ))}
-        </div>
-
-        {precision === 'exacta' && (
-          <input
-            id="lf-fecha"
-            type="date"
-            className="lugar-modal-input"
-            value={fechaInput}
-            onChange={e => setFechaInput(e.target.value)}
-            max={HOY}
-            {...NO_FILL}
-          />
-        )}
-
-        {precision === 'anio' && (
-          <input
-            id="lf-anio"
-            type="number"
-            className="lugar-modal-input"
-            value={anioInput}
-            onChange={e => setAnioInput(e.target.value)}
-            min={1900}
-            max={ANIO_MAX}
-            placeholder={`Entre 1900 y ${ANIO_MAX}`}
-            {...NO_FILL}
-          />
-        )}
-      </div>
-
-      {/* ── Etiqueta ── */}
-      <div className="lugar-modal-campo">
-        <label className="lugar-modal-label" htmlFor="lf-etiqueta">Etiqueta</label>
-        <input
-          id="lf-etiqueta"
-          className="lugar-modal-input"
-          value={etiqueta}
-          onChange={e => setEtiqueta(e.target.value)}
-          placeholder="Texto libre o elige una sugerencia"
-          maxLength={80}
-          {...NO_FILL}
-        />
-        <div className="lf-etiquetas-sugeridas" role="group" aria-label="Sugerencias de etiqueta">
-          {ETIQUETAS_SUGERIDAS.map(s => (
-            <button
-              key={s}
-              type="button"
-              className={`lf-etiqueta-chip${etiqueta === s ? ' activo' : ''}`}
-              onClick={() => setEtiqueta(e => e === s ? '' : s)}
-              aria-pressed={etiqueta === s}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Notas ── */}
-      <div className="lugar-modal-campo">
-        <label className="lugar-modal-label" htmlFor="lf-notas">Notas</label>
-        <textarea
-          id="lf-notas"
-          className="lugar-modal-textarea"
-          value={notas}
-          onChange={e => setNotas(e.target.value)}
-          placeholder="Recuerdos, detalles del viaje…"
-          maxLength={1000}
-          {...NO_FILL}
-        />
-      </div>
-
-      {/* ── Datos manuales (plegado) ── */}
-      <div className="lf-manual-wrap">
-        <button
-          type="button"
-          className="lf-manual-toggle"
-          onClick={() => setManualAbierto(v => !v)}
-          aria-expanded={manualAbierto}
-        >
-          <span className="material-icons" aria-hidden="true">
-            {manualAbierto ? 'expand_less' : 'expand_more'}
-          </span>
-          {manualAbierto ? 'Ocultar datos manuales' : 'Introducir país y coordenadas a mano'}
-        </button>
-
-        {manualAbierto && (
-          <div className="lf-manual-bloque">
-            <div className="lugar-modal-campo">
-              <label className="lugar-modal-label" htmlFor="lf-pais">País</label>
-              <select
-                id="lf-pais"
-                className="lugar-modal-select"
-                value={paisManual}
-                onChange={e => { setPaisManual(e.target.value); setLugarSeleccionado(null) }}
-                {...NO_FILL}
-              >
-                <option value="">— Elige un país —</option>
-                {PAISES_ORDENADOS.map(([alpha2, nombre]) => (
-                  <option key={alpha2} value={alpha2}>{nombre}</option>
-                ))}
-              </select>
-            </div>
-            <div className="lugar-modal-fila">
-              <div className="lugar-modal-campo">
-                <label className="lugar-modal-label" htmlFor="lf-lat">Latitud</label>
-                <input
-                  id="lf-lat"
-                  type="number"
-                  step="any"
-                  className="lugar-modal-input"
-                  value={latManual}
-                  onChange={e => setLatManual(e.target.value)}
-                  placeholder="De -90 a 90"
-                  min={-90}
-                  max={90}
-                  {...NO_FILL}
-                />
-              </div>
-              <div className="lugar-modal-campo">
-                <label className="lugar-modal-label" htmlFor="lf-lng">Longitud</label>
-                <input
-                  id="lf-lng"
-                  type="number"
-                  step="any"
-                  className="lugar-modal-input"
-                  value={lngManual}
-                  onChange={e => setLngManual(e.target.value)}
-                  placeholder="De -180 a 180"
-                  min={-180}
-                  max={180}
-                  {...NO_FILL}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Acciones ── */}
-      <div className="lugar-modal-acciones">
-        <button
-          type="button"
-          className="lugar-modal-btn lugar-modal-btn--cancelar"
-          onClick={onCancelar}
-          disabled={cargando}
-        >
-          Cancelar
-        </button>
-        {!isEdicion && (
-          <button
-            type="button"
-            className="lugar-modal-btn lugar-modal-btn--secundario"
-            disabled={cargando || Boolean(errorValidacion)}
-            onClick={e => handleSubmit(e, true)}
-          >
-            {cargando ? 'Guardando…' : 'Guardar y añadir otro'}
-          </button>
-        )}
-        <button
-          type="submit"
-          className="lugar-modal-btn lugar-modal-btn--guardar"
-          disabled={cargando || Boolean(errorValidacion)}
-        >
-          {cargando ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-// ── Helpers de fecha ─────────────────────────────────────────────────────────
+const normalizar = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 function formatFecha(l) {
   if (l.fecha_visita) {
-    return new Date(l.fecha_visita + 'T12:00:00').toLocaleDateString('es', {
-      year: 'numeric', month: 'short', day: 'numeric',
+    return new Date(l.fecha_visita + 'T12:00:00').toLocaleDateString('es-ES', {
+      day: 'numeric', month: 'long', year: 'numeric',
     })
   }
-  if (l.anio != null) return `Año ${l.anio}`
+  if (l.anio) return String(l.anio)
   return 'Sin fecha'
 }
 
-function ordenarLugares(lista) {
-  return [...lista].sort((a, b) => {
-    // Prioridad: fecha_visita > solo_anio > sin_fecha
-    const pa = a.fecha_visita ? 2 : (a.anio != null ? 1 : 0)
-    const pb = b.fecha_visita ? 2 : (b.anio != null ? 1 : 0)
-    if (pa !== pb) return pb - pa
-    if (a.fecha_visita && b.fecha_visita) return b.fecha_visita.localeCompare(a.fecha_visita)
-    if (a.anio != null && b.anio != null) return b.anio - a.anio
-    return a.nombre.localeCompare(b.nombre, 'es')
-  })
+function buildFechaParams(precision, dia, mes, anio) {
+  if (precision === 'dia' && dia) return { fecha_visita: dia, anio: parseInt(dia) }
+  if (precision === 'mes' && mes) {
+    const [y, m] = mes.split('-')
+    return { fecha_visita: `${y}-${m}-01`, anio: parseInt(y) }
+  }
+  if (precision === 'anio' && anio) {
+    return { anio: parseInt(anio), fecha_visita: null }
+  }
+  return { fecha_visita: null, anio: null }
 }
 
-// ── Página MyTravel ──────────────────────────────────────────────────────────
+// ── Selector de precisión de fecha ───────────────────────────────────────────
 
-export default function MyTravel() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { logout } = useAuth()
-  const { lugares, loading, error, recargar, crear, editar, eliminar } = useLugares()
-
-  const [sidebarOpen,  setSidebarOpen]  = useState(false)
-  const tab = location.pathname.startsWith('/travel/lista') ? 'lista' : 'mapa'
-
-  const [anioSel,      setAnioSel]      = useState(ANIO_MAX)
-  const [playando,     setPlayando]     = useState(false)
-  const [formData,     setFormData]     = useState(null)
-  const [formCargando, setFormCargando] = useState(false)
-  const [formError,    setFormError]    = useState(null)
-  const [confirmId,    setConfirmId]    = useState(null)
-  const [busqueda,     setBusqueda]     = useState('')
-  const [filtroPais,   setFiltroPais]   = useState(null)
-  const [filtroSinFecha, setFiltroSinFecha] = useState(false)
-  const [etiquetasFiltro, setEtiquetasFiltro] = useState(new Set())
-  const [guardadoAviso, setGuardadoAviso] = useState(false)
-
-  const intervalRef = useRef(null)
-
-  useEffect(() => {
-    document.title = 'MyTravel'
-    try { localStorage.setItem('mtmh_app', 'travel') } catch {}
-  }, [])
-
-  // ── Derivados de lugares ───────────────────────────────────────────────────
-  const { anioMinDatos, anioMaxDatos, nPaises, nPaisesSinAnio, sliderDesactivado } = useMemo(() => {
-    if (lugares.length === 0) {
-      return { anioMinDatos: ANIO_MIN, anioMaxDatos: ANIO_MAX, nPaises: 0, nPaisesSinAnio: 0, sliderDesactivado: true }
-    }
-    const aniosConFecha = lugares.filter(l => l.anio != null).map(l => l.anio)
-
-    // Países con año que ya se han alcanzado con el slider
-    const paisesConAnioAlcanzados = new Set(
-      lugares.filter(l => l.anio != null && l.anio <= anioSel).map(l => l.pais_codigo)
-    )
-    // Países cuyos todos los lugares no tienen año
-    const todosPaisesConAlgunAnio = new Set(lugares.filter(l => l.anio != null).map(l => l.pais_codigo))
-    const todosPaisesSinAnio = new Set(lugares.filter(l => l.anio == null).map(l => l.pais_codigo))
-    const paisesPuramenteSinAnio = new Set([...todosPaisesSinAnio].filter(p => !todosPaisesConAlgunAnio.has(p)))
-
-    const paises = new Set([...paisesConAnioAlcanzados, ...paisesPuramenteSinAnio])
-
-    const aniosUnicos = new Set(aniosConFecha)
-    const minDatos = aniosConFecha.length > 0 ? Math.min(...aniosConFecha) : ANIO_MAX
-
-    return {
-      anioMinDatos:      minDatos,
-      anioMaxDatos:      ANIO_MAX,
-      nPaises:           paises.size,
-      nPaisesSinAnio:    paisesPuramenteSinAnio.size,
-      sliderDesactivado: aniosUnicos.size <= 1,
-    }
-  }, [lugares, anioSel])
-
-  // Etiquetas únicas con contadores
-  const etiquetasList = useMemo(() => {
-    const mapa = {}
-    lugares.forEach(l => {
-      if (l.etiqueta) mapa[l.etiqueta] = (mapa[l.etiqueta] || 0) + 1
-    })
-    return Object.entries(mapa).map(([etiqueta, count]) => ({ etiqueta, count })).sort((a, b) => b.count - a.count)
-  }, [lugares])
-
-  // Ajustar año inicial para que nunca sea menor que el mínimo de datos
-  useEffect(() => {
-    const anios = lugares.filter(l => l.anio != null).map(l => l.anio)
-    if (anios.length > 0) {
-      const min = Math.min(...anios)
-      setAnioSel(prev => Math.max(prev, min))
-    }
-  }, [lugares])
-
-  // Play/pause
-  useEffect(() => {
-    if (!playando) { clearInterval(intervalRef.current); return }
-    intervalRef.current = setInterval(() => {
-      setAnioSel(prev => {
-        if (prev >= anioMaxDatos) { setPlayando(false); return anioMaxDatos }
-        return prev + 1
-      })
-    }, 700)
-    return () => clearInterval(intervalRef.current)
-  }, [playando, anioMaxDatos])
-
-  // ── Filtros de lista ──────────────────────────────────────────────────────
-  const lugaresVisibles = useMemo(() => {
-    let r = lugares
-    if (busqueda) {
-      const q = busqueda.toLowerCase()
-      r = r.filter(l =>
-        l.nombre.toLowerCase().includes(q) ||
-        l.pais_nombre.toLowerCase().includes(q) ||
-        (l.etiqueta && l.etiqueta.toLowerCase().includes(q))
-      )
-    }
-    if (filtroPais)   r = r.filter(l => l.pais_codigo === filtroPais)
-    if (filtroSinFecha) r = r.filter(l => l.anio == null && !l.fecha_visita)
-    if (etiquetasFiltro.size > 0) r = r.filter(l => l.etiqueta && etiquetasFiltro.has(l.etiqueta))
-    return ordenarLugares(r)
-  }, [lugares, busqueda, filtroPais, filtroSinFecha, etiquetasFiltro])
-
-  const paisesUnicos = useMemo(() =>
-    [...new Set(lugares.map(l => l.pais_codigo))]
-      .map(a2 => ({ alpha2: a2, nombre: PAISES_POR_A2[a2]?.nombre || a2 }))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
-    [lugares]
-  )
-
-  const haySinFecha = useMemo(() => lugares.some(l => l.anio == null && !l.fecha_visita), [lugares])
-
-  // ── Handlers ─────────────────────────────────────────────────────────────
-  function handleToggleEtiqueta(etiqueta) {
-    if (etiqueta === null) { setEtiquetasFiltro(new Set()); return }
-    setEtiquetasFiltro(prev => {
-      const s = new Set(prev)
-      s.has(etiqueta) ? s.delete(etiqueta) : s.add(etiqueta)
-      return s
-    })
-  }
-
-  const handlePaisClick = useCallback((alpha2, nombre) => {
-    setFormData({ pais_codigo: alpha2, pais_nombre: nombre })
-    setFormError(null)
-  }, [])
-
-  async function handleGuardar(body) {
-    setFormCargando(true); setFormError(null)
-    try {
-      if (formData?.id) await editar(formData.id, body)
-      else await crear(body)
-      setFormData(null)
-    } catch (e) {
-      setFormError(e.response?.data?.error || 'Error al guardar')
-    } finally { setFormCargando(false) }
-  }
-
-  async function handleGuardarYSiguiente(body, keepState) {
-    setFormCargando(true); setFormError(null)
-    try {
-      await crear(body)
-      setGuardadoAviso(true)
-      setTimeout(() => setGuardadoAviso(false), 2500)
-      setFormData({
-        _keepPrecision:  keepState.precision,
-        _keepFechaInput: keepState.fechaInput,
-        _keepAnioInput:  keepState.anioInput,
-        _keepEtiqueta:   keepState.etiqueta,
-      })
-    } catch (e) {
-      setFormError(e.response?.data?.error || 'Error al guardar')
-    } finally { setFormCargando(false) }
-  }
-
-  async function handleEliminar(id) {
-    try { await eliminar(id) } catch {}
-    setConfirmId(null)
-  }
-
-  function abrirFormulario() {
-    setFormData({})
-    setFormError(null)
-  }
-
-  // ── Render ────────────────────────────────────────────────────────────────
+function FechaSelector({ precision, setPrecision, dia, setDia, mes, setMes, anio, setAnio }) {
+  const opciones = [
+    { k: 'sin_fecha', label: 'No lo recuerdo' },
+    { k: 'anio', label: 'Año' },
+    { k: 'mes', label: 'Mes y año' },
+    { k: 'dia', label: 'Fecha exacta' },
+  ]
   return (
-    <AppLayout
-      rail={<Rail onMenuOpen={() => setSidebarOpen(true)} />}
-      sidebarOpen={sidebarOpen}
-      onCloseSidebar={() => setSidebarOpen(false)}
-      sidebar={
-        <SidebarMyTravel
-          etiquetas={etiquetasList}
-          etiquetasFiltro={etiquetasFiltro}
-          onToggleEtiqueta={etiqueta => { handleToggleEtiqueta(etiqueta); setSidebarOpen(false) }}
-          onLogout={logout}
-          nLugares={lugares.length}
-        />
+    <div className="lugar-modal-campo">
+      <label className="lugar-modal-label">Primera visita</label>
+      <p className="lf-fecha-hint">Si has estado varias veces, pon la primera.</p>
+      <div className="lf-precision-tabs">
+        {opciones.map(o => (
+          <button
+            key={o.k}
+            type="button"
+            className={`lf-precision-tab${precision === o.k ? ' activo' : ''}`}
+            onClick={() => setPrecision(o.k)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {precision === 'dia' && (
+        <input type="date" className="lugar-modal-input" value={dia}
+          onChange={e => setDia(e.target.value)} autoComplete="off" />
+      )}
+      {precision === 'mes' && (
+        <input type="month" className="lugar-modal-input" value={mes}
+          onChange={e => setMes(e.target.value)} autoComplete="off" />
+      )}
+      {precision === 'anio' && (
+        <input type="number" className="lugar-modal-input" value={anio}
+          onChange={e => setAnio(e.target.value)}
+          min="1900" max={new Date().getFullYear()} placeholder="Ej. 2019"
+          autoComplete="off" />
+      )}
+    </div>
+  )
+}
+
+// ── Formulario de ciudad ──────────────────────────────────────────────────────
+
+function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
+  const editando = form.modo === 'editar'
+  const lug = form.lugar || {}
+
+  const [query, setQuery] = useState('')
+  const [resultados, setResultados] = useState([])
+  const [cargandoGeo, setCargandoGeo] = useState(false)
+  const [errorGeo, setErrorGeo] = useState('')
+  const [lugarSel, setLugarSel] = useState(
+    editando
+      ? { nombre: lug.nombre, pais_codigo: lug.pais_codigo, pais_nombre: lug.pais_nombre,
+          lat: lug.lat, lon: lug.lng, display: `${lug.nombre}, ${lug.pais_nombre}` }
+      : null
+  )
+  const [precision, setPrecision] = useState(() => {
+    if (lug.fecha_visita) return 'dia'
+    if (lug.anio) return 'anio'
+    return 'sin_fecha'
+  })
+  const [dia, setDia] = useState(lug.fecha_visita || '')
+  const [mes, setMes] = useState(lug.fecha_visita ? lug.fecha_visita.substring(0, 7) : '')
+  const [anio, setAnio] = useState(lug.anio ? String(lug.anio) : '')
+  const [etiqueta, setEtiqueta] = useState(lug.etiqueta || '')
+  const [notas, setNotas] = useState(lug.notas || '')
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const [duplicadoInfo, setDuplicadoInfo] = useState(null)
+
+  const debounceRef = useRef(null)
+  const inputRef = useRef(null)
+  useEffect(() => { if (!editando && inputRef.current) inputRef.current.focus() }, [editando])
+
+  const checkDuplicado = useCallback((sel) => {
+    if (!sel) { setDuplicadoInfo(null); return }
+    if (editando) { setDuplicadoInfo(null); return }
+    const nomNorm = normalizar(sel.nombre)
+    const dup = lugares.find(l =>
+      (l.tipo ?? 'ciudad') === 'ciudad' &&
+      l.pais_codigo === sel.pais_codigo &&
+      normalizar(l.nombre) === nomNorm
+    )
+    setDuplicadoInfo(dup ? { mensaje: `Ya tienes "${dup.nombre}" en tu lista`, id: dup.id } : null)
+  }, [lugares, editando])
+
+  const handleQuery = (val) => {
+    setQuery(val)
+    setResultados([])
+    setErrorGeo('')
+    clearTimeout(debounceRef.current)
+    if (val.trim().length < 2) return
+    debounceRef.current = setTimeout(async () => {
+      setCargandoGeo(true)
+      try {
+        const res = await buscarLugar(val)
+        setResultados(res || [])
+        if (!res?.length) setErrorGeo('Sin resultados. Prueba otro nombre.')
+      } catch { setErrorGeo('Error buscando. Inténtalo de nuevo.') }
+      finally { setCargandoGeo(false) }
+    }, 380)
+  }
+
+  const seleccionar = (r) => {
+    setLugarSel(r)
+    setResultados([])
+    setQuery('')
+    checkDuplicado(r)
+  }
+
+  const handleGuardar = async (cerrar) => {
+    if (!lugarSel) { setError('Busca y selecciona una ciudad'); return }
+    if (duplicadoInfo) return
+    setGuardando(true); setError('')
+    try {
+      const { fecha_visita, anio: anioVal } = buildFechaParams(precision, dia, mes, anio)
+      const datos = {
+        tipo: 'ciudad',
+        nombre: lugarSel.nombre,
+        pais_codigo: lugarSel.pais_codigo,
+        pais_nombre: lugarSel.pais_nombre,
+        lat: lugarSel.lat ?? null,
+        lng: lugarSel.lon ?? lugarSel.lng ?? null,
+        fecha_visita, anio: anioVal,
+        etiqueta: etiqueta.trim() || null,
+        notas: notas.trim() || null,
       }
-    >
-      <div className="lugares-page">
-        {/* ── Aviso guardado ── */}
-        {guardadoAviso && (
-          <div className="lf-aviso-guardado" role="status" aria-live="polite">
-            <span className="material-icons" aria-hidden="true">check_circle</span>
-            Lugar guardado
-          </div>
-        )}
+      if (editando) datos.id = lug.id
+      const res = await onGuardar(datos, cerrar)
+      if (res?.error) { setError(res.error); return }
+      if (!cerrar) {
+        setLugarSel(null); setQuery(''); setResultados([])
+        setDia(''); setMes(''); setAnio(''); setEtiqueta(''); setNotas('')
+        setPrecision('sin_fecha'); setDuplicadoInfo(null)
+        if (inputRef.current) inputRef.current.focus()
+      }
+    } catch (e) { setError(e.message || 'Error guardando')
+    } finally { setGuardando(false) }
+  }
 
-        {/* ── Cabecera ── */}
-        <div className="lugares-sticky">
-          <header className="lugares-header">
-            <div className="lugares-header-title-wrap">
-              <span className="material-icons" style={{ color: 'var(--color-on-primary)', fontSize: 20, flexShrink: 0 }} aria-hidden="true">public</span>
-              <h1 className="lugares-header-title">MyTravel</h1>
-              {nPaises > 0 && (
-                <span
-                  className="lugares-header-pill"
-                  title={nPaisesSinAnio > 0 ? `Incluye ${nPaisesSinAnio} sin año` : undefined}
-                  aria-label={
-                    nPaisesSinAnio > 0
-                      ? `${nPaises} ${nPaises !== 1 ? 'países' : 'país'} hasta ${anioSel}, incluye ${nPaisesSinAnio} sin año`
-                      : `${nPaises} ${nPaises !== 1 ? 'países' : 'país'} hasta ${anioSel}`
-                  }
-                >
-                  {nPaises}
-                  <span className="lugares-header-pill-unit">
-                    &nbsp;{nPaises !== 1 ? 'países' : 'país'}
-                    {!sliderDesactivado && ` hasta ${anioSel}`}
-                  </span>
-                  {nPaisesSinAnio > 0 && (
-                    <span className="lugares-header-pill-nota"> · {nPaisesSinAnio} sin año</span>
-                  )}
-                </span>
-              )}
-            </div>
-            {/* Botón de reproducción (desactivado si slider desactivado) */}
-            <button
-              className="lugares-header-btn"
-              onClick={() => !sliderDesactivado && setPlayando(p => !p)}
-              aria-label={playando ? 'Pausar máquina del tiempo' : 'Reproducir máquina del tiempo'}
-              title={sliderDesactivado ? 'Añade lugares de otros años para ver la evolución' : (playando ? 'Pausar' : 'Reproducir años')}
-              disabled={sliderDesactivado}
-              aria-disabled={sliderDesactivado}
-            >
-              <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
-            </button>
-          </header>
+  const etiquetasExistentes = [...new Set(
+    lugares.filter(l => l.etiqueta).map(l => l.etiqueta)
+  )].slice(0, 8)
 
-          {/* ── Tabs Mapa/Lista: solo en móvil (<768px) ── */}
-          <nav className="lugares-tabs lugares-tabs--mobile" aria-label="Vistas">
-            <button
-              className={`lugares-tab-btn${tab === 'mapa' ? ' lugares-tab-btn--activo' : ''}`}
-              onClick={() => navigate('/travel')}
-              aria-current={tab === 'mapa' ? 'true' : undefined}
-            >
-              <span className="material-icons" aria-hidden="true">map</span>
-              Mapa
-            </button>
-            <button
-              className={`lugares-tab-btn${tab === 'lista' ? ' lugares-tab-btn--activo' : ''}`}
-              onClick={() => navigate('/travel/lista')}
-              aria-current={tab === 'lista' ? 'true' : undefined}
-            >
-              <span className="material-icons" aria-hidden="true">list</span>
-              Lista
-              {lugares.length > 0 && (
-                <span className="lugares-header-pill" style={{ marginLeft: '0.25rem' }}>
-                  {lugares.length}
-                </span>
-              )}
-            </button>
-          </nav>
-        </div>
+  return (
+    <div className="lugar-modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="lugar-modal" role="dialog" aria-modal="true">
+        <h2 className="lugar-modal-titulo">
+          {editando ? 'Editar ciudad' : 'Añadir ciudad'}
+        </h2>
 
-        {/* ── Contenido ── */}
-        <div className="lugares-contenido">
-          {loading ? (
-            <div className="lugares-spinner">Cargando…</div>
-          ) : error ? (
-            <div className="lugares-spinner" style={{ flexDirection: 'column', gap: '0.5rem' }}>
-              <span style={{ color: 'var(--color-danger)' }}>{error}</span>
-              <button onClick={recargar} style={{ padding: '0.375rem 0.875rem', background: 'var(--color-primary)', color: 'var(--color-on-primary)', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontSize: '0.875rem' }}>
-                Reintentar
-              </button>
-            </div>
-          ) : tab === 'mapa' ? (
-            /* ── Mapa ── */
-            <div className="mapa-contenedor">
-              {lugares.length === 0 ? (
-                <div className="mapa-vacio">
-                  <span className="material-icons mapa-vacio-icono" aria-hidden="true">travel_explore</span>
-                  <p className="mapa-vacio-texto">Aún no has añadido ningún lugar.</p>
-                  <button className="mapa-vacio-btn" onClick={abrirFormulario}>
-                    <span className="material-icons" aria-hidden="true">add</span>
-                    Añadir lugar
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <MapaMundi lugares={lugares} anioSeleccionado={anioSel} onPaisClick={handlePaisClick} />
-                  <div className={`mapa-timeline${sliderDesactivado ? ' mapa-timeline--desactivado' : ''}`}>
-                    <button
-                      className="mapa-play-btn"
-                      onClick={() => !sliderDesactivado && setPlayando(p => !p)}
-                      aria-label={playando ? 'Pausar' : 'Reproducir'}
-                      disabled={sliderDesactivado}
-                    >
-                      <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
-                    </button>
-                    <input
-                      type="range"
-                      className="mapa-timeline-slider"
-                      min={anioMinDatos}
-                      max={anioMaxDatos}
-                      value={anioSel}
-                      onChange={e => { setPlayando(false); setAnioSel(+e.target.value) }}
-                      aria-label="Año seleccionado"
-                      disabled={sliderDesactivado}
-                    />
-                    <span className="mapa-timeline-anio" aria-live="polite">{anioSel}</span>
-                  </div>
-                  {sliderDesactivado && lugares.filter(l => l.anio != null).length > 0 && (
-                    <p className="mapa-timeline-hint">Añade lugares de otros años para ver la evolución</p>
-                  )}
-                  <div className="mapa-leyenda" aria-label="Leyenda del mapa">
-                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" aria-hidden="true" />Sin visitar</div>
-                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--antes" aria-hidden="true" />Antes de {anioSel}</div>
-                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--actual" aria-hidden="true" />En {anioSel}</div>
-                    {nPaisesSinAnio > 0 && (
-                      <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--sin-anio" aria-hidden="true" />Año desconocido</div>
-                    )}
-                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--ciudad" aria-hidden="true" />Coordenadas</div>
-                  </div>
-                </>
-              )}
-            </div>
-          ) : (
-            /* ── Lista ── */
-            <div className="lugares-lista-contenedor">
-              <div className="lugares-busqueda">
-                <span className="material-icons" aria-hidden="true">search</span>
+        {!lugarSel ? (
+          <div className="lugar-modal-campo">
+            <label className="lugar-modal-label">Ciudad</label>
+            <div className="lf-buscar-wrap">
+              <div className="lf-buscar-input-row">
+                <span className="material-icons lf-buscar-icono" aria-hidden="true">search</span>
                 <input
-                  type="search"
-                  className="lugares-busqueda-input"
-                  placeholder="Buscar lugares…"
-                  value={busqueda}
-                  onChange={e => setBusqueda(e.target.value)}
-                  aria-label="Buscar lugares"
-                  {...NO_FILL}
+                  ref={inputRef}
+                  className="lugar-modal-input lf-buscar-input"
+                  type="text"
+                  placeholder="Nombre de la ciudad…"
+                  value={query}
+                  onChange={e => handleQuery(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck="false"
                 />
-                {busqueda && (
-                  <button onClick={() => setBusqueda('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', display: 'flex' }} aria-label="Limpiar búsqueda">
-                    <span className="material-icons" style={{ fontSize: 18 }} aria-hidden="true">close</span>
-                  </button>
-                )}
+                {cargandoGeo && <span className="lf-buscar-spinner" aria-label="Buscando…" />}
               </div>
-
-              {(paisesUnicos.length > 1 || haySinFecha) && (
-                <div className="lugares-filtros" role="group" aria-label="Filtrar">
-                  {paisesUnicos.map(p => (
-                    <button
-                      key={p.alpha2}
-                      className={`lugares-filtro-btn${filtroPais === p.alpha2 ? ' lugares-filtro-btn--activo' : ''}`}
-                      onClick={() => { setFiltroPais(filtroPais === p.alpha2 ? null : p.alpha2); setFiltroSinFecha(false) }}
-                      aria-pressed={filtroPais === p.alpha2}
-                    >
-                      {p.nombre}
-                    </button>
-                  ))}
-                  {haySinFecha && (
-                    <button
-                      className={`lugares-filtro-btn${filtroSinFecha ? ' lugares-filtro-btn--activo' : ''}`}
-                      onClick={() => { setFiltroSinFecha(v => !v); setFiltroPais(null) }}
-                      aria-pressed={filtroSinFecha}
-                    >
-                      Sin fecha
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {lugaresVisibles.length === 0 ? (
-                <div className="lugares-lista-vacia">
-                  {lugares.length === 0
-                    ? 'Aún no has añadido ningún lugar. Pulsa + para empezar.'
-                    : 'No hay lugares que coincidan con los filtros.'}
-                </div>
-              ) : (
-                <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label="Lista de lugares">
-                  {lugaresVisibles.map(l => (
-                    <li key={l.id}>
-                      {confirmId === l.id ? (
-                        <div className="lugar-card" style={{ background: 'var(--color-danger-tint)' }}>
-                          <div className="lugar-card-info">
-                            <p className="lugar-card-nombre" style={{ color: 'var(--color-danger)' }}>¿Eliminar «{l.nombre}»?</p>
-                            <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', margin: '0.125rem 0 0' }}>Esta acción no se puede deshacer.</p>
-                          </div>
-                          <div className="lugar-card-acciones">
-                            <button className="lugar-card-btn" onClick={() => setConfirmId(null)} aria-label="Cancelar"><span className="material-icons" aria-hidden="true">close</span></button>
-                            <button className="lugar-card-btn lugar-card-btn--danger" onClick={() => handleEliminar(l.id)} aria-label="Confirmar eliminación"><span className="material-icons" aria-hidden="true">delete</span></button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="lugar-card">
-                          <div className="lugar-card-icono" aria-hidden="true">
-                            <span className="material-icons">{l.lat != null && l.lng != null ? 'location_on' : 'public'}</span>
-                          </div>
-                          <div className="lugar-card-info">
-                            <p className="lugar-card-nombre">{l.nombre}</p>
-                            <div className="lugar-card-meta">
-                              <span>{l.pais_nombre}</span>
-                              <span className="lugar-card-pill">{formatFecha(l)}</span>
-                              {l.etiqueta && <span className="lugar-card-pill" style={{ background: 'var(--color-surface-2)', color: 'var(--color-text-muted)' }}>{l.etiqueta}</span>}
-                            </div>
-                          </div>
-                          <div className="lugar-card-acciones">
-                            <button className="lugar-card-btn" onClick={() => { setFormData(l); setFormError(null) }} aria-label={`Editar ${l.nombre}`}><span className="material-icons" aria-hidden="true">edit</span></button>
-                            <button className="lugar-card-btn lugar-card-btn--danger" onClick={() => setConfirmId(l.id)} aria-label={`Eliminar ${l.nombre}`}><span className="material-icons" aria-hidden="true">delete_outline</span></button>
-                          </div>
-                        </div>
-                      )}
+              {resultados.length > 0 && (
+                <ul className="lf-resultados" role="listbox">
+                  {resultados.map((r, i) => (
+                    <li key={i} className="lf-resultado"
+                      role="option" onClick={() => seleccionar(r)}>
+                      <span className="material-icons lf-resultado-icono" aria-hidden="true">location_city</span>
+                      <span className="lf-resultado-texto">{r.display}</span>
                     </li>
                   ))}
                 </ul>
               )}
+              {!cargandoGeo && errorGeo && <p className="lf-buscar-error">{errorGeo}</p>}
+            </div>
+          </div>
+        ) : (
+          <div className="lugar-modal-campo">
+            <label className="lugar-modal-label">Ciudad</label>
+            {duplicadoInfo && (
+              <div className="lf-duplicado-aviso">
+                <span className="material-icons" aria-hidden="true">warning</span>
+                <span>{duplicadoInfo.mensaje}</span>
+              </div>
+            )}
+            <div className={`lf-seleccionado${duplicadoInfo ? ' lf-seleccionado--dup' : ''}`}>
+              <span className="material-icons" aria-hidden="true">
+                {duplicadoInfo ? 'warning' : 'check_circle'}
+              </span>
+              <div className="lf-seleccionado-info">
+                <p className="lf-seleccionado-nombre">{lugarSel.nombre}</p>
+                <p className="lf-seleccionado-pais">{lugarSel.display || lugarSel.pais_nombre}</p>
+                {lugarSel.lat == null && (
+                  <p className="lf-no-coords">Sin coordenadas: no aparecerá punto en el mapa</p>
+                )}
+              </div>
+              <button type="button" className="lf-seleccionado-cambiar"
+                onClick={() => { setLugarSel(null); setDuplicadoInfo(null); setQuery('') }}>
+                Cambiar
+              </button>
+            </div>
+          </div>
+        )}
+
+        <FechaSelector
+          precision={precision} setPrecision={setPrecision}
+          dia={dia} setDia={setDia}
+          mes={mes} setMes={setMes}
+          anio={anio} setAnio={setAnio}
+        />
+
+        <div className="lugar-modal-campo">
+          <label className="lugar-modal-label">Etiqueta</label>
+          <input className="lugar-modal-input" type="text" value={etiqueta}
+            onChange={e => setEtiqueta(e.target.value)}
+            placeholder="Ej. mochilero, trabajo, familia…"
+            autoComplete="off" maxLength={50} />
+          {etiquetasExistentes.length > 0 && (
+            <div className="lf-etiquetas-sugeridas">
+              {etiquetasExistentes.map(et => (
+                <button key={et} type="button"
+                  className={`lf-etiqueta-chip${etiqueta === et ? ' activo' : ''}`}
+                  onClick={() => setEtiqueta(etiqueta === et ? '' : et)}>
+                  {et}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {/* ── FAB Añadir lugar ── */}
-        <button
-          className="t-fab travel-fab"
-          onClick={abrirFormulario}
-          aria-label="Añadir lugar"
-          title="Añadir lugar"
-        >
-          <span className="material-icons" aria-hidden="true">add</span>
-          <span className="travel-fab-label" aria-hidden="true">Añadir lugar</span>
-        </button>
+        <div className="lugar-modal-campo">
+          <label className="lugar-modal-label">Notas</label>
+          <textarea className="lugar-modal-textarea" value={notas}
+            onChange={e => setNotas(e.target.value)}
+            placeholder="Recuerdos, alojamiento, consejos…"
+            rows={2} maxLength={500} />
+        </div>
 
-        {/* ── Modal de formulario ── */}
-        {formData !== null && (
+        {error && <p className="lugar-modal-error">{error}</p>}
+
+        <div className="lugar-modal-acciones">
+          <button type="button" className="lugar-modal-btn lugar-modal-btn--cancelar"
+            onClick={onClose} disabled={guardando}>Cancelar</button>
+          {!editando && (
+            <button type="button" className="lugar-modal-btn lugar-modal-btn--secundario"
+              onClick={() => handleGuardar(false)}
+              disabled={guardando || !lugarSel || !!duplicadoInfo}>
+              Guardar y añadir otro
+            </button>
+          )}
+          <button type="button" className="lugar-modal-btn lugar-modal-btn--guardar"
+            onClick={() => handleGuardar(true)}
+            disabled={guardando || !lugarSel || !!duplicadoInfo}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Formulario de país ────────────────────────────────────────────────────────
+
+function LugarPaisForm({ form, onClose, onGuardar, lugares }) {
+  const editando = form.modo === 'editar'
+  const lug = form.lugar || {}
+
+  const [busquedaPais, setBusquedaPais] = useState(editando ? lug.pais_nombre : '')
+  const [paisSel, setPaisSel] = useState(
+    editando ? { alpha2: lug.pais_codigo, nombre: lug.pais_nombre } : null
+  )
+  const [listaVisible, setListaVisible] = useState(false)
+  const [precision, setPrecision] = useState(() => {
+    if (lug.fecha_visita) return 'dia'
+    if (lug.anio) return 'anio'
+    return 'sin_fecha'
+  })
+  const [dia, setDia] = useState(lug.fecha_visita || '')
+  const [mes, setMes] = useState(lug.fecha_visita ? lug.fecha_visita.substring(0, 7) : '')
+  const [anio, setAnio] = useState(lug.anio ? String(lug.anio) : '')
+  const [etiqueta, setEtiqueta] = useState(lug.etiqueta || '')
+  const [notas, setNotas] = useState(lug.notas || '')
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+
+  const inputRef = useRef(null)
+  useEffect(() => { if (!editando && inputRef.current) inputRef.current.focus() }, [editando])
+
+  const paisesFiltrados = busquedaPais.trim().length > 0
+    ? PAISES.filter(([, nombre]) => normalizar(nombre).includes(normalizar(busquedaPais))).slice(0, 20)
+    : PAISES.slice(0, 20)
+
+  const yaEsPais = paisSel && lugares.some(l =>
+    l.tipo === 'pais' && l.pais_codigo === paisSel.alpha2 &&
+    (!editando || l.id !== lug.id)
+  )
+  const nCiudadesDelPais = paisSel
+    ? lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad' && l.pais_codigo === paisSel.alpha2).length
+    : 0
+
+  const selPais = (alpha2, nombre) => {
+    setPaisSel({ alpha2, nombre })
+    setBusquedaPais(nombre)
+    setListaVisible(false)
+  }
+
+  const handleGuardar = async () => {
+    if (!paisSel) { setError('Selecciona un país'); return }
+    if (yaEsPais) return
+    setGuardando(true); setError('')
+    try {
+      const { fecha_visita, anio: anioVal } = buildFechaParams(precision, dia, mes, anio)
+      let lat = lug.lat ?? null, lng = lug.lng ?? null
+      if (!editando || lat == null) {
+        const centro = await getCentroPais(paisSel.alpha2)
+        if (centro) { lat = centro.lat; lng = centro.lng }
+      }
+      const datos = {
+        tipo: 'pais',
+        nombre: paisSel.nombre,
+        pais_codigo: paisSel.alpha2,
+        pais_nombre: paisSel.nombre,
+        lat, lng,
+        fecha_visita, anio: anioVal,
+        etiqueta: etiqueta.trim() || null,
+        notas: notas.trim() || null,
+      }
+      if (editando) datos.id = lug.id
+      const res = await onGuardar(datos, true)
+      if (res?.error) setError(res.error)
+    } catch (e) { setError(e.message || 'Error guardando')
+    } finally { setGuardando(false) }
+  }
+
+  return (
+    <div className="lugar-modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="lugar-modal" role="dialog" aria-modal="true">
+        <h2 className="lugar-modal-titulo">
+          {editando ? 'Editar país' : 'Añadir país'}
+        </h2>
+
+        <div className="lugar-modal-campo">
+          <label className="lugar-modal-label">País</label>
+          <div className="lf-buscar-wrap">
+            <div className="lf-buscar-input-row">
+              <span className="material-icons lf-buscar-icono" aria-hidden="true">flag</span>
+              <input
+                ref={inputRef}
+                className="lugar-modal-input lf-buscar-input"
+                type="text"
+                placeholder="Busca un país…"
+                value={busquedaPais}
+                onChange={e => { setBusquedaPais(e.target.value); setPaisSel(null); setListaVisible(true) }}
+                onFocus={() => setListaVisible(true)}
+                autoComplete="off"
+                autoCorrect="off"
+              />
+            </div>
+            {listaVisible && paisesFiltrados.length > 0 && (
+              <ul className="lf-resultados" role="listbox">
+                {paisesFiltrados.map(([alpha2, nombre]) => (
+                  <li key={alpha2} className="lf-resultado"
+                    role="option" onClick={() => selPais(alpha2, nombre)}>
+                    <span className="material-icons lf-resultado-icono" aria-hidden="true">flag</span>
+                    <span className="lf-resultado-texto">{nombre}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {paisSel && yaEsPais && (
+          <p className="lugar-modal-error">
+            Ya tienes {paisSel.nombre} como país visitado. Puedes editarlo desde la lista.
+          </p>
+        )}
+        {paisSel && !yaEsPais && nCiudadesDelPais > 0 && (
+          <p className="lf-pais-aviso">
+            Ya tienes {nCiudadesDelPais} ciudad{nCiudadesDelPais !== 1 ? 'es' : ''} en {paisSel.nombre}.
+            Se añadirá el registro de país.
+          </p>
+        )}
+
+        <FechaSelector
+          precision={precision} setPrecision={setPrecision}
+          dia={dia} setDia={setDia}
+          mes={mes} setMes={setMes}
+          anio={anio} setAnio={setAnio}
+        />
+
+        <div className="lugar-modal-campo">
+          <label className="lugar-modal-label">Etiqueta</label>
+          <input className="lugar-modal-input" type="text" value={etiqueta}
+            onChange={e => setEtiqueta(e.target.value)}
+            placeholder="Ej. mochilero, trabajo…" autoComplete="off" maxLength={50} />
+        </div>
+
+        <div className="lugar-modal-campo">
+          <label className="lugar-modal-label">Notas</label>
+          <textarea className="lugar-modal-textarea" value={notas}
+            onChange={e => setNotas(e.target.value)}
+            placeholder="Recuerdos, contexto…" rows={2} maxLength={500} />
+        </div>
+
+        {error && <p className="lugar-modal-error">{error}</p>}
+
+        <div className="lugar-modal-acciones">
+          <button type="button" className="lugar-modal-btn lugar-modal-btn--cancelar"
+            onClick={onClose} disabled={guardando}>Cancelar</button>
+          <button type="button" className="lugar-modal-btn lugar-modal-btn--guardar"
+            onClick={handleGuardar}
+            disabled={guardando || !paisSel || yaEsPais}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Lista de países ───────────────────────────────────────────────────────────
+
+function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, paisFocused }) {
+  const paisesMapa = {}
+  for (const l of lugares) {
+    const a2 = l.pais_codigo
+    if (!paisesMapa[a2]) {
+      paisesMapa[a2] = { alpha2: a2, nombre: l.pais_nombre, ciudades: 0, anios: [], tienePaisRecord: false, lugPais: null }
+    }
+    if ((l.tipo ?? 'ciudad') === 'ciudad') paisesMapa[a2].ciudades++
+    if (l.tipo === 'pais') { paisesMapa[a2].tienePaisRecord = true; paisesMapa[a2].lugPais = l }
+    if (l.anio) paisesMapa[a2].anios.push(l.anio)
+  }
+  const listaPaises = Object.values(paisesMapa)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+
+  const filtrados = busqueda.trim()
+    ? listaPaises.filter(p => normalizar(p.nombre).includes(normalizar(busqueda)))
+    : listaPaises
+
+  if (filtrados.length === 0) {
+    return <div className="lugares-lista-vacia">{busqueda ? 'Sin resultados' : 'Aún no has añadido lugares'}</div>
+  }
+
+  return (
+    <div className="travel-lista-paises">
+      {filtrados.map(p => {
+        const minAnio = p.anios.length > 0 ? Math.min(...p.anios) : null
+        const isFocused = p.alpha2 === paisFocused
+        return (
           <div
-            className="lugar-modal-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-label={formData.id ? 'Editar lugar' : 'Añadir lugar'}
-            onClick={e => { if (e.target === e.currentTarget) setFormData(null) }}
+            key={p.alpha2}
+            className={`travel-pais-item${isFocused ? ' travel-pais-item--focused' : ''}`}
+            onClick={() => onSelectPais && onSelectPais(isFocused ? null : p.alpha2)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={e => e.key === 'Enter' && onSelectPais && onSelectPais(isFocused ? null : p.alpha2)}
+            aria-pressed={isFocused}
           >
-            <LugarForm
-              inicial={
-                formData.id
-                  ? formData
-                  : (formData.pais_codigo || formData._keepPrecision)
-                    ? {
-                        pais_codigo:     formData.pais_codigo,
-                        pais_nombre:     formData.pais_nombre,
-                        _keepPrecision:  formData._keepPrecision,
-                        _keepFechaInput: formData._keepFechaInput,
-                        _keepAnioInput:  formData._keepAnioInput,
-                        _keepEtiqueta:   formData._keepEtiqueta,
-                      }
-                    : null
-              }
-              onGuardar={handleGuardar}
-              onGuardarYSiguiente={handleGuardarYSiguiente}
-              onCancelar={() => setFormData(null)}
-              cargando={formCargando}
-              errorMsg={formError}
+            <div className="travel-pais-info">
+              <span className="travel-pais-nombre">{p.nombre}</span>
+              <span className="travel-pais-meta">
+                {p.ciudades > 0 && `${p.ciudades} ciudad${p.ciudades !== 1 ? 'es' : ''}`}
+                {p.ciudades > 0 && minAnio && ' · '}
+                {minAnio ? `desde ${minAnio}` : (p.ciudades === 0 ? 'Sin ciudades' : '')}
+              </span>
+            </div>
+            {p.lugPais && (
+              <div className="travel-pais-acciones" onClick={e => e.stopPropagation()}>
+                <button className="lugar-card-btn" title="Editar"
+                  onClick={() => onEditar(p.lugPais)}>
+                  <span className="material-icons" aria-hidden="true">edit</span>
+                </button>
+                <button className="lugar-card-btn lugar-card-btn--danger" title="Eliminar"
+                  onClick={() => onEliminar(p.lugPais)}>
+                  <span className="material-icons" aria-hidden="true">delete_outline</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ── Lista de ciudades ─────────────────────────────────────────────────────────
+
+function ListaCiudades({ lugares, busqueda, onEditar, onEliminar }) {
+  const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
+  const filtradas = busqueda.trim()
+    ? ciudades.filter(l =>
+        normalizar(l.nombre).includes(normalizar(busqueda)) ||
+        normalizar(l.pais_nombre).includes(normalizar(busqueda))
+      )
+    : ciudades
+
+  const grupos = {}
+  for (const c of filtradas) {
+    if (!grupos[c.pais_codigo]) grupos[c.pais_codigo] = { nombre: c.pais_nombre, ciudades: [] }
+    grupos[c.pais_codigo].ciudades.push(c)
+  }
+  const gruposOrdenados = Object.values(grupos)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+
+  if (filtradas.length === 0) {
+    return <div className="lugares-lista-vacia">{busqueda ? 'Sin resultados' : 'Aún no has añadido ciudades'}</div>
+  }
+
+  return (
+    <div className="travel-lista-ciudades">
+      {gruposOrdenados.map(g => (
+        <div key={g.nombre} className="travel-grupo-pais">
+          <p className="travel-grupo-titulo">{g.nombre}</p>
+          {g.ciudades.map(l => (
+            <div key={l.id} className="lugar-card">
+              <div className="lugar-card-icono">
+                <span className="material-icons" aria-hidden="true">
+                  {l.lat == null ? 'location_off' : 'location_city'}
+                </span>
+              </div>
+              <div className="lugar-card-info">
+                <p className="lugar-card-nombre">{l.nombre}</p>
+                <div className="lugar-card-meta">
+                  <span>{formatFecha(l)}</span>
+                  {l.etiqueta && <span className="lugar-card-pill">{l.etiqueta}</span>}
+                  {l.lat == null && (
+                    <span className="lugar-card-pill lugar-card-pill--warn" title="Sin coordenadas">
+                      Sin mapa
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="lugar-card-acciones">
+                <button className="lugar-card-btn" title="Editar" onClick={() => onEditar(l)}>
+                  <span className="material-icons" aria-hidden="true">edit</span>
+                </button>
+                <button className="lugar-card-btn lugar-card-btn--danger" title="Eliminar"
+                  onClick={() => onEliminar(l)}>
+                  <span className="material-icons" aria-hidden="true">delete_outline</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Vista Países ──────────────────────────────────────────────────────────────
+
+function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
+  panelCollapsed, setPanelCollapsed, onEditar, onEliminar, busqueda, setBusqueda }) {
+  const [paisFocused, setPaisFocused] = useState(null)
+
+  const anios = lugares.map(l => l.anio).filter(Boolean)
+  const minAnio = anios.length > 0 ? Math.min(...anios) : new Date().getFullYear()
+  const maxAnio = new Date().getFullYear()
+  const sliderDisabled = anios.length === 0
+
+  useEffect(() => {
+    if (!playando) return
+    playRef.current = setInterval(() => {
+      setAnioSel(prev => {
+        if (prev >= maxAnio) { setPlayando(false); return maxAnio }
+        return prev + 1
+      })
+    }, 600)
+    return () => clearInterval(playRef.current)
+  }, [playando, maxAnio, setAnioSel, setPlayando, playRef])
+
+  return (
+    <div className="travel-contenido">
+      <div className="travel-mapa-col">
+        <MapaMundi
+          lugares={lugares}
+          anioSeleccionado={anioSel}
+          modo="paises"
+          paisFocused={paisFocused}
+          onPaisClick={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
+        />
+        <div className={`mapa-timeline${sliderDisabled ? ' mapa-timeline--desactivado' : ''}`}>
+          <button className="mapa-play-btn" disabled={sliderDisabled}
+            onClick={() => {
+              if (playando) { clearInterval(playRef.current); setPlayando(false) }
+              else { if (anioSel >= maxAnio) setAnioSel(minAnio); setPlayando(true) }
+            }}
+            aria-label={playando ? 'Pausar' : 'Reproducir'}>
+            <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
+          </button>
+          <span className="mapa-timeline-anio">{anioSel}</span>
+          <input type="range" className="mapa-timeline-slider"
+            min={minAnio} max={maxAnio} value={anioSel} disabled={sliderDisabled}
+            onChange={e => setAnioSel(Number(e.target.value))} aria-label="Año" />
+        </div>
+        <div className="mapa-leyenda">
+          <span className="mapa-leyenda-item">
+            <span className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" />Sin visitar
+          </span>
+          <span className="mapa-leyenda-item">
+            <span className="mapa-leyenda-dot mapa-leyenda-dot--antes" />Antes
+          </span>
+          <span className="mapa-leyenda-item">
+            <span className="mapa-leyenda-dot mapa-leyenda-dot--actual" />Año seleccionado
+          </span>
+        </div>
+      </div>
+
+      <div className={`travel-panel${panelCollapsed ? ' travel-panel--collapsed' : ''}`}>
+        <div className="travel-panel-header">
+          <span className="travel-panel-titulo">Países visitados</span>
+          <button className="travel-panel-toggle"
+            onClick={() => {
+              const v = !panelCollapsed
+              setPanelCollapsed(v)
+              try { localStorage.setItem('mtmh_travel_panel', String(v)) } catch {}
+            }}
+            aria-label={panelCollapsed ? 'Expandir panel' : 'Plegar panel'}
+            aria-expanded={!panelCollapsed}>
+            <span className="material-icons" aria-hidden="true">
+              {panelCollapsed ? 'chevron_left' : 'chevron_right'}
+            </span>
+          </button>
+        </div>
+        {!panelCollapsed && (
+          <>
+            <div className="travel-panel-busqueda">
+              <div className="lugares-busqueda">
+                <span className="material-icons" aria-hidden="true">search</span>
+                <input className="lugares-busqueda-input" type="text"
+                  placeholder="Buscar país…" value={busqueda}
+                  onChange={e => setBusqueda(e.target.value)} autoComplete="off" />
+              </div>
+            </div>
+            <div className="travel-panel-cuerpo">
+              <ListaPaises
+                lugares={lugares}
+                busqueda={busqueda}
+                onEditar={onEditar}
+                onEliminar={onEliminar}
+                onSelectPais={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
+                paisFocused={paisFocused}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Vista Ciudades ────────────────────────────────────────────────────────────
+
+function VistaCiudades({ lugares, panelCollapsed, setPanelCollapsed, onEditar, onEliminar, busqueda, setBusqueda }) {
+  return (
+    <div className="travel-contenido">
+      <div className="travel-mapa-col">
+        <MapaMundi lugares={lugares} anioSeleccionado={9999} modo="ciudades" />
+      </div>
+
+      <div className={`travel-panel${panelCollapsed ? ' travel-panel--collapsed' : ''}`}>
+        <div className="travel-panel-header">
+          <span className="travel-panel-titulo">Ciudades</span>
+          <button className="travel-panel-toggle"
+            onClick={() => {
+              const v = !panelCollapsed
+              setPanelCollapsed(v)
+              try { localStorage.setItem('mtmh_travel_panel', String(v)) } catch {}
+            }}
+            aria-label={panelCollapsed ? 'Expandir panel' : 'Plegar panel'}
+            aria-expanded={!panelCollapsed}>
+            <span className="material-icons" aria-hidden="true">
+              {panelCollapsed ? 'chevron_left' : 'chevron_right'}
+            </span>
+          </button>
+        </div>
+        {!panelCollapsed && (
+          <>
+            <div className="travel-panel-busqueda">
+              <div className="lugares-busqueda">
+                <span className="material-icons" aria-hidden="true">search</span>
+                <input className="lugares-busqueda-input" type="text"
+                  placeholder="Buscar ciudad o país…" value={busqueda}
+                  onChange={e => setBusqueda(e.target.value)} autoComplete="off" />
+              </div>
+            </div>
+            <div className="travel-panel-cuerpo">
+              <ListaCiudades
+                lugares={lugares}
+                busqueda={busqueda}
+                onEditar={onEditar}
+                onEliminar={onEliminar}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Componente principal ──────────────────────────────────────────────────────
+
+export default function MyTravel() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { logout } = useAuth()
+  const { lugares, cargando: cargandoLugares, crear, editar, eliminar } = useLugares()
+
+  const vista = location.pathname.startsWith('/travel/ciudades') ? 'ciudades' : 'paises'
+
+  const [anioSel, setAnioSel] = useState(new Date().getFullYear())
+  const [playando, setPlayando] = useState(false)
+  const playRef = useRef(null)
+
+  const [form, setForm] = useState(null)
+  const [fabMenuOpen, setFabMenuOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
+  const [etiquetasFiltro, setEtiquetasFiltro] = useState(new Set())
+  const [avisoGuardado, setAvisoGuardado] = useState('')
+  const [confirmEliminar, setConfirmEliminar] = useState(null)
+  const [panelCollapsed, setPanelCollapsed] = useState(() => {
+    try { return localStorage.getItem('mtmh_travel_panel') === 'true' } catch { return false }
+  })
+  const [menuCollapsed, setMenuCollapsed] = useState(() => {
+    try { return localStorage.getItem('mtmh_travel_menu') === 'true' } catch { return false }
+  })
+
+  useEffect(() => { setBusqueda('') }, [vista])
+
+  // ── Stats ──────────────────────────────────────────────────────────────────
+  const nCiudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad').length
+  const nPaises = new Set(lugares.map(l => l.pais_codigo)).size
+  const sinAnio = lugares.filter(l => !l.anio && !l.fecha_visita).length
+
+  // ── Etiquetas ──────────────────────────────────────────────────────────────
+  const etiquetasMap = {}
+  for (const l of lugares) {
+    if (l.etiqueta) etiquetasMap[l.etiqueta] = (etiquetasMap[l.etiqueta] || 0) + 1
+  }
+  const etiquetas = Object.entries(etiquetasMap).map(([et, count]) => ({ etiqueta: et, count }))
+
+  const onToggleEtiqueta = (et) => {
+    setEtiquetasFiltro(prev => {
+      if (et === null) return new Set()
+      const next = new Set(prev); next.has(et) ? next.delete(et) : next.add(et); return next
+    })
+  }
+
+  const mostrarAviso = (texto) => {
+    setAvisoGuardado(texto)
+    setTimeout(() => setAvisoGuardado(''), 2500)
+  }
+
+  // ── CRUD ───────────────────────────────────────────────────────────────────
+  const handleGuardar = async (datos, cerrar) => {
+    try {
+      const { id, ...resto } = datos
+      if (id) await editar(id, resto)
+      else await crear(datos)
+      mostrarAviso(`${datos.tipo === 'pais' ? 'País' : 'Ciudad'} guardada`)
+      if (cerrar) setForm(null)
+      return {}
+    } catch (e) {
+      return { error: e.message || 'Error guardando' }
+    }
+  }
+
+  const handleEditar = (l) => {
+    setForm({ tipo: l.tipo ?? 'ciudad', modo: 'editar', lugar: l })
+    setFabMenuOpen(false)
+  }
+
+  const handleEliminar = (l) => setConfirmEliminar(l)
+
+  const confirmarEliminar = async () => {
+    if (!confirmEliminar) return
+    try { await eliminar(confirmEliminar.id); mostrarAviso('Eliminado') } catch {}
+    setConfirmEliminar(null)
+  }
+
+  const collapseMenu = () => {
+    setMenuCollapsed(true)
+    try { localStorage.setItem('mtmh_travel_menu', 'true') } catch {}
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  const pillTexto = `${nPaises} ${nPaises === 1 ? 'país' : 'países'} · ${nCiudades} ${nCiudades === 1 ? 'ciudad' : 'ciudades'}`
+
+  return (
+    <AppLayout
+      rail={<Rail />}
+      sidebarOpen={sidebarOpen}
+      onCloseSidebar={() => setSidebarOpen(false)}
+      sidebar={
+        <SidebarMyTravel
+          etiquetas={etiquetas}
+          etiquetasFiltro={etiquetasFiltro}
+          onToggleEtiqueta={onToggleEtiqueta}
+          onLogout={logout}
+          nPaises={nPaises}
+          nCiudades={nCiudades}
+          onCollapseMenu={collapseMenu}
+        />
+      }
+      sidebarCollapsed={menuCollapsed}
+    >
+      <div className="lugares-page">
+        {/* ── Cabecera sticky ── */}
+        <div className="lugares-sticky">
+          <div className="lugares-header">
+            <button className="lugares-header-back"
+              onClick={() => { menuCollapsed ? (() => { setMenuCollapsed(false); try { localStorage.setItem('mtmh_travel_menu', 'false') } catch {} })() : setSidebarOpen(true) }}
+              aria-label={menuCollapsed ? 'Expandir menú' : 'Abrir menú'}>
+              <span className="material-icons" aria-hidden="true">menu</span>
+            </button>
+
+            <div className="lugares-header-title-wrap">
+              <h1 className="lugares-header-title">MyTravel</h1>
+              {!cargandoLugares && lugares.length > 0 && (
+                <span className="lugares-header-pill">
+                  {pillTexto}
+                  {sinAnio > 0 && (
+                    <span className="lugares-header-pill-nota"> · {sinAnio} sin fecha</span>
+                  )}
+                </span>
+              )}
+            </div>
+
+            {vista === 'paises' && (
+              <button className="lugares-header-btn"
+                onClick={() => setPlayando(p => !p)}
+                aria-label={playando ? 'Pausar animación' : 'Reproducir animación'}
+                disabled={lugares.filter(l => l.anio).length === 0}>
+                <span className="material-icons" aria-hidden="true">
+                  {playando ? 'pause_circle' : 'play_circle'}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Mobile tabs */}
+          <div className="lugares-tabs lugares-tabs--mobile">
+            <button
+              className={`lugares-tab-btn${vista === 'paises' ? ' lugares-tab-btn--activo' : ''}`}
+              onClick={() => navigate('/travel')}>
+              <span className="material-icons" aria-hidden="true">flag</span>
+              Países
+            </button>
+            <button
+              className={`lugares-tab-btn${vista === 'ciudades' ? ' lugares-tab-btn--activo' : ''}`}
+              onClick={() => navigate('/travel/ciudades')}>
+              <span className="material-icons" aria-hidden="true">location_city</span>
+              Ciudades
+            </button>
+          </div>
+        </div>
+
+        {/* ── Contenido ── */}
+        <div className="lugares-contenido">
+          {cargandoLugares ? (
+            <div className="lugares-spinner">Cargando…</div>
+          ) : vista === 'paises' ? (
+            <VistaPaises
+              lugares={lugares}
+              anioSel={anioSel}
+              setAnioSel={setAnioSel}
+              playando={playando}
+              setPlayando={setPlayando}
+              playRef={playRef}
+              panelCollapsed={panelCollapsed}
+              setPanelCollapsed={setPanelCollapsed}
+              onEditar={handleEditar}
+              onEliminar={handleEliminar}
+              busqueda={busqueda}
+              setBusqueda={setBusqueda}
             />
+          ) : (
+            <VistaCiudades
+              lugares={lugares}
+              panelCollapsed={panelCollapsed}
+              setPanelCollapsed={setPanelCollapsed}
+              onEditar={handleEditar}
+              onEliminar={handleEliminar}
+              busqueda={busqueda}
+              setBusqueda={setBusqueda}
+            />
+          )}
+        </div>
+
+        {/* ── FAB ── */}
+        <div className="travel-fab-container" style={{ zIndex: fabMenuOpen ? 60 : 50 }}>
+          {fabMenuOpen && (
+            <div className="travel-fab-menu">
+              {vista === 'ciudades' ? (
+                <>
+                  <button className="travel-fab-menu-item"
+                    onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                    <span className="material-icons" aria-hidden="true">location_city</span>
+                    Añadir ciudad
+                  </button>
+                  <button className="travel-fab-menu-item"
+                    onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                    <span className="material-icons" aria-hidden="true">flag</span>
+                    Añadir país
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="travel-fab-menu-item"
+                    onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                    <span className="material-icons" aria-hidden="true">flag</span>
+                    Añadir país
+                  </button>
+                  <button className="travel-fab-menu-item"
+                    onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                    <span className="material-icons" aria-hidden="true">location_city</span>
+                    Añadir ciudad
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          <button
+            className="travel-fab"
+            onClick={() => setFabMenuOpen(o => !o)}
+            aria-label={fabMenuOpen ? 'Cerrar' : 'Añadir lugar'}
+            aria-expanded={fabMenuOpen}
+          >
+            <span className="material-icons" aria-hidden="true">{fabMenuOpen ? 'close' : 'add'}</span>
+            <span className="travel-fab-label">{fabMenuOpen ? 'Cerrar' : 'Añadir'}</span>
+          </button>
+        </div>
+        {fabMenuOpen && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 59 }}
+            onClick={() => setFabMenuOpen(false)} aria-hidden="true" />
+        )}
+
+        {/* ── Formularios ── */}
+        {form?.tipo === 'ciudad' && (
+          <LugarCiudadForm form={form} onClose={() => setForm(null)}
+            onGuardar={handleGuardar} lugares={lugares} />
+        )}
+        {form?.tipo === 'pais' && (
+          <LugarPaisForm form={form} onClose={() => setForm(null)}
+            onGuardar={handleGuardar} lugares={lugares} />
+        )}
+
+        {/* ── Confirmar eliminación ── */}
+        {confirmEliminar && (
+          <div className="lugar-modal-overlay"
+            onClick={e => e.target === e.currentTarget && setConfirmEliminar(null)}>
+            <div className="lugar-modal" role="dialog" aria-modal="true" style={{ maxWidth: 360 }}>
+              <h2 className="lugar-modal-titulo">¿Eliminar?</h2>
+              <p style={{ margin: 0, fontSize: '0.9375rem', color: 'var(--color-text-muted)' }}>
+                Se eliminará <strong>{confirmEliminar.nombre}</strong>. Esta acción no se puede deshacer.
+              </p>
+              <div className="lugar-modal-acciones">
+                <button className="lugar-modal-btn lugar-modal-btn--cancelar"
+                  onClick={() => setConfirmEliminar(null)}>Cancelar</button>
+                <button className="lugar-modal-btn"
+                  style={{ background: 'var(--color-danger)', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)' }}
+                  onClick={confirmarEliminar}>Eliminar</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Aviso guardado ── */}
+        {avisoGuardado && (
+          <div className="lf-aviso-guardado" aria-live="polite">
+            <span className="material-icons" aria-hidden="true">check_circle</span>
+            {avisoGuardado}
           </div>
         )}
       </div>

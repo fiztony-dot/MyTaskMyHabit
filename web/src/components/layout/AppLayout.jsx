@@ -1,13 +1,13 @@
 import '../../styles/layout.css'
 
-export default function AppLayout({ rail, sidebarOpen, onCloseSidebar, sidebar, children }) {
+export default function AppLayout({ rail, sidebarOpen, onCloseSidebar, sidebar, children, sidebarCollapsed }) {
   return (
     <div className={`app-layout${rail ? ' has-rail' : ''}`}>
       {/* Rail de apps (opcional) */}
       {rail}
 
       {/* Sidebar de la app activa */}
-      <div className={`app-sidebar${sidebarOpen ? ' sidebar-open' : ''}`}>
+      <div className={`app-sidebar${sidebarOpen ? ' sidebar-open' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
         {sidebar}
       </div>
 

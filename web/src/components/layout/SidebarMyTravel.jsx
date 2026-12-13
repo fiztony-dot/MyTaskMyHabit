@@ -8,40 +8,53 @@ const THEME_LABEL = { auto: 'Tema automático', light: 'Tema claro', dark: 'Tema
 
 export default function SidebarMyTravel({
   etiquetas,          // [{ etiqueta, count }]
-  etiquetasFiltro,   // Set<string>
+  etiquetasFiltro,    // Set<string>
   onToggleEtiqueta,
   onLogout,
-  nLugares,          // número total de lugares
+  nPaises,            // número de países visitados
+  nCiudades,          // número de ciudades
+  onCollapseMenu,     // callback para plegar el sidebar en desktop
 }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { pref, cyclePref } = useTheme()
 
-  const esMapa   = location.pathname === '/travel' || location.pathname === '/travel/'
-  const esLista  = location.pathname.startsWith('/travel/lista')
+  const esPaises  = location.pathname === '/travel' || location.pathname === '/travel/'
+  const esCiudades = location.pathname.startsWith('/travel/ciudades')
 
   return (
     <>
       {/* ── Cabecera ── */}
-      <div className="sidebar-header">
+      <div className="sidebar-header travel-sidebar-header">
         <span className="sidebar-logo">MyTravel</span>
+        {onCollapseMenu && (
+          <button
+            className="travel-sidebar-collapse-btn"
+            onClick={onCollapseMenu}
+            aria-label="Plegar menú"
+            title="Plegar menú"
+          >
+            <span className="material-icons" aria-hidden="true">menu_open</span>
+          </button>
+        )}
       </div>
 
       {/* ── Vistas ── */}
       <div className="sidebar-section">
         <p className="sidebar-section-title">Vistas</p>
         <SidebarItem
-          icono="map"
-          label="Mapa"
-          activo={esMapa}
+          icono="flag"
+          label="Países"
+          activo={esPaises}
+          badge={nPaises > 0 ? nPaises : undefined}
           onClick={() => navigate('/travel')}
         />
         <SidebarItem
-          icono="list"
-          label="Lista de lugares"
-          activo={esLista}
-          badge={nLugares > 0 ? nLugares : undefined}
-          onClick={() => navigate('/travel/lista')}
+          icono="location_city"
+          label="Ciudades"
+          activo={esCiudades}
+          badge={nCiudades > 0 ? nCiudades : undefined}
+          onClick={() => navigate('/travel/ciudades')}
         />
       </div>
 

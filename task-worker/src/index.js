@@ -1244,12 +1244,16 @@ function limpiarNombreGeo(nombre) {
     .trim()
 }
 
+const _normalizar = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+
 function procesarResultadosGeo(raw, query) {
-  const q = query.toLowerCase().trim()
+  const q = _normalizar(query)
   const scored = []
 
   for (const r of raw) {
     const code = (r.feature_code || '').toUpperCase()
+    // Excluir registros de nivel país (PCLI, PCLIX, etc.) — no son ciudades visitables
+    if (code === 'PCLI' || code === 'PCLIX' || code === 'PCLH') continue
     const isPreferred = PREFERRED_GEO_CODES.has(code)
     const isOk = OK_GEO_CODES.has(code) || code.startsWith('PPL')
     if (!isPreferred && !isOk) continue
@@ -1261,15 +1265,17 @@ function procesarResultadosGeo(raw, query) {
     const lat = r.latitude
     const lon = r.longitude
     const population = r.population || 0
-    const exactMatch = nombre.toLowerCase() === q || (r.name || '').toLowerCase() === q
+    // Comparación sin acentos ni mayúsculas para exactMatch
+    const exactMatch = _normalizar(nombre) === q || _normalizar(r.name || '') === q
+    const isCapital = code === 'PPLC'
 
-    scored.push({ nombre, region, pais_codigo, pais_nombre, lat, lon, population, exactMatch, isPreferred })
+    scored.push({ nombre, region, pais_codigo, pais_nombre, lat, lon, population, exactMatch, isCapital, isPreferred })
   }
 
   // Deduplicar por (nombre+región+país) y por coordenadas cercanas (~5km)
   const seen = []
   const unique = scored.filter(r => {
-    const key = `${r.nombre.toLowerCase()}|${(r.region || '').toLowerCase()}|${r.pais_codigo}`
+    const key = `${_normalizar(r.nombre)}|${_normalizar(r.region || '')}|${r.pais_codigo}`
     if (seen.some(s => s.key === key)) return false
     if (r.lat != null && r.lon != null) {
       if (seen.some(s => s.lat != null && s.lon != null &&
@@ -1282,6 +1288,8 @@ function procesarResultadosGeo(raw, query) {
   unique.sort((a, b) => {
     if (a.exactMatch && !b.exactMatch) return -1
     if (!a.exactMatch && b.exactMatch) return 1
+    if (a.isCapital && !b.isCapital) return -1
+    if (!a.isCapital && b.isCapital) return 1
     if (a.isPreferred && !b.isPreferred) return -1
     if (!a.isPreferred && b.isPreferred) return 1
     return (b.population || 0) - (a.population || 0)
@@ -1323,7 +1331,7 @@ async function handleBuscarLugar(request, env) {
   // Consultar Open-Meteo Geocoding API
   const geoUrl = new URL('https://geocoding-api.open-meteo.com/v1/search')
   geoUrl.searchParams.set('name', q)
-  geoUrl.searchParams.set('count', '10')
+  geoUrl.searchParams.set('count', '20')
   geoUrl.searchParams.set('language', 'es')
   geoUrl.searchParams.set('format', 'json')
 
@@ -1381,11 +1389,14 @@ async function handlePostLugar(request, env) {
   let body
   try { body = await request.json() } catch { body = {} }
   const { nombre, pais_codigo, pais_nombre, lat, lng, etiqueta, notas } = body || {}
-  let { fecha_visita, anio } = body || {}
+  let { fecha_visita, anio, tipo } = body || {}
 
   if (!nombre || !pais_codigo || !pais_nombre) {
     return json({ error: 'Se requieren nombre, pais_codigo y pais_nombre' }, 400)
   }
+
+  // Validar tipo (tolera ausencia de columna: si no viene, no se incluye en INSERT)
+  const tipoVal = tipo === 'pais' ? 'pais' : (tipo === 'ciudad' ? 'ciudad' : null)
 
   // Validar y derivar anio de fecha_visita cuando se proporciona
   if (fecha_visita != null && fecha_visita !== '') {
@@ -1408,7 +1419,34 @@ async function handlePostLugar(request, env) {
     anio = a
   }
 
+  // Verificar duplicados: consultar lugares del usuario en el mismo país
+  const { data: existentes } = await supabaseRequest(
+    env, 'GET',
+    `lugares?usuario_id=eq.${usuarioId}&pais_codigo=eq.${encodeURIComponent(pais_codigo)}&select=id,nombre,tipo,lat,lng`
+  )
+  const inTipo = tipoVal ?? 'ciudad'
+  const inNomNorm = _normalizar(nombre)
+  for (const ex of (existentes || [])) {
+    const exTipo = ex.tipo ?? 'ciudad'
+    // No puede haber dos registros tipo='pais' para el mismo país
+    if (inTipo === 'pais' && exTipo === 'pais') {
+      return json({ error: `${pais_nombre} ya está en tu lista como país visitado`, data: { duplicado_id: ex.id } }, 409)
+    }
+    // Mismo tipo + nombre normalizado idéntico
+    if (exTipo === inTipo && _normalizar(ex.nombre) === inNomNorm) {
+      return json({ error: `"${ex.nombre}" ya está en tu lista`, data: { duplicado_id: ex.id } }, 409)
+    }
+    // Dos ciudades a menos de ~5 km con el mismo nombre
+    if (inTipo === 'ciudad' && exTipo === 'ciudad' &&
+        lat != null && lng != null && ex.lat != null && ex.lng != null &&
+        _normalizar(ex.nombre) === inNomNorm &&
+        Math.abs(ex.lat - lat) < 0.045 && Math.abs(ex.lng - lng) < 0.045) {
+      return json({ error: `"${ex.nombre}" ya está en tu lista`, data: { duplicado_id: ex.id } }, 409)
+    }
+  }
+
   const nuevo = { usuario_id: usuarioId, nombre, pais_codigo, pais_nombre }
+  if (tipoVal != null) nuevo.tipo = tipoVal
   if (anio != null) nuevo.anio = anio
   if (fecha_visita) nuevo.fecha_visita = fecha_visita
   if (lat != null) nuevo.lat = lat
@@ -1433,11 +1471,13 @@ async function handlePutLugar(request, env, lugarId) {
   let body
   try { body = await request.json() } catch { body = {} }
   const { nombre, pais_codigo, pais_nombre, lat, lng, etiqueta, notas } = body || {}
-  let { fecha_visita, anio } = body || {}
+  let { fecha_visita, anio, tipo } = body || {}
 
   if (!nombre || !pais_codigo || !pais_nombre) {
     return json({ error: 'Se requieren nombre, pais_codigo y pais_nombre' }, 400)
   }
+
+  const tipoVal = tipo === 'pais' ? 'pais' : (tipo === 'ciudad' ? 'ciudad' : null)
 
   if (fecha_visita != null && fecha_visita !== '') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha_visita)) {
@@ -1465,6 +1505,7 @@ async function handlePutLugar(request, env, lugarId) {
     lat: lat ?? null, lng: lng ?? null,
     etiqueta: etiqueta ?? null, notas: notas ?? null,
   }
+  if (tipoVal != null) campos.tipo = tipoVal
 
   const { data, error } = await supabaseRequest(
     env, 'PUT', `lugares?id=eq.${id}&usuario_id=eq.${usuarioId}`, campos

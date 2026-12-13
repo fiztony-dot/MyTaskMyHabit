@@ -4,20 +4,29 @@ import { zoom, zoomIdentity } from 'd3-zoom'
 import { select } from 'd3-selection'
 import { feature } from 'topojson-client'
 import { PAISES_POR_NUM } from '../../data/paises'
+import { getWorldTopo } from '../../lib/worldTopo'
 
 const W = 960
 const H = 540
 
-// Singleton: evita descargar el TopoJSON más de una vez
-let _worldTopo = null
-let _worldPromise = null
-function getWorldTopo() {
-  if (_worldTopo) return Promise.resolve(_worldTopo)
-  if (_worldPromise) return _worldPromise
-  _worldPromise = fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json')
-    .then(r => r.json())
-    .then(d => { _worldTopo = d; _worldPromise = null; return d })
-  return _worldPromise
+// Polígonos de ultramar a excluir de algunos países para evitar colorear regiones lejanas.
+// La función recibe el centroide [lon, lat] del polígono y devuelve true si se debe omitir.
+const OVERSEAS_SKIP = {
+  250: ([lon, lat]) => lat < 20 && lon < -20, // Francia: excluir Guyana, Martinica, etc.
+}
+
+function filtrarUltramar(f) {
+  const skipFn = OVERSEAS_SKIP[parseInt(f.id)]
+  if (!skipFn || f.geometry?.type !== 'MultiPolygon') return f
+  const coords = f.geometry.coordinates.filter(polygon => {
+    const outer = polygon[0] || []
+    if (outer.length === 0) return true
+    const lon = outer.reduce((s, p) => s + p[0], 0) / outer.length
+    const lat = outer.reduce((s, p) => s + p[1], 0) / outer.length
+    return !skipFn([lon, lat])
+  })
+  if (coords.length === 0) return f
+  return { ...f, geometry: { ...f.geometry, coordinates: coords } }
 }
 
 // lppInfo = { lppConAnio: {alpha2: [años]}, paisesSinAnioSolo: Set<alpha2> }
@@ -26,7 +35,6 @@ function clasePais(alpha2, lppInfo, anioSel) {
   const { lppConAnio, paisesSinAnioSolo } = lppInfo
   const anios = lppConAnio[alpha2]
   if (!anios || anios.length === 0) {
-    // País visitado pero sin año conocido → siempre pintado como "antes"
     return paisesSinAnioSolo.has(alpha2) ? 'mapa-pais--sin-anio' : 'mapa-pais--pendiente'
   }
   const min = Math.min(...anios)
@@ -35,15 +43,24 @@ function clasePais(alpha2, lppInfo, anioSel) {
   return 'mapa-pais--pendiente'
 }
 
-export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick }) {
+/**
+ * Props:
+ *  lugares          – array de registros de lugares
+ *  anioSeleccionado – año del slider (sólo se usa en modo 'paises')
+ *  onPaisClick      – callback(alpha2, nombre) al clicar un país
+ *  modo             – 'paises' | 'ciudades'  (default: 'paises')
+ *  paisFocused      – alpha2 del país enfocado en modo paises (muestra sus dots)
+ */
+export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused }) {
   const svgRef  = useRef(null)
   const gRef    = useRef(null)
   const zoomRef = useRef(null)
   const lppRef  = useRef({ lppConAnio: {}, paisesSinAnioSolo: new Set() })
+  const projRef = useRef(null)
   const [tooltip, setTooltip] = useState(null)
   const [cargando, setCargando] = useState(true)
 
-  // Reconstruir lookups en cada render para que el tooltip siempre sea fresco
+  // Reconstruir lookups en cada render
   const lppConAnio = {}
   const todosLosAlpha2SinAnio = new Set()
   for (const l of lugares) {
@@ -54,7 +71,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
       todosLosAlpha2SinAnio.add(l.pais_codigo)
     }
   }
-  // paisesSinAnioSolo: países que tienen al menos un lugar sin año Y ningún lugar con año
   const paisesSinAnioSolo = new Set(
     [...todosLosAlpha2SinAnio].filter(a2 => !lppConAnio[a2])
   )
@@ -66,12 +82,42 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
     if (!svgEl) return
 
     const zoomBehavior = zoom()
-      .scaleExtent([1, 8])
-      .on('zoom', (event) => {
+      .scaleExtent([1, 16])
+      .translateExtent([[0, 0], [W, H]])
+      .wheelDelta(event => {
+        if (event.ctrlKey) return -event.deltaY * 0.003
+        return -Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY), 100) * 0.0015
+      })
+      .on('zoom', event => {
         if (gRef.current) select(gRef.current).attr('transform', event.transform)
       })
 
-    select(svgEl).call(zoomBehavior)
+    select(svgEl)
+      .call(zoomBehavior)
+      .on('keydown.zoom', event => {
+        if (!zoomRef.current) return
+        const svg = select(svgEl)
+        if (event.key === '+' || event.key === '=') {
+          event.preventDefault()
+          svg.transition().duration(200).call(zoomBehavior.scaleBy, 1.4)
+        } else if (event.key === '-') {
+          event.preventDefault()
+          svg.transition().duration(200).call(zoomBehavior.scaleBy, 1 / 1.4)
+        } else if (event.key === 'ArrowLeft') {
+          event.preventDefault()
+          svg.transition().duration(100).call(zoomBehavior.translateBy, 60, 0)
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault()
+          svg.transition().duration(100).call(zoomBehavior.translateBy, -60, 0)
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          svg.transition().duration(100).call(zoomBehavior.translateBy, 0, 60)
+        } else if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          svg.transition().duration(100).call(zoomBehavior.translateBy, 0, -60)
+        }
+      })
+
     zoomRef.current = zoomBehavior
 
     return () => { select(svgEl).on('.zoom', null) }
@@ -86,8 +132,15 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
       const svg = select(svgRef.current)
       const geo = feature(topo, topo.objects.countries)
 
-      const projection = geoNaturalEarth1().scale(153).translate([W / 2, H / 2])
-      const pathGen    = geoPath().projection(projection)
+      // Excluir Antártida (id=10) y aplicar filtro de territorios de ultramar
+      const featuresFiltradas = geo.features
+        .filter(f => parseInt(f.id) !== 10)
+        .map(filtrarUltramar)
+
+      const worldFC = { type: 'FeatureCollection', features: featuresFiltradas }
+      const projection = geoNaturalEarth1().fitSize([W, H], worldFC)
+      projRef.current = projection
+      const pathGen = geoPath().projection(projection)
 
       let g = svg.select('g.mapa-g')
       const esNuevo = g.empty()
@@ -96,13 +149,8 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
         g = svg.append('g').attr('class', 'mapa-g')
         gRef.current = g.node()
 
-        g.append('path')
-          .attr('class', 'mapa-esfera')
-          .datum({ type: 'Sphere' })
-          .attr('d', pathGen)
-
         g.selectAll('.mapa-pais')
-          .data(geo.features, d => d.id)
+          .data(featuresFiltradas, d => d.id)
           .enter()
           .append('path')
           .attr('class', 'mapa-pais mapa-pais--pendiente')
@@ -118,11 +166,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
             const soloSinAnio = cur.paisesSinAnioSolo.has(alpha2)
             setTooltip({
               x: event.clientX, y: event.clientY,
-              nombre,
-              visitado: count > 0,
-              count,
-              minAnio,
-              soloSinAnio,
+              nombre, visitado: count > 0, count, minAnio, soloSinAnio,
             })
           })
           .on('mousemove', function(event) {
@@ -133,6 +177,9 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
             const info = PAISES_POR_NUM[+d.id]
             if (info && onPaisClick) onPaisClick(info.alpha2, info.nombre)
           })
+      } else {
+        // Actualizar paths si cambió la proyección
+        g.selectAll('.mapa-pais').attr('d', pathGen)
       }
 
       // Actualizar clases de color
@@ -143,12 +190,22 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
           return `mapa-pais ${clasePais(info?.alpha2, curLpp, anioSeleccionado)}`
         })
 
-      // Puntos de ciudades: mostrar siempre los sin año, los con año según slider
-      const conCoords = lugares.filter(l =>
-        l.lat != null && l.lng != null &&
-        (l.anio == null || l.anio <= anioSeleccionado)
-      )
-      const dots = g.selectAll('.mapa-ciudad').data(conCoords, d => d.id)
+      // Puntos de ciudades: en modo ciudades muestra todos, en modo países solo los del país enfocado
+      const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
+      let dotData
+      if (modo === 'ciudades') {
+        dotData = ciudades.filter(l =>
+          l.lat != null && l.lng != null &&
+          (l.anio == null || l.anio <= anioSeleccionado)
+        )
+      } else {
+        // modo paises: mostrar dots del país enfocado
+        dotData = paisFocused
+          ? ciudades.filter(l => l.pais_codigo === paisFocused && l.lat != null && l.lng != null)
+          : []
+      }
+
+      const dots = g.selectAll('.mapa-ciudad').data(dotData, d => d.id)
 
       dots.enter()
         .append('circle')
@@ -158,9 +215,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
           setTooltip({
             x: event.clientX, y: event.clientY,
             nombre: d.nombre,
-            subtitulo: d.anio
-              ? `${d.pais_nombre} · ${d.anio}`
-              : `${d.pais_nombre} · Sin fecha`,
+            subtitulo: d.anio ? `${d.pais_nombre} · ${d.anio}` : `${d.pais_nombre} · Sin fecha`,
             esCiudad: true,
           })
         })
@@ -179,19 +234,36 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
 
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lugares, anioSeleccionado, onPaisClick])
+  }, [lugares, anioSeleccionado, onPaisClick, modo, paisFocused])
 
   const zoomIn = () => {
     if (!zoomRef.current || !svgRef.current) return
-    select(svgRef.current).transition().duration(300).call(zoomRef.current.scaleBy, 1.5)
+    select(svgRef.current).transition().duration(175).call(zoomRef.current.scaleBy, 1.4)
   }
   const zoomOut = () => {
     if (!zoomRef.current || !svgRef.current) return
-    select(svgRef.current).transition().duration(300).call(zoomRef.current.scaleBy, 1 / 1.5)
+    select(svgRef.current).transition().duration(175).call(zoomRef.current.scaleBy, 1 / 1.4)
   }
   const resetZoom = () => {
     if (!zoomRef.current || !svgRef.current) return
-    select(svgRef.current).transition().duration(500).call(zoomRef.current.transform, zoomIdentity)
+    select(svgRef.current).transition().duration(300).call(zoomRef.current.transform, zoomIdentity)
+  }
+
+  // Enfocar un país por alpha2: zoom al centroide del bounding box
+  const enfocarPais = (alpha2) => {
+    if (!zoomRef.current || !svgRef.current || !projRef.current) return
+    const svg = select(svgRef.current)
+    // Buscar el feature por alpha2
+    const info = Object.values(PAISES_POR_NUM).find(p => p.alpha2 === alpha2)
+    if (!info) return
+    const proj = projRef.current
+    const coords = proj([0, 0]) // placeholder; centra solo con translate
+    // Simple: zoom x3 centrado en la proyección del centro del país
+    // Usar el translate extent para mantenerlo dentro
+    svg.transition().duration(500).call(
+      zoomRef.current.transform,
+      zoomIdentity.scale(3).translate(-coords[0] + W / 6, -coords[1] + H / 6)
+    )
   }
 
   return (
@@ -207,6 +279,8 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
         preserveAspectRatio="xMidYMid meet"
         aria-label="Mapa del mundo"
         role="img"
+        tabIndex={0}
+        style={{ outline: 'none' }}
       />
 
       <div className="mapa-controls" aria-label="Controles de zoom">
@@ -235,7 +309,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
             <span className="mapa-tooltip-info">
               {tooltip.count} lugar{tooltip.count !== 1 ? 'es' : ''}
               {tooltip.soloSinAnio
-                ? ' · Año: sin fecha'
+                ? ' · Sin fecha'
                 : tooltip.minAnio ? ` · desde ${tooltip.minAnio}` : ''}
             </span>
           ) : (

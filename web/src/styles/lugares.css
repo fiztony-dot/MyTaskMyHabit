@@ -785,3 +785,280 @@
   border: 1px solid var(--color-border);
 }
 .lugar-modal-btn--secundario:hover { background: var(--color-border); }
+
+/* ══════════════════════════════════════════════════
+   P15d — LAYOUT TRAVEL (contenido + panel lateral)
+   ══════════════════════════════════════════════════ */
+
+/* Mapa plano: sin fondo ovalado (la esfera se elimina del JSX en P15d) */
+.mapa-svg { background: var(--color-bg); }
+
+/* ── Layout principal ── */
+.travel-contenido {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.travel-mapa-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* ── Panel lateral (lista de países/ciudades) ── */
+.travel-panel {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow: hidden;
+  transition: width 0.22s ease;
+}
+
+.travel-panel--collapsed {
+  width: 40px;
+}
+
+.travel-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+  min-height: 44px;
+  background: var(--color-surface);
+}
+
+.travel-panel--collapsed .travel-panel-header {
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+.travel-panel-titulo {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.travel-panel--collapsed .travel-panel-titulo { display: none; }
+
+.travel-panel-toggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  flex-shrink: 0;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.travel-panel-toggle:hover { background: var(--color-surface-2); color: var(--color-text); }
+.travel-panel-toggle .material-icons { font-size: 18px; }
+
+.travel-panel-busqueda {
+  padding: 0.5rem 0.5rem 0;
+  flex-shrink: 0;
+}
+
+.travel-panel-cuerpo {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.375rem 0 0.5rem;
+}
+
+/* ── Lista de países ── */
+.travel-lista-paises {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0 0.375rem;
+}
+
+.travel-pais-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background var(--t-fast);
+  min-height: 44px;
+}
+.travel-pais-item:hover { background: var(--color-surface-2); }
+.travel-pais-item--focused { background: var(--color-primary-tint-2); }
+.travel-pais-item--focused:hover { background: var(--color-primary-tint); }
+
+.travel-pais-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.travel-pais-nombre {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.travel-pais-item--focused .travel-pais-nombre { color: var(--color-primary-strong); }
+
+.travel-pais-meta {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.travel-pais-acciones {
+  display: flex;
+  gap: 0.125rem;
+  flex-shrink: 0;
+}
+
+/* ── Lista de ciudades agrupadas ── */
+.travel-lista-ciudades {
+  padding: 0 0.375rem;
+}
+
+.travel-grupo-pais {
+  margin-bottom: 0.5rem;
+}
+
+.travel-grupo-titulo {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+  padding: 0.5rem 0.375rem 0.25rem;
+  margin: 0;
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+  z-index: 1;
+}
+
+/* ── Pill de advertencia ── */
+.lugar-card-pill--warn {
+  background: color-mix(in srgb, var(--color-warning, #f59e0b) 15%, transparent);
+  color: var(--color-warning, #b45309);
+}
+
+/* ── FAB con menú desplegable ── */
+.travel-fab-container {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.5rem;
+  z-index: 50;
+}
+
+.travel-fab-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  padding: 0.5rem;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+  animation: lf-aviso-in 0.15s ease;
+}
+
+.travel-fab-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.875rem 0.5rem 0.625rem;
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+  white-space: nowrap;
+  transition: background var(--t-fast);
+  font-family: inherit;
+  min-height: 40px;
+}
+.travel-fab-menu-item:hover { background: var(--color-surface-2); }
+.travel-fab-menu-item .material-icons { font-size: 20px; color: var(--color-primary); }
+
+/* ── Ajuste FAB con rail en móvil ── */
+@media (max-width: 767px) {
+  .has-rail .travel-fab-container {
+    bottom: calc(1.25rem + 56px);
+    right: 1rem;
+  }
+}
+
+/* ── Formulario: texto de ayuda para la fecha ── */
+.lf-fecha-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin: 0 0 0.375rem;
+}
+
+/* ── Aviso de duplicado ── */
+.lf-duplicado-aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent);
+  border: 1px solid var(--color-warning, #f59e0b);
+  border-radius: var(--r-sm);
+  font-size: 0.8125rem;
+  color: var(--color-text);
+  margin-bottom: 0.375rem;
+}
+.lf-duplicado-aviso .material-icons { color: var(--color-warning, #b45309); font-size: 18px; flex-shrink: 0; }
+
+.lf-seleccionado--dup {
+  border-color: var(--color-warning, #f59e0b) !important;
+  background: color-mix(in srgb, var(--color-warning, #f59e0b) 8%, transparent) !important;
+}
+.lf-seleccionado--dup .material-icons { color: var(--color-warning, #b45309) !important; }
+
+/* ── Sin coordenadas ── */
+.lf-no-coords {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin: 0.125rem 0 0;
+  font-style: italic;
+}
+
+/* ── Aviso de país con ciudades existentes ── */
+.lf-pais-aviso {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface-2);
+  border-radius: var(--r-sm);
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+/* ── Panel oculto en móvil (solo desktop) ── */
+@media (max-width: 767px) {
+  .travel-panel { display: none; }
+  .travel-contenido { flex-direction: column; }
+}
