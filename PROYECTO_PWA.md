@@ -644,6 +644,92 @@ La PWA usa `PUT` (no `PATCH`) para editar lugares. Confirmado en `handlePutLugar
 
 ---
 
+### Pasos manuales — P15d (Países/Ciudades, tipo, mapa plano, zoom)
+
+#### 1) Aplicar migración 012 en Supabase
+
+Ejecutar en SQL Editor de Supabase (`server/migrations/012_lugares_tipo.sql`):
+
+```sql
+ALTER TABLE public.lugares ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'ciudad';
+ALTER TABLE public.lugares DROP CONSTRAINT IF EXISTS lugares_tipo_check;
+ALTER TABLE public.lugares ADD CONSTRAINT lugares_tipo_check CHECK (tipo IN ('ciudad','pais'));
+```
+
+La migración es idempotente: si el `ADD COLUMN IF NOT EXISTS` ya existe no hace nada; el DROP+ADD del CHECK garantiza que la restricción quede bien definida.
+
+#### 2) Worker y Pages desplegados
+
+Ya ejecutado en este commit. Worker: `054deab7`, Pages: `8e0710ed`.
+
+---
+
+### Decisiones de diseño — P15d (Países/Ciudades, tipo, mapa plano)
+
+#### Dos tipos de lugar: 'ciudad' y 'pais'
+
+- `tipo='ciudad'` (default) = lugar con nombre de ciudad/pueblo + geocodificación Open-Meteo.
+- `tipo='pais'` = representación del país entero; coordenadas del centroide TopoJSON vía `getCentroPais(alpha2)`.
+- El Worker tolera la columna `tipo` ausente: el INSERT solo incluye `tipo` si está en el body; lo mismo el UPDATE.
+- Duplicados `tipo='pais'`: máximo uno por país por usuario. Duplicados `tipo='ciudad'`: mismo nombre NFD + mismo país, o dos ciudades a <5 km con el mismo nombre → 409.
+
+#### Geocodificación mejorada (D1-D2)
+
+- `_normalizar`: NFD strip para exactMatch. Antes: `"paris" !== "París"` → ciudades US sorted first. Fix: ambos lados normalizados.
+- `isCapital = featureCode === 'PPLC'`: nueva capa de ordenación entre exactMatch y isPreferred.
+- `count=20` (antes 10): más candidatos para ciudades de países con nombres similares.
+- Filtra PCLI/PCLH/PCLX: evita que "France" (entidad política) aparezca en resultados de ciudades.
+
+#### Mapa plano sin esfera ni Antártida (F1)
+
+- Se elimina el `<path>` de la esfera del SVG (antes pintaba un óvalo azul de fondo).
+- Antártida (feature ID 10 en world-atlas@2) excluida antes de `fitSize`.
+- `fitSize([W, H], worldFC)` donde `worldFC = FeatureCollection` sin Antártida. La proyección NaturalEarth1 llena el contenedor.
+
+#### Territorios de ultramar FR (B3)
+
+- Francia (ID 250) en world-atlas@2 es un MultiPolygon que incluye Guyana Francesa (~4°N, -53°W).
+- `OVERSEAS_SKIP = { 250: ([lon, lat]) => lat < 20 && lon < -20 }`: cualquier polígono de Francia cuyo centroide (media de puntos del outer ring) caiga al sur de 20°N y al oeste de -20°W se omite del render.
+- El centroide se calcula como promedio de los vértices del primer ring, suficientemente preciso para distinguir Metropolitana/DROM.
+
+#### Zoom suave (F2)
+
+- `wheelDelta`: 1.5% por tick de rueda (factor = `Math.exp(-0.015 * event.deltaY * (1/75))`), ×2 con Ctrl/Meta para gestos de pinch.
+- Botones ±1.4×, transición 175ms ease.
+- `scaleExtent([1, 16])`, `translateExtent([[0,0],[W,H]])` — el mapa no se sale del viewport.
+- Teclado: `+/-` = scaleBy 1.4, flechas = translateBy 60px, 200ms ease.
+
+#### Paneles plegables (F3)
+
+- `SidebarMyTravel`: botón colapsar en la cabecera (solo desktop ≥768px via CSS). Estado en `localStorage` clave `mtmh_travel_menu`. AppLayout recibe `sidebarCollapsed` → clase `sidebar-collapsed` → `width: 0; overflow: hidden; border-right: none`.
+- Panel de lista: botón colapsar en la cabecera del panel. Estado en `localStorage` clave `mtmh_travel_panel`. Clase `travel-panel--collapsed` → `width: 40px` para mantener botón visible.
+- Ambos son accesibles (aria-label, aria-expanded).
+
+#### Shared singleton TopoJSON
+
+- `worldTopo.js`: singleton global para el fetch de `countries-110m.json`. Evita descarga doble cuando MapaMundi y geoCentroid se usan en la misma sesión.
+- `geoCentroid.js`: usa `feature()` + `d3.geoCentroid` para computar `{lat, lng}` del centroide geográfico de cada país. Fallback `MICROESTADOS_COORDS` para países no representados en la topología 110m (ej. Mónaco, San Marino, Liechtenstein).
+
+#### Esquema actualizado de `public.lugares`
+
+| Columna | Tipo | Nullable | Notas |
+|---------|------|----------|-------|
+| id | bigint | NOT NULL | PK, generado automáticamente |
+| usuario_id | bigint | NOT NULL | FK → usuarios.id |
+| nombre | text | NOT NULL | |
+| pais_codigo | text | NOT NULL | ISO alpha-2 en mayúsculas |
+| pais_nombre | text | NOT NULL | |
+| tipo | text | NOT NULL | DEFAULT 'ciudad'; CHECK IN ('ciudad','pais') — añadida en migración 012 |
+| anio | integer | NULL | nullable desde migración 011 |
+| lat | double precision | NULL | |
+| lng | double precision | NULL | campo del DB; la API de búsqueda devuelve `lon` |
+| etiqueta | text | NULL | |
+| notas | text | NULL | |
+| creado_en | timestamptz | NOT NULL | default now() |
+| fecha_visita | date | NULL | añadida en migración 010 |
+
+---
+
 ## Convenciones establecidas
 
 - Nombres de tabla y columna en **snake_case**, en español (coherencia con el código Android existente)
@@ -853,4 +939,6 @@ ALTER TABLE migration_log    DISABLE ROW LEVEL SECURITY;
 | P14b | Ajustes tema "Vivo": cabecera redondeada, píldora de contador, márgenes uniformes | Diciembre 2026 | **Cambio puramente visual.** Tres correcciones sobre P14. (1) `PanelCabecera` pasó de ser una barra indigo a ancho completo a un bloque redondeado (`border-radius: var(--r-md)`) con margen 12px en los cuatro lados, usando `var(--color-primary)` como fondo. Título 16px/500 y botones en `var(--color-on-primary)`. (2) El contador "N tareas" (que aparecía como texto bajo el título) se convierte en una píldora inline a la derecha del título: fondo `var(--color-primary-tint)`, texto `var(--color-primary-strong)`, radio 999px. En pantallas ≤ 480px el texto "tarea/tareas" se oculta y la píldora muestra solo el número (clase `.panel-header-count-unit` ocultada en CSS). (3) Margen lateral de `.t-section` cambiado de 0.5rem (8px) a 0.75rem (12px) en todos los breakpoints, alineando las tarjetas con el bloque de cabecera. `.panel-sticky` recibe `background: var(--color-bg)` para evitar transparencia al hacer scroll. `orden-menu` actualizado a dropdown flotante independiente (separado 4px del header, alineado a right: 12px, border-radius 10px en todos los lados). Build OK (180 módulos). Commit `e7d52d3` pusheado a master. **Diferencias con el estilo Vivo aún pendientes (no cambiadas):** el buscador (`.t-search-bar`) sigue siendo una barra indigo a ancho completo bajo la cabecera; en el futuro podría convertirse también en un bloque redondeado con margen similar, o integrarse dentro del bloque de cabecera. Los chips de categoría (`.t-chips`) siguen con fondo `--color-surface` a ancho completo sin margen adicional. |
 | P14 | Tema visual "Vivo" — tokens CSS, modo oscuro, rediseño de componentes | Diciembre 2026 | **Cambio puramente visual. Sin cambios en lógica, rutas, datos, Worker, Android, Room ni SQL.** Sistema completo de tokens CSS (`web/src/styles/tokens.css`): paleta indigo/oscuro con variables semánticas para colores, espaciado (`--sp-1`…`--sp-6`), radios (`--r-sm/md/pill`), tipografía (`--text-xs`…`--text-2xl`), transiciones (`--t-fast/std`), focus ring, píldoras de fecha/sección. Modo oscuro implementado con `[data-theme="dark"]` y `@media prefers-color-scheme` sin duplicar reglas. Script anti-flash en `<head>` de `index.html`. `ThemeContext.jsx`: toggle 3 estados (auto/light/dark), clave `localStorage` `mtmh_theme`, `cyclePref()`, icono dinámico (contrast/light_mode/dark_mode) en la cabecera del sidebar. `auth.css` compartido para las 4 páginas de autenticación. `layout.css`, `tareas.css`, `categorias.css`: todos los valores de color hardcodeados reemplazados por variables. `TareaItem` rediseñado: tarjetas con `border-radius: 12px`, franja izquierda de 5px con color de categoría (en vez de prioridad), píldoras de fecha con etiqueta explícita (Vencida/Hoy/Mañana/resto), píldora con nombre de categoría. `SeccionVencimiento`: cabecera sobria (nombre e icono en color neutro, solo el punto usa el color semántico). `Login`, `ForgotPassword`, `ResetPassword`, `CambiarPassword`: estilos inline → clases de `auth.css`. `Spinner`: variables CSS en vez de colores hardcodeados. Accesibilidad: targets min 40px en botones de cabecera y sidebar, `:focus-visible` global, `aria-hidden` en iconos decorativos, `prefers-reduced-motion` en `tokens.css`. Build OK (180 módulos). Commit `627278f` pusheado a master. |
 | P15 | Pantalla "Mis lugares" con mapa mundi y máquina del tiempo | Diciembre 2026 | **Nueva pantalla de viajes.** Tabla `lugares` en Supabase (migración `009_create_lugares.sql`): `id`, `usuario_id`, `nombre`, `pais_codigo` (ISO alpha-2), `pais_nombre`, `anio`, `lat`, `lng`, `etiqueta`, `notas`, `creado_en`. RLS habilitado, `REVOKE ALL` a `anon` y `authenticated` — solo el Worker con `service_role` puede acceder. **Worker:** 4 endpoints — `GET /api/lugares`, `POST /api/lugares`, `PUT /api/lugares/:id`, `DELETE /api/lugares/:id` — todos con `requireAuth + resolveUser`, verificación de pertenencia vía `usuario_id=eq.{id}`. **Frontend:** `api/lugares.js` (CRUD), `hooks/useLugares.js` (estado + CRUD optimista), `data/paises.js` (170 países ISO 3166-1 con lookup numérico→alpha2+nombre y alpha2→nombre). **MapaMundi.jsx:** React+D3 integración "React como contenedor, D3 como renderer"; proyección Natural Earth via `d3-geo`; datos TopoJSON de `world-atlas@2` cargados desde CDN (singleton, solo una descarga); zoom/pan con `d3-zoom` (extent 1×–8×); colores por CSS classes (`mapa-pais--pendiente/antes/actual`) usando exclusivamente `var(--mapa-*)` de `tokens.css`; puntos de ciudad para lugares con coordenadas; tooltip React absolutamente posicionado; controles de zoom (+/-/reset) con Material Icons. **Lugares.jsx:** cabecera tipo `panel-header` (mismo CSS); tabs Mapa/Lista; slider de año con play/pause automático (700ms/año); leyenda del mapa; sección lista con búsqueda de texto, chips de filtro por país y año, tarjetas con editar/eliminar (confirmación inline); modal formulario con `<select>` de 170 países, lat/lng opcionales, etiqueta, notas. **Routing:** ruta protegida `/lugares` en `App.jsx`. **Sidebar:** sección "Explorar" con ítem "Mis lugares" (icono `public`). **Deps añadidas:** `d3-geo`, `d3-zoom`, `d3-selection`, `topojson-client`. Build OK (613 KB, warning de chunk esperado con D3). Commit `1a12e20` pusheado a master. **Paso manual pendiente:** aplicar `server/migrations/009_create_lugares.sql` en SQL Editor de Supabase y redesplegar el Worker (`npx wrangler deploy`). |
+| P15c | FAB añadir, geocodificación Open-Meteo, fecha opcional con 3 precisiones | Diciembre 2026 | **Formulario con FAB.** Botón flotante `+` en la esquina inferior derecha (`lugares-fab`). **Geocodificación Open-Meteo.** Reemplaza Nominatim por `geocoding-api.open-meteo.com/v1/search` (sin CORS, rate limit propio, sin User-Agent). Worker `GET /api/lugares/buscar`: usa Open-Meteo (campo `lon` no `lng`), devuelve `{nombre,region,pais_codigo,pais_nombre,lat,lon,display}`. Nótese `lon` en la respuesta — el Worker al guardar lo almacena como `lng` en la BD. Bug P15b: el formulario usaba `r.lng` (campo inexistente en Open-Meteo) → ciudades guardadas antes de este fix tienen `lng=null` → no aparece dot en el mapa; se muestra pill "Sin mapa" en la lista, editar+guardar de nuevo lo corrige. **Migración 011** (`011_lugares_anio_nullable.sql`): hace `anio` nullable (antes NOT NULL) para soportar registros sin fecha. Worker POST/PUT deriva `anio` de `fecha_visita` si se proporciona, y acepta `anio=null`. **FechaSelector.** 3 precisiones: `sin_fecha` (default), `anio`, `mes`, `dia`; tabs de precisión arriba, input de fecha abajo según precisión; label "Primera visita", hint "Si has estado varias varias veces, pon la primera.". **"No lo recuerdo"** es la opción por defecto (sin_fecha). **Guardar y añadir otro** mantiene país y abre de nuevo. `autoFocus` en el buscador. `{...NO_FILL}` en todos los campos. Build OK (216 módulos). Worker y Pages desplegados. **Pasos manuales:** aplicar `011_lugares_anio_nullable.sql` en Supabase. |
+| P15d | Dos vistas (Países/Ciudades), tipo lugar, mapa plano, paneles plegables | Diciembre 2026 | **Modelo: columna `tipo`.** Migración `012_lugares_tipo.sql` (idempotente, `ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'ciudad'` con CHECK `ciudad\|pais`). Worker POST/PUT aceptan `tipo` opcionalmente (toleran columna ausente con IF para el INSERT/UPDATE). Detección de duplicados 409: mismo `tipo+pais+nombre` normalizado; dos ciudades a <5 km con mismo nombre; segundo `tipo='pais'` para el mismo country. Worker geocodificación: `_normalizar` (NFD strip) para exactMatch, `count=20`, tier `isCapital` (PPLC), ordena exactMatch→isCapital→isPreferred→population desc, filtra PCLI/PCLH (entradas de país, no ciudad). **Dos vistas.** `/travel` → VistaPaises (mapa coloreado por país + slider de año + leyenda + panel lista de países con clicks para foco), `/travel/ciudades` → VistaCiudades (mapa con dots de ciudad + labels + panel lista agrupada por país). `/travel/lista` redirige a `/travel`. `SidebarMyTravel` sustituye "Mapa"+"Lista de lugares" por "Países" (N badge) + "Ciudades" (M badge). **FAB menú.** Reemplaza el FAB único por un menú desplegable con "Añadir ciudad" / "Añadir país" (orden invertido según vista actual). `LugarCiudadForm`: detección local de duplicados en tiempo real (aviso + botón Ir al duplicado + botón Guardar desactivado), Open-Meteo geocoding, FechaSelector "Primera visita". `LugarPaisForm`: selector local `paises.js` sin internet (búsqueda NFD), `getCentroPais` via TopoJSON+d3-geo centroide, misma FechaSelector. **Mapa plano.** Sin esfera (sin `<path d={sphere} />`), sin Antártida (ID 10 excluido), Francia: filtra polígonos con centroide lat<20 && lon<-20 (excluye Guyana Francesa). Proyección NaturalEarth1 con `fitSize([W,H], worldFC)`. **Zoom refinado.** `wheelDelta` 1.5%/tick, ctrl×2, botones ±1.4×/175ms, min 1 max 16, `translateExtent`, teclado +/-/flechas. **Paneles plegables.** `SidebarMyTravel` colapsable en desktop (`mtmh_travel_menu` en localStorage), panel lista colapsable (`mtmh_travel_panel`). `AppLayout` acepta `sidebarCollapsed` → clase `sidebar-collapsed` → CSS `width:0` en ≥768px. **Shared libs.** `worldTopo.js` singleton para TopoJSON (compartido entre MapaMundi y geoCentroid), `geoCentroid.js` con fallback `MICROESTADOS_COORDS` para islas pequeñas. **Ciudades sin coordenadas.** `lng=null` → pill "Sin mapa" en lista; al editar re-buscar recoge `r.lon` correcto. Build OK (216 módulos, 635 KB). Worker y Pages desplegados. **Paso manual pendiente:** aplicar `server/migrations/012_lugares_tipo.sql` en Supabase. |
 | P15b | Rail nav + separación MyTask/MyTravel + formulario de lugar refactorizado | Diciembre 2026 | **Rediseño completo de la navegación y la pantalla MyTravel.** (A) Rail de navegación: `Rail.jsx` (componente autocontenido 56px izquierda desktop / 56px barra inferior móvil) con botones Task y Travel. Controles globales (tema, contraseña, logout) en el rail desktop y duplicados en `.sidebar-mobile-global` del sidebar en móvil (ocultos en desktop via CSS). `AppLayout.jsx` acepta prop `rail`; clase `has-rail` en `.app-layout` oculta el hamburger y ajusta el FAB. `tokens.css` añade `--rail-bg` (#312E81 / #161830) y `--rail-icono` para los 3 bloques de tema. `Sidebar.jsx`: elimina controles globales del header, elimina sección "Explorar/Mis lugares", añade label "MyTask". (B) `MyTravel.jsx` (nueva página, absorbe `Lugares.jsx`): rutas `/travel` y `/travel/lista`; `SidebarMyTravel.jsx` con etiquetas multiselect; formulario con autocompletado Nominatim (300ms debounce, min 2 chars, dropdown accesible arrow/Enter/Esc, 5 resultados max), campo `fecha_visita DATE` (input date, hoy por defecto, no futuro), etiquetas con chips sugeridos + texto libre, notas opcionales, botón "Guardar y añadir otro". Sección manual plegada "Introducir país y coordenadas a mano". (C) Worker: nuevo endpoint `GET /api/lugares/buscar?q=...` (proxea a Nominatim con User-Agent, parsea respuesta en `{nombre,region,pais_codigo,pais_nombre,lat,lng,display}`); POST/PUT de lugares aceptan `fecha_visita DATE` y derivan `anio` automáticamente (retrocompat). (D) Migración `010_add_fecha_visita.sql` (nullable, no rompe datos existentes). (E) `App.jsx`: rutas `/travel/*`, redirect `/lugares→/travel`, raíz lee `localStorage.mtmh_app`. (F) CSS: `travel.css` (formulario, tabs, dropdown autocomplete, chips); `rail.css` (rail desktop+móvil via media query). Sin colores inline: 100% variables de tokens.css. Build OK (214 módulos, 624 KB). Worker desplegado (versión `e889e0cd`). Pages desplegado. **Paso manual pendiente:** aplicar `server/migrations/010_add_fecha_visita.sql` en SQL Editor de Supabase. |
