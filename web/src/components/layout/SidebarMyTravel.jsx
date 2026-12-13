@@ -11,6 +11,7 @@ export default function SidebarMyTravel({
   etiquetasFiltro,   // Set<string>
   onToggleEtiqueta,
   onLogout,
+  nLugares,          // número total de lugares
 }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -39,6 +40,7 @@ export default function SidebarMyTravel({
           icono="list"
           label="Lista de lugares"
           activo={esLista}
+          badge={nLugares > 0 ? nLugares : undefined}
           onClick={() => navigate('/travel/lista')}
         />
       </div>

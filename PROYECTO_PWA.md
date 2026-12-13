@@ -533,6 +533,117 @@ Esto activa el nuevo endpoint `GET /api/lugares/buscar?q=...` y el soporte de `f
 
 ---
 
+### Pasos manuales — P15c (FAB, Open-Meteo, fecha opcional)
+
+#### 1) Aplicar migración 011 en Supabase (si anio es NOT NULL)
+
+Si la columna `anio` de `lugares` tiene restricción `NOT NULL`, ejecutar en SQL Editor:
+
+```sql
+-- Contenido de server/migrations/011_anio_opcional.sql
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'lugares'
+      AND column_name = 'anio' AND is_nullable = 'NO'
+  ) THEN
+    ALTER TABLE public.lugares ALTER COLUMN anio DROP NOT NULL;
+  END IF;
+END $$;
+```
+
+La migración es idempotente: si ya es nullable, no hace nada.
+
+#### 2) Redesplegar Worker y Pages
+
+Ya ejecutado y desplegado en este commit. Worker: `df44d089`, Pages: `9b99ef9e`.
+
+---
+
+### Esquema real de `public.lugares` (observado en producción)
+
+| Columna | Tipo | Nullable | Notas |
+|---------|------|----------|-------|
+| id | bigint | NOT NULL | PK, generado automáticamente |
+| usuario_id | bigint | NOT NULL | FK → usuarios.id |
+| nombre | text | NOT NULL | |
+| pais_codigo | text | NOT NULL | ISO alpha-2 en mayúsculas |
+| pais_nombre | text | NOT NULL | |
+| anio | integer | NULL* | (*) requiere migración 011 si es NOT NULL |
+| lat | double precision | NULL | |
+| lng | double precision | NULL | campo del DB; la API de búsqueda devuelve `lon` |
+| etiqueta | text | NULL | |
+| notas | text | NULL | |
+| creado_en | timestamptz | NOT NULL | default now() |
+| fecha_visita | date | NULL | añadida en migración 010 |
+
+Registros anteriores a P15 tienen solo `anio`; `fecha_visita` es NULL. Desde P15c pueden tener fecha exacta, solo año, o ninguna fecha.
+
+Ver `server/migrations/009_nota_esquema_real.sql` para comentarios explicativos en las migraciones.
+
+---
+
+### Decisiones de diseño — P15c (FAB, Open-Meteo, fecha opcional)
+
+#### Geocodificación: Open-Meteo en vez de Nominatim
+
+Nominatim (OpenStreetMap) fue usado en P15b por error: lo acordado previamente era Open-Meteo. Nominatim tiene restricciones de ToS que prohíben el autocompletado y está bloqueado frecuentemente desde IPs de Cloudflare Workers. Open-Meteo Geocoding API (`https://geocoding-api.open-meteo.com/v1/search`) es gratuita, sin API key, usa la base de datos GeoNames, está disponible sin restricciones de autocompletado, y devuelve campos `feature_code` y `population` que permiten filtrado y ordenación por relevancia.
+
+- **Respuesta de búsqueda:** `{nombre, region, pais_codigo, pais_nombre, lat, lon, display}`. Nótese `lon` (nombre de Open-Meteo) en vez del `lng` anterior — el Worker guarda el campo como `lng` en la BD, el frontend adapta al leer.
+- **Filtrado por feature_code:** se conservan solo lugares visitables (PPL*, ISL*, MT*, etc.); se descartan divisiones administrativas (ADM*), entidades políticas (PCL*) y masas de agua.
+- **Deduplicación:** por `(nombre_lower, region, pais_codigo)` y por coordenadas ≤0.045° (~5km).
+- **Ordenación:** coincidencias exactas primero, luego preferred codes, luego por población descendente.
+- **Rate limit:** 30 búsquedas/min por usuario (módulo-level Map, se reinicia en cold start — aceptable para app personal).
+- **Caché:** 3 minutos via Cache API de Cloudflare Workers, clave `https://geocache.internal/v1?q=...`.
+- **Timeout:** 5s con AbortController → 502 con mensaje en castellano. Sin log del texto buscado.
+- **Limpieza de nombre:** elimina prefijos "Town of", "City of", "Village of", etc.
+- **Todo el código Nominatim eliminado** de `index.js` y de esta documentación.
+
+#### FAB visible (A1-A3)
+
+- Botón `.t-fab.travel-fab` (reutiliza estilos de Tareas) con `<span class="travel-fab-label">Añadir lugar</span>` oculto en móvil y visible en ≥768px. En móvil: FAB circular de 52px. En desktop: FAB extendido con texto.
+- El botón `add_location_alt` de la cabecera se elimina. Queda solo el play button (desactivado si slider no tiene rango).
+- Estado vacío en mapa: icono `travel_explore` + texto + botón "Añadir lugar" centrado.
+
+#### Tabs solo en móvil (A4)
+
+- La nav `.lugares-tabs` recibe la clase adicional `.lugares-tabs--mobile`. CSS: `@media (min-width: 768px) { .lugares-tabs--mobile { display: none; } }`.
+- En desktop, Mapa/Lista se navegan exclusivamente desde el sidebar (`SidebarMyTravel`).
+- Contador de lugares añadido al `SidebarItem` "Lista de lugares" vía prop `nLugares`.
+
+#### Slider desactivado con un solo año (A5)
+
+- `sliderDesactivado = aniosUnicos.size <= 1` (0 años: todo sin fecha; 1 año: todos igual).
+- Play button y slider con `disabled`. Texto bajo el slider: "Añade lugares de otros años para ver la evolución" (solo si hay al menos un lugar con año).
+- El counter del header omite "hasta AÑO" cuando el slider está desactivado.
+
+#### Fecha opcional con 3 niveles de precisión (C1-C6)
+
+- **"Fecha exacta"** (default al añadir): input date, hoy por defecto.
+- **"Solo el año"**: input number 1900–año_actual.
+- **"No lo recuerdo"**: ningún campo. `fecha_visita = null`, `anio = null`.
+- **Registros viejos** (solo `anio`, sin `fecha_visita`): se muestran como "Solo el año". Editables sin error.
+- **Guardar y añadir otro**: conserva nivel de precisión y valor de fecha/año del registro guardado.
+- **Worker POST/PUT**: `anio` y `fecha_visita` opcionales. Si se proporciona `fecha_visita`, deriva `anio` de ella. Validaciones individuales con mensajes claros.
+- **Ordenación de lista**: `fecha_visita` desc → `anio` desc → sin fecha al final.
+- **Filtro "Sin fecha"**: chip adicional en la lista cuando hay al menos un lugar sin fecha.
+- **`formatFecha`**: devuelve fecha completa, "Año XXXX", o "Sin fecha".
+
+#### Países sin año en el mapa (C4)
+
+- País con SOLO lugares sin año → clase `.mapa-pais--sin-anio` → `fill: var(--mapa-antes)` siempre visible a cualquier año del slider.
+- Ciudad sin año: punto visible siempre (filtro cambiado a `anio == null || anio <= anioSeleccionado`).
+- Counter del header: "N países hasta AÑO · M sin año" cuando hay países sin año.
+- Leyenda: ítem adicional "Año desconocido" solo cuando `nPaisesSinAnio > 0`.
+- Tooltip: "Año: sin fecha" para países sin año conocido.
+
+#### Método de edición (C7)
+
+La PWA usa `PUT` (no `PATCH`) para editar lugares. Confirmado en `handlePutLugar` del Worker.
+
+---
+
 ## Convenciones establecidas
 
 - Nombres de tabla y columna en **snake_case**, en español (coherencia con el código Android existente)

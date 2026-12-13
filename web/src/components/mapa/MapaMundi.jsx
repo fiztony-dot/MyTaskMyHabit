@@ -20,10 +20,17 @@ function getWorldTopo() {
   return _worldPromise
 }
 
-function clasePais(alpha2, lpp, anioSel) {
-  if (!alpha2 || !lpp[alpha2]) return 'mapa-pais--pendiente'
-  const min = Math.min(...lpp[alpha2])
-  if (min < anioSel) return 'mapa-pais--antes'
+// lppInfo = { lppConAnio: {alpha2: [años]}, paisesSinAnioSolo: Set<alpha2> }
+function clasePais(alpha2, lppInfo, anioSel) {
+  if (!alpha2) return 'mapa-pais--pendiente'
+  const { lppConAnio, paisesSinAnioSolo } = lppInfo
+  const anios = lppConAnio[alpha2]
+  if (!anios || anios.length === 0) {
+    // País visitado pero sin año conocido → siempre pintado como "antes"
+    return paisesSinAnioSolo.has(alpha2) ? 'mapa-pais--sin-anio' : 'mapa-pais--pendiente'
+  }
+  const min = Math.min(...anios)
+  if (min < anioSel)  return 'mapa-pais--antes'
   if (min <= anioSel) return 'mapa-pais--actual'
   return 'mapa-pais--pendiente'
 }
@@ -32,17 +39,26 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
   const svgRef  = useRef(null)
   const gRef    = useRef(null)
   const zoomRef = useRef(null)
-  const lppRef  = useRef({})
+  const lppRef  = useRef({ lppConAnio: {}, paisesSinAnioSolo: new Set() })
   const [tooltip, setTooltip] = useState(null)
   const [cargando, setCargando] = useState(true)
 
-  // Build alpha2→años lookup (actualizado en cada render)
-  const lpp = {}
+  // Reconstruir lookups en cada render para que el tooltip siempre sea fresco
+  const lppConAnio = {}
+  const todosLosAlpha2SinAnio = new Set()
   for (const l of lugares) {
-    if (!lpp[l.pais_codigo]) lpp[l.pais_codigo] = []
-    lpp[l.pais_codigo].push(l.anio)
+    if (l.anio != null) {
+      if (!lppConAnio[l.pais_codigo]) lppConAnio[l.pais_codigo] = []
+      lppConAnio[l.pais_codigo].push(l.anio)
+    } else {
+      todosLosAlpha2SinAnio.add(l.pais_codigo)
+    }
   }
-  lppRef.current = lpp
+  // paisesSinAnioSolo: países que tienen al menos un lugar sin año Y ningún lugar con año
+  const paisesSinAnioSolo = new Set(
+    [...todosLosAlpha2SinAnio].filter(a2 => !lppConAnio[a2])
+  )
+  lppRef.current = { lppConAnio, paisesSinAnioSolo }
 
   // ── Configurar zoom (una sola vez) ──────────────────────────────────────────
   useEffect(() => {
@@ -73,7 +89,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
       const projection = geoNaturalEarth1().scale(153).translate([W / 2, H / 2])
       const pathGen    = geoPath().projection(projection)
 
-      // Crear grupo principal la primera vez
       let g = svg.select('g.mapa-g')
       const esNuevo = g.empty()
 
@@ -81,13 +96,11 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
         g = svg.append('g').attr('class', 'mapa-g')
         gRef.current = g.node()
 
-        // Esfera (océano)
         g.append('path')
           .attr('class', 'mapa-esfera')
           .datum({ type: 'Sphere' })
           .attr('d', pathGen)
 
-        // Países (enter una sola vez)
         g.selectAll('.mapa-pais')
           .data(geo.features, d => d.id)
           .enter()
@@ -100,10 +113,16 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
             const { alpha2, nombre } = info
             const cur = lppRef.current
             const count = lugares.filter(l => l.pais_codigo === alpha2).length
-            const minAnio = cur[alpha2] ? Math.min(...cur[alpha2]) : null
+            const anios = cur.lppConAnio[alpha2] || []
+            const minAnio = anios.length > 0 ? Math.min(...anios) : null
+            const soloSinAnio = cur.paisesSinAnioSolo.has(alpha2)
             setTooltip({
               x: event.clientX, y: event.clientY,
-              nombre, visitado: !!cur[alpha2], count, minAnio,
+              nombre,
+              visitado: count > 0,
+              count,
+              minAnio,
+              soloSinAnio,
             })
           })
           .on('mousemove', function(event) {
@@ -116,15 +135,19 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
           })
       }
 
-      // Actualizar clases de color en cada render
+      // Actualizar clases de color
+      const curLpp = lppRef.current
       g.selectAll('.mapa-pais')
         .attr('class', d => {
           const info = PAISES_POR_NUM[+d.id]
-          return `mapa-pais ${clasePais(info?.alpha2, lpp, anioSeleccionado)}`
+          return `mapa-pais ${clasePais(info?.alpha2, curLpp, anioSeleccionado)}`
         })
 
-      // Puntos de ciudades
-      const conCoords = lugares.filter(l => l.lat != null && l.lng != null && l.anio <= anioSeleccionado)
+      // Puntos de ciudades: mostrar siempre los sin año, los con año según slider
+      const conCoords = lugares.filter(l =>
+        l.lat != null && l.lng != null &&
+        (l.anio == null || l.anio <= anioSeleccionado)
+      )
       const dots = g.selectAll('.mapa-ciudad').data(conCoords, d => d.id)
 
       dots.enter()
@@ -135,7 +158,9 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
           setTooltip({
             x: event.clientX, y: event.clientY,
             nombre: d.nombre,
-            subtitulo: `${d.pais_nombre} · ${d.anio}`,
+            subtitulo: d.anio
+              ? `${d.pais_nombre} · ${d.anio}`
+              : `${d.pais_nombre} · Sin fecha`,
             esCiudad: true,
           })
         })
@@ -208,7 +233,10 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick 
             <span className="mapa-tooltip-info">{tooltip.subtitulo}</span>
           ) : tooltip.visitado ? (
             <span className="mapa-tooltip-info">
-              {tooltip.count} lugar{tooltip.count !== 1 ? 'es' : ''} · desde {tooltip.minAnio}
+              {tooltip.count} lugar{tooltip.count !== 1 ? 'es' : ''}
+              {tooltip.soloSinAnio
+                ? ' · Año: sin fecha'
+                : tooltip.minAnio ? ` · desde ${tooltip.minAnio}` : ''}
             </span>
           ) : (
             <span className="mapa-tooltip-info mapa-tooltip-info--pendiente">Sin visitar</span>

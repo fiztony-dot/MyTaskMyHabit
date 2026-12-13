@@ -1,0 +1,19 @@
+-- NOTA: esquema real de public.lugares (observado en producción, no el de la migración inicial)
+--
+-- Columna          Tipo              Nullable  Notas
+-- id               bigint            NOT NULL  PK, generada automáticamente
+-- usuario_id       bigint            NOT NULL  FK → usuarios.id
+-- nombre           text              NOT NULL
+-- pais_codigo      text              NOT NULL  ISO alpha-2 en mayúsculas
+-- pais_nombre      text              NOT NULL
+-- anio             integer           NULL*     (*) requiere migración 011 si NOT NULL
+-- lat              double precision  NULL
+-- lng              double precision  NULL
+-- etiqueta         text              NULL
+-- notas            text              NULL
+-- creado_en        timestamptz       NOT NULL  default now()
+-- fecha_visita     date              NULL      añadida en migración 010
+--
+-- Nota: en registros anteriores a P15 solo existe anio; fecha_visita = NULL.
+-- En registros de P15c en adelante puede haber fecha_visita, solo anio, o ninguno de los dos.
+-- El Worker normaliza: si se envía fecha_visita, deriva anio de ella.

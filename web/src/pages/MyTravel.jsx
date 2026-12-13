@@ -24,13 +24,19 @@ const NO_FILL = {
   'data-bwignore': 'true',
 }
 
+function detectarPrecision(inicial) {
+  if (!inicial) return 'exacta'
+  if (inicial._keepPrecision) return inicial._keepPrecision
+  if (inicial.fecha_visita) return 'exacta'
+  if (inicial.anio != null) return 'anio'
+  return 'sin_fecha'
+}
+
 // ── Formulario de búsqueda y lugar ──────────────────────────────────────────
 
 function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuardarYSiguiente }) {
   const isEdicion = Boolean(inicial?.id)
-  const hoy = HOY
 
-  // Lugar seleccionado por el buscador
   const [lugarSeleccionado, setLugarSeleccionado] = useState(
     inicial?.pais_codigo
       ? {
@@ -38,7 +44,7 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
           pais_codigo: inicial.pais_codigo,
           pais_nombre: inicial.pais_nombre || '',
           lat:         inicial.lat ?? null,
-          lng:         inicial.lng ?? null,
+          lon:         inicial.lon ?? inicial.lng ?? null,
           display:     [inicial.nombre, inicial.pais_nombre].filter(Boolean).join(' · '),
         }
       : null
@@ -51,26 +57,33 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
   const [idxActivo,    setIdxActivo]    = useState(-1)
   const [manualAbierto, setManualAbierto] = useState(false)
 
-  // Campos del formulario
-  const fechaDefecto = inicial?.fecha_visita || (inicial?.anio ? `${inicial.anio}-01-01` : hoy)
-  const [fechaVisita, setFechaVisita] = useState(fechaDefecto)
-  const [etiqueta,    setEtiqueta]    = useState(inicial?.etiqueta || '')
-  const [notas,       setNotas]       = useState(inicial?.notas || '')
+  // Precisión de fecha: 'exacta' | 'anio' | 'sin_fecha'
+  const [precision, setPrecision] = useState(() => detectarPrecision(inicial))
+  const [fechaInput, setFechaInput] = useState(() => {
+    if (inicial?._keepFechaInput) return inicial._keepFechaInput
+    if (inicial?.fecha_visita) return inicial.fecha_visita
+    return HOY
+  })
+  const [anioInput, setAnioInput] = useState(() => {
+    if (inicial?._keepAnioInput) return inicial._keepAnioInput
+    if (inicial?.anio != null) return inicial.anio.toString()
+    return ANIO_MAX.toString()
+  })
 
-  // Manual override
+  const [etiqueta, setEtiqueta] = useState(inicial?._keepEtiqueta || inicial?.etiqueta || '')
+  const [notas,    setNotas]    = useState(inicial?.notas || '')
+
   const [paisManual, setPaisManual] = useState(inicial?.pais_codigo || '')
   const [latManual,  setLatManual]  = useState(inicial?.lat?.toString() || '')
-  const [lngManual,  setLngManual]  = useState(inicial?.lng?.toString() || '')
+  const [lngManual,  setLngManual]  = useState((inicial?.lng ?? inicial?.lon)?.toString() || '')
 
-  // Refs
-  const inputRef   = useRef(null)
-  const listRef    = useRef(null)
+  const inputRef    = useRef(null)
+  const listRef     = useRef(null)
   const debounceRef = useRef(null)
   const abortRef    = useRef(null)
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
-  // Autocompletado con debounce 300ms
   useEffect(() => {
     if (lugarSeleccionado) return
     clearTimeout(debounceRef.current)
@@ -91,7 +104,7 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
         }
       } catch {
         if (!cancelado) {
-          setErrorBusq('La búsqueda no está disponible ahora. Puedes introducir los datos a mano.')
+          setErrorBusq('La búsqueda no está disponible. Puedes introducir los datos a mano.')
           setResultados([])
           setDropdownOpen(false)
         }
@@ -112,10 +125,9 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
     setResultados([])
     setDropdownOpen(false)
     setIdxActivo(-1)
-    // Rellena manual override con los valores del resultado
     setPaisManual(r.pais_codigo)
     setLatManual(r.lat?.toString() || '')
-    setLngManual(r.lng?.toString() || '')
+    setLngManual(r.lon?.toString() || '')
   }
 
   function limpiarSeleccion() {
@@ -152,11 +164,24 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
       ? lugarFinal.lat
       : (latManual ? parseFloat(latManual) : null)
     const lng = lugarFinal
-      ? lugarFinal.lng
+      ? lugarFinal.lon
       : (lngManual ? parseFloat(lngManual) : null)
-    const anio = fechaVisita ? parseInt(fechaVisita.substring(0, 4), 10) : ANIO_MAX
 
-    return { nombre, pais_codigo, pais_nombre, lat, lng, fecha_visita: fechaVisita, anio, etiqueta: etiqueta.trim() || null, notas: notas.trim() || null }
+    let fecha_visita = null
+    let anio = null
+    if (precision === 'exacta') {
+      fecha_visita = fechaInput || null
+      anio = fecha_visita ? parseInt(fecha_visita.substring(0, 4), 10) : null
+    } else if (precision === 'anio') {
+      anio = anioInput ? parseInt(anioInput, 10) : null
+    }
+
+    return {
+      nombre, pais_codigo, pais_nombre, lat, lng,
+      fecha_visita, anio,
+      etiqueta: etiqueta.trim() || null,
+      notas: notas.trim() || null,
+    }
   }
 
   function validar() {
@@ -165,8 +190,15 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
     const nombre = lugarFinal ? lugarFinal.nombre : busqueda.trim()
     if (!nombre) return 'Selecciona o escribe un lugar'
     if (!pais) return 'Selecciona un país'
-    if (!fechaVisita) return 'Indica la fecha de visita'
-    if (fechaVisita > HOY) return 'La fecha de visita no puede ser futura'
+    if (precision === 'exacta') {
+      if (!fechaInput) return 'Indica la fecha de visita'
+      if (fechaInput > HOY) return 'La fecha de visita no puede ser futura'
+    }
+    if (precision === 'anio') {
+      if (!anioInput) return 'Indica el año de visita'
+      const a = parseInt(anioInput, 10)
+      if (isNaN(a) || a < 1900 || a > ANIO_MAX) return `El año debe estar entre 1900 y ${ANIO_MAX}`
+    }
     if (latManual && (parseFloat(latManual) < -90 || parseFloat(latManual) > 90))
       return 'La latitud debe estar entre -90 y 90'
     if (lngManual && (parseFloat(lngManual) < -180 || parseFloat(lngManual) > 180))
@@ -177,9 +209,9 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
   async function handleSubmit(e, siguienteTambien = false) {
     e.preventDefault()
     const err = validar()
-    if (err) { return }
+    if (err) return
     if (siguienteTambien) {
-      onGuardarYSiguiente(buildBody(), fechaVisita, etiqueta)
+      onGuardarYSiguiente(buildBody(), { precision, fechaInput, anioInput, etiqueta })
     } else {
       onGuardar(buildBody())
     }
@@ -188,12 +220,7 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
   const errorValidacion = validar()
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="lugar-modal"
-      noValidate
-      {...NO_FILL}
-    >
+    <form onSubmit={handleSubmit} className="lugar-modal" noValidate {...NO_FILL}>
       <h2 className="lugar-modal-titulo">
         {isEdicion ? 'Editar lugar' : 'Añadir lugar'}
       </h2>
@@ -205,7 +232,6 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
         <label className="lugar-modal-label" htmlFor="lf-buscar">Buscar lugar *</label>
 
         {lugarSeleccionado ? (
-          /* Resumen del lugar seleccionado */
           <div className="lf-seleccionado">
             <span className="material-icons" aria-hidden="true">location_on</span>
             <div className="lf-seleccionado-info">
@@ -222,7 +248,6 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
             </button>
           </div>
         ) : (
-          /* Campo de búsqueda con autocompletado */
           <div className="lf-buscar-wrap" role="combobox" aria-expanded={dropdownOpen} aria-haspopup="listbox">
             <div className="lf-buscar-input-row">
               <span className="material-icons lf-buscar-icono" aria-hidden="true">search</span>
@@ -243,9 +268,7 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
               {buscando && <span className="lf-buscar-spinner" aria-hidden="true" />}
             </div>
 
-            {errorBusq && (
-              <p className="lf-buscar-error">{errorBusq}</p>
-            )}
+            {errorBusq && <p className="lf-buscar-error">{errorBusq}</p>}
 
             {dropdownOpen && resultados.length > 0 && (
               <ul
@@ -277,19 +300,52 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
         )}
       </div>
 
-      {/* ── Fecha de visita ── */}
+      {/* ── Cuándo lo visitaste (3 niveles de precisión) ── */}
       <div className="lugar-modal-campo">
-        <label className="lugar-modal-label" htmlFor="lf-fecha">Fecha de visita *</label>
-        <input
-          id="lf-fecha"
-          type="date"
-          className="lugar-modal-input"
-          value={fechaVisita}
-          onChange={e => setFechaVisita(e.target.value)}
-          max={HOY}
-          required
-          {...NO_FILL}
-        />
+        <label className="lugar-modal-label">Cuándo lo visitaste</label>
+        <div className="lf-precision-tabs" role="group" aria-label="Precisión de la fecha">
+          {[
+            { value: 'exacta',    label: 'Fecha exacta' },
+            { value: 'anio',      label: 'Solo el año' },
+            { value: 'sin_fecha', label: 'No lo recuerdo' },
+          ].map(op => (
+            <button
+              key={op.value}
+              type="button"
+              className={`lf-precision-tab${precision === op.value ? ' activo' : ''}`}
+              onClick={() => setPrecision(op.value)}
+              aria-pressed={precision === op.value}
+            >
+              {op.label}
+            </button>
+          ))}
+        </div>
+
+        {precision === 'exacta' && (
+          <input
+            id="lf-fecha"
+            type="date"
+            className="lugar-modal-input"
+            value={fechaInput}
+            onChange={e => setFechaInput(e.target.value)}
+            max={HOY}
+            {...NO_FILL}
+          />
+        )}
+
+        {precision === 'anio' && (
+          <input
+            id="lf-anio"
+            type="number"
+            className="lugar-modal-input"
+            value={anioInput}
+            onChange={e => setAnioInput(e.target.value)}
+            min={1900}
+            max={ANIO_MAX}
+            placeholder={`Entre 1900 y ${ANIO_MAX}`}
+            {...NO_FILL}
+          />
+        )}
       </div>
 
       {/* ── Etiqueta ── */}
@@ -432,6 +488,30 @@ function LugarForm({ inicial, onGuardar, onCancelar, cargando, errorMsg, onGuard
   )
 }
 
+// ── Helpers de fecha ─────────────────────────────────────────────────────────
+
+function formatFecha(l) {
+  if (l.fecha_visita) {
+    return new Date(l.fecha_visita + 'T12:00:00').toLocaleDateString('es', {
+      year: 'numeric', month: 'short', day: 'numeric',
+    })
+  }
+  if (l.anio != null) return `Año ${l.anio}`
+  return 'Sin fecha'
+}
+
+function ordenarLugares(lista) {
+  return [...lista].sort((a, b) => {
+    // Prioridad: fecha_visita > solo_anio > sin_fecha
+    const pa = a.fecha_visita ? 2 : (a.anio != null ? 1 : 0)
+    const pb = b.fecha_visita ? 2 : (b.anio != null ? 1 : 0)
+    if (pa !== pb) return pb - pa
+    if (a.fecha_visita && b.fecha_visita) return b.fecha_visita.localeCompare(a.fecha_visita)
+    if (a.anio != null && b.anio != null) return b.anio - a.anio
+    return a.nombre.localeCompare(b.nombre, 'es')
+  })
+}
+
 // ── Página MyTravel ──────────────────────────────────────────────────────────
 
 export default function MyTravel() {
@@ -451,23 +531,45 @@ export default function MyTravel() {
   const [confirmId,    setConfirmId]    = useState(null)
   const [busqueda,     setBusqueda]     = useState('')
   const [filtroPais,   setFiltroPais]   = useState(null)
+  const [filtroSinFecha, setFiltroSinFecha] = useState(false)
   const [etiquetasFiltro, setEtiquetasFiltro] = useState(new Set())
   const [guardadoAviso, setGuardadoAviso] = useState(false)
 
   const intervalRef = useRef(null)
 
-  // document.title + app localStorage
   useEffect(() => {
     document.title = 'MyTravel'
     try { localStorage.setItem('mtmh_app', 'travel') } catch {}
   }, [])
 
   // ── Derivados de lugares ───────────────────────────────────────────────────
-  const { anioMinDatos, anioMaxDatos, nPaises } = useMemo(() => {
-    if (lugares.length === 0) return { anioMinDatos: ANIO_MIN, anioMaxDatos: ANIO_MAX, nPaises: 0 }
-    const anios  = lugares.map(l => l.anio)
-    const paises = new Set(lugares.filter(l => l.anio <= anioSel).map(l => l.pais_codigo))
-    return { anioMinDatos: Math.min(...anios), anioMaxDatos: ANIO_MAX, nPaises: paises.size }
+  const { anioMinDatos, anioMaxDatos, nPaises, nPaisesSinAnio, sliderDesactivado } = useMemo(() => {
+    if (lugares.length === 0) {
+      return { anioMinDatos: ANIO_MIN, anioMaxDatos: ANIO_MAX, nPaises: 0, nPaisesSinAnio: 0, sliderDesactivado: true }
+    }
+    const aniosConFecha = lugares.filter(l => l.anio != null).map(l => l.anio)
+
+    // Países con año que ya se han alcanzado con el slider
+    const paisesConAnioAlcanzados = new Set(
+      lugares.filter(l => l.anio != null && l.anio <= anioSel).map(l => l.pais_codigo)
+    )
+    // Países cuyos todos los lugares no tienen año
+    const todosPaisesConAlgunAnio = new Set(lugares.filter(l => l.anio != null).map(l => l.pais_codigo))
+    const todosPaisesSinAnio = new Set(lugares.filter(l => l.anio == null).map(l => l.pais_codigo))
+    const paisesPuramenteSinAnio = new Set([...todosPaisesSinAnio].filter(p => !todosPaisesConAlgunAnio.has(p)))
+
+    const paises = new Set([...paisesConAnioAlcanzados, ...paisesPuramenteSinAnio])
+
+    const aniosUnicos = new Set(aniosConFecha)
+    const minDatos = aniosConFecha.length > 0 ? Math.min(...aniosConFecha) : ANIO_MAX
+
+    return {
+      anioMinDatos:      minDatos,
+      anioMaxDatos:      ANIO_MAX,
+      nPaises:           paises.size,
+      nPaisesSinAnio:    paisesPuramenteSinAnio.size,
+      sliderDesactivado: aniosUnicos.size <= 1,
+    }
   }, [lugares, anioSel])
 
   // Etiquetas únicas con contadores
@@ -479,10 +581,11 @@ export default function MyTravel() {
     return Object.entries(mapa).map(([etiqueta, count]) => ({ etiqueta, count })).sort((a, b) => b.count - a.count)
   }, [lugares])
 
-  // Ajustar año inicial
+  // Ajustar año inicial para que nunca sea menor que el mínimo de datos
   useEffect(() => {
-    if (lugares.length > 0) {
-      const min = Math.min(...lugares.map(l => l.anio))
+    const anios = lugares.filter(l => l.anio != null).map(l => l.anio)
+    if (anios.length > 0) {
+      const min = Math.min(...anios)
       setAnioSel(prev => Math.max(prev, min))
     }
   }, [lugares])
@@ -510,10 +613,11 @@ export default function MyTravel() {
         (l.etiqueta && l.etiqueta.toLowerCase().includes(q))
       )
     }
-    if (filtroPais) r = r.filter(l => l.pais_codigo === filtroPais)
+    if (filtroPais)   r = r.filter(l => l.pais_codigo === filtroPais)
+    if (filtroSinFecha) r = r.filter(l => l.anio == null && !l.fecha_visita)
     if (etiquetasFiltro.size > 0) r = r.filter(l => l.etiqueta && etiquetasFiltro.has(l.etiqueta))
-    return r
-  }, [lugares, busqueda, filtroPais, etiquetasFiltro])
+    return ordenarLugares(r)
+  }, [lugares, busqueda, filtroPais, filtroSinFecha, etiquetasFiltro])
 
   const paisesUnicos = useMemo(() =>
     [...new Set(lugares.map(l => l.pais_codigo))]
@@ -521,6 +625,8 @@ export default function MyTravel() {
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
     [lugares]
   )
+
+  const haySinFecha = useMemo(() => lugares.some(l => l.anio == null && !l.fecha_visita), [lugares])
 
   // ── Handlers ─────────────────────────────────────────────────────────────
   function handleToggleEtiqueta(etiqueta) {
@@ -548,14 +654,18 @@ export default function MyTravel() {
     } finally { setFormCargando(false) }
   }
 
-  async function handleGuardarYSiguiente(body, fechaVisita, etiqueta) {
+  async function handleGuardarYSiguiente(body, keepState) {
     setFormCargando(true); setFormError(null)
     try {
       await crear(body)
       setGuardadoAviso(true)
       setTimeout(() => setGuardadoAviso(false), 2500)
-      // Abre nuevo formulario conservando fecha y etiqueta
-      setFormData({ _keepFecha: fechaVisita, _keepEtiqueta: etiqueta })
+      setFormData({
+        _keepPrecision:  keepState.precision,
+        _keepFechaInput: keepState.fechaInput,
+        _keepAnioInput:  keepState.anioInput,
+        _keepEtiqueta:   keepState.etiqueta,
+      })
     } catch (e) {
       setFormError(e.response?.data?.error || 'Error al guardar')
     } finally { setFormCargando(false) }
@@ -566,11 +676,9 @@ export default function MyTravel() {
     setConfirmId(null)
   }
 
-  function formatFecha(l) {
-    if (l.fecha_visita) {
-      return new Date(l.fecha_visita + 'T12:00:00').toLocaleDateString('es', { year: 'numeric', month: 'short', day: 'numeric' })
-    }
-    return l.anio?.toString() || ''
+  function abrirFormulario() {
+    setFormData({})
+    setFormError(null)
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -585,6 +693,7 @@ export default function MyTravel() {
           etiquetasFiltro={etiquetasFiltro}
           onToggleEtiqueta={etiqueta => { handleToggleEtiqueta(etiqueta); setSidebarOpen(false) }}
           onLogout={logout}
+          nLugares={lugares.length}
         />
       }
     >
@@ -604,31 +713,41 @@ export default function MyTravel() {
               <span className="material-icons" style={{ color: 'var(--color-on-primary)', fontSize: 20, flexShrink: 0 }} aria-hidden="true">public</span>
               <h1 className="lugares-header-title">MyTravel</h1>
               {nPaises > 0 && (
-                <span className="lugares-header-pill">
-                  {nPaises}<span className="lugares-header-pill-unit">&nbsp;{nPaises !== 1 ? 'países' : 'país'}</span>
+                <span
+                  className="lugares-header-pill"
+                  title={nPaisesSinAnio > 0 ? `Incluye ${nPaisesSinAnio} sin año` : undefined}
+                  aria-label={
+                    nPaisesSinAnio > 0
+                      ? `${nPaises} ${nPaises !== 1 ? 'países' : 'país'} hasta ${anioSel}, incluye ${nPaisesSinAnio} sin año`
+                      : `${nPaises} ${nPaises !== 1 ? 'países' : 'país'} hasta ${anioSel}`
+                  }
+                >
+                  {nPaises}
+                  <span className="lugares-header-pill-unit">
+                    &nbsp;{nPaises !== 1 ? 'países' : 'país'}
+                    {!sliderDesactivado && ` hasta ${anioSel}`}
+                  </span>
+                  {nPaisesSinAnio > 0 && (
+                    <span className="lugares-header-pill-nota"> · {nPaisesSinAnio} sin año</span>
+                  )}
                 </span>
               )}
             </div>
+            {/* Botón de reproducción (desactivado si slider desactivado) */}
             <button
               className="lugares-header-btn"
-              onClick={() => setPlayando(p => !p)}
+              onClick={() => !sliderDesactivado && setPlayando(p => !p)}
               aria-label={playando ? 'Pausar máquina del tiempo' : 'Reproducir máquina del tiempo'}
-              title={playando ? 'Pausar' : 'Reproducir años'}
+              title={sliderDesactivado ? 'Añade lugares de otros años para ver la evolución' : (playando ? 'Pausar' : 'Reproducir años')}
+              disabled={sliderDesactivado}
+              aria-disabled={sliderDesactivado}
             >
               <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
             </button>
-            <button
-              className="lugares-header-btn"
-              onClick={() => { setFormData({}); setFormError(null) }}
-              aria-label="Añadir lugar"
-              title="Añadir lugar"
-            >
-              <span className="material-icons" aria-hidden="true">add_location_alt</span>
-            </button>
           </header>
 
-          {/* ── Tabs (mapa / lista) ── */}
-          <nav className="lugares-tabs" aria-label="Vistas">
+          {/* ── Tabs Mapa/Lista: solo en móvil (<768px) ── */}
+          <nav className="lugares-tabs lugares-tabs--mobile" aria-label="Vistas">
             <button
               className={`lugares-tab-btn${tab === 'mapa' ? ' lugares-tab-btn--activo' : ''}`}
               onClick={() => navigate('/travel')}
@@ -667,28 +786,53 @@ export default function MyTravel() {
           ) : tab === 'mapa' ? (
             /* ── Mapa ── */
             <div className="mapa-contenedor">
-              <MapaMundi lugares={lugares} anioSeleccionado={anioSel} onPaisClick={handlePaisClick} />
-              <div className="mapa-timeline">
-                <button className="mapa-play-btn" onClick={() => setPlayando(p => !p)} aria-label={playando ? 'Pausar' : 'Reproducir'}>
-                  <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
-                </button>
-                <input
-                  type="range"
-                  className="mapa-timeline-slider"
-                  min={anioMinDatos}
-                  max={anioMaxDatos}
-                  value={anioSel}
-                  onChange={e => { setPlayando(false); setAnioSel(+e.target.value) }}
-                  aria-label="Año seleccionado"
-                />
-                <span className="mapa-timeline-anio" aria-live="polite">{anioSel}</span>
-              </div>
-              <div className="mapa-leyenda" aria-label="Leyenda del mapa">
-                <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" aria-hidden="true" />Sin visitar</div>
-                <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--antes" aria-hidden="true" />Antes de {anioSel}</div>
-                <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--actual" aria-hidden="true" />En {anioSel}</div>
-                <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--ciudad" aria-hidden="true" />Coordenadas</div>
-              </div>
+              {lugares.length === 0 ? (
+                <div className="mapa-vacio">
+                  <span className="material-icons mapa-vacio-icono" aria-hidden="true">travel_explore</span>
+                  <p className="mapa-vacio-texto">Aún no has añadido ningún lugar.</p>
+                  <button className="mapa-vacio-btn" onClick={abrirFormulario}>
+                    <span className="material-icons" aria-hidden="true">add</span>
+                    Añadir lugar
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <MapaMundi lugares={lugares} anioSeleccionado={anioSel} onPaisClick={handlePaisClick} />
+                  <div className={`mapa-timeline${sliderDesactivado ? ' mapa-timeline--desactivado' : ''}`}>
+                    <button
+                      className="mapa-play-btn"
+                      onClick={() => !sliderDesactivado && setPlayando(p => !p)}
+                      aria-label={playando ? 'Pausar' : 'Reproducir'}
+                      disabled={sliderDesactivado}
+                    >
+                      <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
+                    </button>
+                    <input
+                      type="range"
+                      className="mapa-timeline-slider"
+                      min={anioMinDatos}
+                      max={anioMaxDatos}
+                      value={anioSel}
+                      onChange={e => { setPlayando(false); setAnioSel(+e.target.value) }}
+                      aria-label="Año seleccionado"
+                      disabled={sliderDesactivado}
+                    />
+                    <span className="mapa-timeline-anio" aria-live="polite">{anioSel}</span>
+                  </div>
+                  {sliderDesactivado && lugares.filter(l => l.anio != null).length > 0 && (
+                    <p className="mapa-timeline-hint">Añade lugares de otros años para ver la evolución</p>
+                  )}
+                  <div className="mapa-leyenda" aria-label="Leyenda del mapa">
+                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" aria-hidden="true" />Sin visitar</div>
+                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--antes" aria-hidden="true" />Antes de {anioSel}</div>
+                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--actual" aria-hidden="true" />En {anioSel}</div>
+                    {nPaisesSinAnio > 0 && (
+                      <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--sin-anio" aria-hidden="true" />Año desconocido</div>
+                    )}
+                    <div className="mapa-leyenda-item"><div className="mapa-leyenda-dot mapa-leyenda-dot--ciudad" aria-hidden="true" />Coordenadas</div>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             /* ── Lista ── */
@@ -711,24 +855,35 @@ export default function MyTravel() {
                 )}
               </div>
 
-              {paisesUnicos.length > 1 && (
-                <div className="lugares-filtros" role="group" aria-label="Filtrar por país">
+              {(paisesUnicos.length > 1 || haySinFecha) && (
+                <div className="lugares-filtros" role="group" aria-label="Filtrar">
                   {paisesUnicos.map(p => (
                     <button
                       key={p.alpha2}
                       className={`lugares-filtro-btn${filtroPais === p.alpha2 ? ' lugares-filtro-btn--activo' : ''}`}
-                      onClick={() => setFiltroPais(filtroPais === p.alpha2 ? null : p.alpha2)}
+                      onClick={() => { setFiltroPais(filtroPais === p.alpha2 ? null : p.alpha2); setFiltroSinFecha(false) }}
                       aria-pressed={filtroPais === p.alpha2}
                     >
                       {p.nombre}
                     </button>
                   ))}
+                  {haySinFecha && (
+                    <button
+                      className={`lugares-filtro-btn${filtroSinFecha ? ' lugares-filtro-btn--activo' : ''}`}
+                      onClick={() => { setFiltroSinFecha(v => !v); setFiltroPais(null) }}
+                      aria-pressed={filtroSinFecha}
+                    >
+                      Sin fecha
+                    </button>
+                  )}
                 </div>
               )}
 
               {lugaresVisibles.length === 0 ? (
                 <div className="lugares-lista-vacia">
-                  {lugares.length === 0 ? 'Aún no has añadido ningún lugar. Pulsa + para empezar.' : 'No hay lugares que coincidan con los filtros.'}
+                  {lugares.length === 0
+                    ? 'Aún no has añadido ningún lugar. Pulsa + para empezar.'
+                    : 'No hay lugares que coincidan con los filtros.'}
                 </div>
               ) : (
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-label="Lista de lugares">
@@ -772,6 +927,17 @@ export default function MyTravel() {
           )}
         </div>
 
+        {/* ── FAB Añadir lugar ── */}
+        <button
+          className="t-fab travel-fab"
+          onClick={abrirFormulario}
+          aria-label="Añadir lugar"
+          title="Añadir lugar"
+        >
+          <span className="material-icons" aria-hidden="true">add</span>
+          <span className="travel-fab-label" aria-hidden="true">Añadir lugar</span>
+        </button>
+
         {/* ── Modal de formulario ── */}
         {formData !== null && (
           <div
@@ -785,8 +951,15 @@ export default function MyTravel() {
               inicial={
                 formData.id
                   ? formData
-                  : (formData.pais_codigo || formData._keepFecha)
-                    ? { pais_codigo: formData.pais_codigo, pais_nombre: formData.pais_nombre, fecha_visita: formData._keepFecha, etiqueta: formData._keepEtiqueta }
+                  : (formData.pais_codigo || formData._keepPrecision)
+                    ? {
+                        pais_codigo:     formData.pais_codigo,
+                        pais_nombre:     formData.pais_nombre,
+                        _keepPrecision:  formData._keepPrecision,
+                        _keepFechaInput: formData._keepFechaInput,
+                        _keepAnioInput:  formData._keepAnioInput,
+                        _keepEtiqueta:   formData._keepEtiqueta,
+                      }
                     : null
               }
               onGuardar={handleGuardar}
