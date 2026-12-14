@@ -16,6 +16,12 @@ import '../styles/travel.css'
 
 const normalizar = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
+function coordsValidas(lat, lng) {
+  if (lat == null || lng == null) return false
+  const la = +lat, lo = +lng
+  return isFinite(la) && isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180
+}
+
 function formatFecha(l) {
   if (l.fecha_visita) {
     return new Date(l.fecha_visita + 'T12:00:00').toLocaleDateString('es-ES', {
@@ -241,7 +247,7 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
               <div className="lf-seleccionado-info">
                 <p className="lf-seleccionado-nombre">{lugarSel.nombre}</p>
                 <p className="lf-seleccionado-pais">{lugarSel.display || lugarSel.pais_nombre}</p>
-                {lugarSel.lat == null && (
+                {!coordsValidas(lugarSel.lat, lugarSel.lon ?? lugarSel.lng) && (
                   <p className="lf-no-coords">Sin coordenadas: no aparecerá punto en el mapa</p>
                 )}
               </div>
@@ -538,7 +544,7 @@ function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, pa
 
 // ── Lista de ciudades ─────────────────────────────────────────────────────────
 
-function ListaCiudades({ lugares, busqueda, onEditar, onEliminar }) {
+function ListaCiudades({ lugares, busqueda, onEditar, onEliminar, onCorregir }) {
   const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
   const filtradas = busqueda.trim()
     ? ciudades.filter(l =>
@@ -568,7 +574,7 @@ function ListaCiudades({ lugares, busqueda, onEditar, onEliminar }) {
             <div key={l.id} className="lugar-card">
               <div className="lugar-card-icono">
                 <span className="material-icons" aria-hidden="true">
-                  {l.lat == null ? 'location_off' : 'location_city'}
+                  {coordsValidas(l.lat, l.lng) ? 'location_city' : 'location_off'}
                 </span>
               </div>
               <div className="lugar-card-info">
@@ -576,12 +582,16 @@ function ListaCiudades({ lugares, busqueda, onEditar, onEliminar }) {
                 <div className="lugar-card-meta">
                   <span>{formatFecha(l)}</span>
                   {l.etiqueta && <span className="lugar-card-pill">{l.etiqueta}</span>}
-                  {l.lat == null && (
-                    <span className="lugar-card-pill lugar-card-pill--warn" title="Sin coordenadas">
-                      Sin mapa
-                    </span>
-                  )}
                 </div>
+                {!coordsValidas(l.lat, l.lng) && (
+                  <div className="lf-sin-ubicacion">
+                    <span className="lf-sin-ubicacion-texto">Sin ubicación válida en el mapa</span>
+                    <button type="button" className="lf-corregir-btn"
+                      onClick={() => onCorregir && onCorregir(l)}>
+                      Corregir
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="lugar-card-acciones">
                 <button className="lugar-card-btn" title="Editar" onClick={() => onEditar(l)}>
@@ -666,10 +676,11 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
             onClick={() => {
               const v = !panelCollapsed
               setPanelCollapsed(v)
-              try { localStorage.setItem('mtmh_travel_panel', String(v)) } catch {}
+              try { localStorage.setItem('mtmh_travel_panel_v2', String(v)) } catch {}
             }}
-            aria-label={panelCollapsed ? 'Expandir panel' : 'Plegar panel'}
+            aria-label={panelCollapsed ? 'Mostrar lista' : 'Plegar lista'}
             aria-expanded={!panelCollapsed}>
+            {panelCollapsed && <span className="travel-panel-toggle-label">Lista</span>}
             <span className="material-icons" aria-hidden="true">
               {panelCollapsed ? 'chevron_left' : 'chevron_right'}
             </span>
@@ -718,10 +729,11 @@ function VistaCiudades({ lugares, panelCollapsed, setPanelCollapsed, onEditar, o
             onClick={() => {
               const v = !panelCollapsed
               setPanelCollapsed(v)
-              try { localStorage.setItem('mtmh_travel_panel', String(v)) } catch {}
+              try { localStorage.setItem('mtmh_travel_panel_v2', String(v)) } catch {}
             }}
-            aria-label={panelCollapsed ? 'Expandir panel' : 'Plegar panel'}
+            aria-label={panelCollapsed ? 'Mostrar lista' : 'Plegar lista'}
             aria-expanded={!panelCollapsed}>
+            {panelCollapsed && <span className="travel-panel-toggle-label">Lista</span>}
             <span className="material-icons" aria-hidden="true">
               {panelCollapsed ? 'chevron_left' : 'chevron_right'}
             </span>
@@ -743,6 +755,7 @@ function VistaCiudades({ lugares, panelCollapsed, setPanelCollapsed, onEditar, o
                 busqueda={busqueda}
                 onEditar={onEditar}
                 onEliminar={onEliminar}
+                onCorregir={onEditar}
               />
             </div>
           </>
@@ -774,7 +787,7 @@ export default function MyTravel() {
   const [avisoGuardado, setAvisoGuardado] = useState('')
   const [confirmEliminar, setConfirmEliminar] = useState(null)
   const [panelCollapsed, setPanelCollapsed] = useState(() => {
-    try { return localStorage.getItem('mtmh_travel_panel') === 'true' } catch { return false }
+    try { return localStorage.getItem('mtmh_travel_panel_v2') === 'true' } catch { return false }
   })
   const [menuCollapsed, setMenuCollapsed] = useState(() => {
     try { return localStorage.getItem('mtmh_travel_menu') === 'true' } catch { return false }
@@ -863,7 +876,8 @@ export default function MyTravel() {
         {/* ── Cabecera sticky ── */}
         <div className="lugares-sticky">
           <div className="lugares-header">
-            <button className="lugares-header-back"
+            <button
+              className={`lugares-header-back${!menuCollapsed ? ' lugares-header-back--desktop-hidden' : ''}`}
               onClick={() => { menuCollapsed ? (() => { setMenuCollapsed(false); try { localStorage.setItem('mtmh_travel_menu', 'false') } catch {} })() : setSidebarOpen(true) }}
               aria-label={menuCollapsed ? 'Expandir menú' : 'Abrir menú'}>
               <span className="material-icons" aria-hidden="true">menu</span>

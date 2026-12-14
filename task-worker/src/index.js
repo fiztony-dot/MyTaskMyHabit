@@ -1419,6 +1419,20 @@ async function handlePostLugar(request, env) {
     anio = a
   }
 
+  // Validar coordenadas cuando se proporcionan
+  if (lat != null) {
+    const latN = parseFloat(lat)
+    if (!isFinite(latN) || latN < -90 || latN > 90) {
+      return json({ error: 'Latitud inválida (debe estar entre -90 y 90)' }, 400)
+    }
+  }
+  if (lng != null) {
+    const lngN = parseFloat(lng)
+    if (!isFinite(lngN) || lngN < -180 || lngN > 180) {
+      return json({ error: 'Longitud inválida (debe estar entre -180 y 180)' }, 400)
+    }
+  }
+
   // Verificar duplicados: consultar lugares del usuario en el mismo país
   const { data: existentes } = await supabaseRequest(
     env, 'GET',
@@ -1496,6 +1510,20 @@ async function handlePutLugar(request, env, lugarId) {
       return json({ error: 'anio debe ser un entero entre 1900 y 2100' }, 400)
     }
     anio = a
+  }
+
+  // Validar coordenadas cuando se proporcionan
+  if (lat != null) {
+    const latN = parseFloat(lat)
+    if (!isFinite(latN) || latN < -90 || latN > 90) {
+      return json({ error: 'Latitud inválida (debe estar entre -90 y 90)' }, 400)
+    }
+  }
+  if (lng != null) {
+    const lngN = parseFloat(lng)
+    if (!isFinite(lngN) || lngN < -180 || lngN > 180) {
+      return json({ error: 'Longitud inválida (debe estar entre -180 y 180)' }, 400)
+    }
   }
 
   const campos = {
