@@ -515,6 +515,13 @@
     flex-shrink: 0;
     transition: width 0.22s ease;
   }
+  /* ── Sidebar icon-only (P16) ── */
+  .app-sidebar.sidebar-icon-only {
+    width: 56px;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: width 0.22s ease;
+  }
 }
 
 /* ── Sidebar MyTravel: cabecera con botón colapsar ── */

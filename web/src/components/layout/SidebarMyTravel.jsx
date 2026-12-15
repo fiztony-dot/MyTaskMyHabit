@@ -7,20 +7,62 @@ const THEME_ICON  = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
 const THEME_LABEL = { auto: 'Tema automático', light: 'Tema claro', dark: 'Tema oscuro' }
 
 export default function SidebarMyTravel({
-  etiquetas,          // [{ etiqueta, count }]
-  etiquetasFiltro,    // Set<string>
+  etiquetas,
+  etiquetasFiltro,
   onToggleEtiqueta,
   onLogout,
-  nPaises,            // número de países visitados
-  nCiudades,          // número de ciudades
-  onCollapseMenu,     // callback para plegar el sidebar en desktop
+  nPaises,
+  nCiudades,
+  onCollapseMenu,
+  iconOnly,         // boolean — modo solo-iconos (56px)
+  onExpand,         // callback para salir del modo icon-only
 }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { pref, cyclePref } = useTheme()
 
-  const esPaises  = location.pathname === '/travel' || location.pathname === '/travel/'
+  const esPaises   = location.pathname === '/travel' || location.pathname === '/travel/'
   const esCiudades = location.pathname.startsWith('/travel/ciudades')
+
+  if (iconOnly) {
+    return (
+      <div className="travel-sidebar-icononly">
+        {/* Logo comprimido / expand */}
+        <div className="travel-sidebar-icononly-header">
+          <button
+            className="travel-sidebar-icononly-expand"
+            onClick={onExpand}
+            aria-label="Expandir menú"
+            title="Expandir menú"
+          >
+            <span className="material-icons" aria-hidden="true">menu</span>
+          </button>
+        </div>
+
+        {/* Países */}
+        <button
+          className={`travel-sidebar-icononly-btn${esPaises ? ' activo' : ''}`}
+          onClick={() => navigate('/travel')}
+          aria-label={`Países${nPaises > 0 ? ` (${nPaises})` : ''}`}
+          title={`Países${nPaises > 0 ? ` · ${nPaises}` : ''}`}
+        >
+          <span className="material-icons" aria-hidden="true">flag</span>
+          {nPaises > 0 && <span className="travel-sidebar-icononly-badge">{nPaises > 99 ? '99+' : nPaises}</span>}
+        </button>
+
+        {/* Ciudades */}
+        <button
+          className={`travel-sidebar-icononly-btn${esCiudades ? ' activo' : ''}`}
+          onClick={() => navigate('/travel/ciudades')}
+          aria-label={`Ciudades${nCiudades > 0 ? ` (${nCiudades})` : ''}`}
+          title={`Ciudades${nCiudades > 0 ? ` · ${nCiudades}` : ''}`}
+        >
+          <span className="material-icons" aria-hidden="true">location_city</span>
+          {nCiudades > 0 && <span className="travel-sidebar-icononly-badge">{nCiudades > 99 ? '99+' : nCiudades}</span>}
+        </button>
+      </div>
+    )
+  }
 
   return (
     <>

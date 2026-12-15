@@ -237,15 +237,19 @@
   z-index: 10;
 }
 
-/* Zoom controls — esquina superior izquierda para no solapar con el FAB */
+/* Zoom controls — esquina superior derecha (P16) */
 .mapa-controls {
   position: absolute;
   top: 0.75rem;
-  left: 0.75rem;
+  right: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   z-index: 5;
+}
+.mapa-controls--right {
+  right: 0.75rem;
+  left: auto;
 }
 
 .mapa-ctrl-btn {
@@ -1210,4 +1214,299 @@
 @media (max-width: 767px) {
   .travel-panel { display: none; }
   .travel-contenido { flex-direction: column; }
+}
+
+/* ══════════════════════════════════════════════════
+   P16 — Nuevos estilos
+   ══════════════════════════════════════════════════ */
+
+/* ── Zoom controls derecha ── */
+.mapa-controls--right { left: auto; right: 0.75rem; }
+
+/* ── Leyenda interna del mapa ── */
+.mapa-leyenda-interna {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  padding: 0.25rem 0.5rem;
+  z-index: 5;
+  pointer-events: none;
+}
+.mapa-leyenda-interna .mapa-leyenda-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.6875rem;
+  color: var(--color-text-muted);
+}
+.mapa-leyenda-interna .mapa-leyenda-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.mapa-leyenda-interna .mapa-leyenda-cluster-mini {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 7px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── Tarjetas de estadísticas (Part B) ── */
+.travel-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  flex-shrink: 0;
+}
+@media (max-width: 767px) {
+  .travel-stats-row { grid-template-columns: repeat(2, 1fr); }
+}
+
+.travel-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.875rem;
+  height: 42px;
+  border-right: 1px solid var(--color-border);
+  overflow: hidden;
+  position: relative;
+}
+.travel-stat-card:last-child { border-right: none; }
+@media (max-width: 767px) {
+  .travel-stat-card:nth-child(2) { border-right: none; }
+  .travel-stat-card:nth-child(3) { border-top: 1px solid var(--color-border); }
+}
+
+.travel-stat-card--mundo { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding-bottom: 0; }
+
+.travel-stat-value {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-text);
+  flex-shrink: 0;
+  line-height: 1;
+}
+.travel-stat-value--accent {
+  color: var(--color-primary-strong);
+}
+
+.travel-stat-label {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+}
+.travel-stat-card--mundo .travel-stat-value,
+.travel-stat-card--mundo .travel-stat-label { display: inline; line-height: 1.1; }
+.travel-stat-card--mundo .travel-stat-value { font-size: 0.875rem; }
+
+.travel-stat-bar-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--color-primary-tint);
+}
+.travel-stat-bar-fill {
+  height: 100%;
+  background: var(--color-primary-strong);
+  min-width: 0;
+  transition: width 0.3s ease;
+}
+
+/* ── Pills de continente (Part C) ── */
+.travel-cont-pills {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  scroll-snap-type: x mandatory;
+}
+.travel-cont-pills::-webkit-scrollbar { display: none; }
+
+.travel-cont-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.625rem;
+  height: 26px;
+  min-height: 36px; /* touch target */
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  scroll-snap-align: start;
+  font-family: inherit;
+  flex-shrink: 0;
+}
+.travel-cont-pill:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.travel-cont-pill--activo {
+  background: var(--color-primary-tint);
+  color: var(--color-primary-strong);
+  border-color: var(--color-primary-strong, var(--color-primary));
+  font-weight: 600;
+}
+.travel-cont-pill-count {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* ── Bandera círculo (Part E) ── */
+.travel-pais-bandera {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-primary-tint);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+  font-family: ui-monospace, 'Cascadia Code', 'Courier New', monospace;
+  letter-spacing: -0.04em;
+  flex-shrink: 0;
+  user-select: none;
+  line-height: 1;
+}
+
+/* ── Panel resizable (Part D) ── */
+.travel-panel { position: relative; }
+
+.travel-panel-resize-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+  z-index: 2;
+  background: transparent;
+  transition: background var(--t-fast);
+}
+.travel-panel-resize-handle:hover,
+.travel-panel-resize-handle:focus {
+  background: var(--color-primary-tint);
+  outline: none;
+}
+
+/* Panel flotante (< 1100px) */
+.travel-panel--floating {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 260px !important;
+  box-shadow: -4px 0 24px rgba(0,0,0,0.14);
+  border-left: 1px solid var(--color-border);
+}
+
+/* ── Grup título con bandera ── */
+.travel-grupo-titulo {
+  display: flex;
+  align-items: center;
+}
+
+/* ── Sidebar icon-only (Part G) ── */
+.travel-sidebar-icononly {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0;
+  height: 100%;
+}
+
+.travel-sidebar-icononly-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 56px;
+  background: var(--color-header-bg);
+  flex-shrink: 0;
+}
+
+.travel-sidebar-icononly-expand {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--color-header-fg);
+  cursor: pointer;
+  transition: background var(--t-fast);
+}
+.travel-sidebar-icononly-expand:hover { background: var(--color-header-hover); }
+.travel-sidebar-icononly-expand .material-icons { font-size: 20px; }
+
+.travel-sidebar-icononly-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: transparent;
+  border-radius: var(--r-md);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+  margin: 0.125rem auto;
+}
+.travel-sidebar-icononly-btn:hover { background: var(--color-surface-2); color: var(--color-text); }
+.travel-sidebar-icononly-btn.activo { color: var(--color-primary); background: var(--color-primary-tint); }
+.travel-sidebar-icononly-btn .material-icons { font-size: 22px; }
+
+.travel-sidebar-icononly-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  line-height: 1;
 }

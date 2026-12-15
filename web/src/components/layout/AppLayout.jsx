@@ -1,24 +1,25 @@
 import '../../styles/layout.css'
 
-export default function AppLayout({ rail, sidebarOpen, onCloseSidebar, sidebar, children, sidebarCollapsed }) {
+export default function AppLayout({ rail, sidebarOpen, onCloseSidebar, sidebar, children, sidebarCollapsed, sidebarIconOnly }) {
+  let sidebarClass = 'app-sidebar'
+  if (sidebarOpen)    sidebarClass += ' sidebar-open'
+  if (sidebarCollapsed) sidebarClass += ' sidebar-collapsed'
+  if (sidebarIconOnly && !sidebarCollapsed) sidebarClass += ' sidebar-icon-only'
+
   return (
     <div className={`app-layout${rail ? ' has-rail' : ''}`}>
-      {/* Rail de apps (opcional) */}
       {rail}
 
-      {/* Sidebar de la app activa */}
-      <div className={`app-sidebar${sidebarOpen ? ' sidebar-open' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <div className={sidebarClass}>
         {sidebar}
       </div>
 
-      {/* Overlay móvil */}
       <div
         className={`sidebar-overlay${sidebarOpen ? ' sidebar-open' : ''}`}
         onClick={onCloseSidebar}
         aria-hidden="true"
       />
 
-      {/* Panel de contenido */}
       <div className="app-panel">
         {children}
       </div>

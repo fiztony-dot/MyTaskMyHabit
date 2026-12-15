@@ -8,11 +8,21 @@ import { getWorldTopo } from '../../lib/worldTopo'
 
 const W = 960
 const H = 540
-const CLUSTER_PX = 20   // threshold en unidades SVG post-transform para agrupar puntos
-const LABEL_MIN_K = 3   // mostrar etiquetas a partir de este nivel de zoom
+const CLUSTER_PX = 20
+const LABEL_MIN_K = 3
+
+// Bounds [[lonMin, latMin], [lonMax, latMax]] por continente en coordenadas geográficas
+const CONT_BOUNDS = {
+  EU: [[-25, 34], [45, 72]],
+  AS: [[26, -10], [150, 60]],
+  AF: [[-20, -35], [52, 37]],
+  NA: [[-170, 7], [-50, 72]],
+  SA: [[-82, -56], [-34, 13]],
+  OC: [[110, -48], [180, 0]],
+}
 
 const OVERSEAS_SKIP = {
-  250: ([lon, lat]) => lat < 20 && lon < -20, // Francia: excluir Guyana, Martinica…
+  250: ([lon, lat]) => lat < 20 && lon < -20,
 }
 
 function filtrarUltramar(f) {
@@ -48,7 +58,6 @@ export function coordsValidas(lat, lng) {
   return isFinite(la) && isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180
 }
 
-// Agrupa puntos cercanos usando un algoritmo voraz en coordenadas SVG post-transformación
 function computeClusters(dotData, transform, proj) {
   const pts = []
   for (const d of dotData) {
@@ -86,24 +95,25 @@ function computeClusters(dotData, transform, proj) {
 /**
  * Props:
  *  lugares          – array de registros de lugares
- *  anioSeleccionado – año del slider (sólo se usa en modo 'paises')
- *  onPaisClick      – callback(alpha2, nombre) al clicar un país
- *  modo             – 'paises' | 'ciudades'  (default: 'paises')
- *  paisFocused      – alpha2 del país enfocado en modo paises (muestra sus dots)
+ *  anioSeleccionado – año del slider
+ *  onPaisClick      – callback(alpha2, nombre)
+ *  modo             – 'paises' | 'ciudades'
+ *  paisFocused      – alpha2 del país enfocado
+ *  continenteBounds – código de continente ('EU'|'AS'|...) o null para Todos
  */
-export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused }) {
+export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused, continenteBounds }) {
   const svgRef        = useRef(null)
-  const gRef          = useRef(null)         // <g> de países — recibe el transform del zoom
-  const dotsLayerRef  = useRef(null)         // <g> de dots — fuera del zoom, posición manual
+  const gRef          = useRef(null)
+  const dotsLayerRef  = useRef(null)
   const zoomRef       = useRef(null)
   const lppRef        = useRef({ lppConAnio: {}, paisesSinAnioSolo: new Set() })
   const projRef       = useRef(null)
-  const transformRef  = useRef(zoomIdentity) // transform actual del zoom
-  const dotDataRef    = useRef([])           // dotData actual para renderizar
+  const transformRef  = useRef(zoomIdentity)
+  const dotDataRef    = useRef([])
   const [tooltip, setTooltip] = useState(null)
   const [cargando, setCargando] = useState(true)
+  const [projReady, setProjReady] = useState(false)
 
-  // Recalcular lookups en cada render (antes de los efectos)
   const lppConAnio = {}
   const todosLosAlpha2SinAnio = new Set()
   for (const l of lugares) {
@@ -117,8 +127,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
   const paisesSinAnioSolo = new Set([...todosLosAlpha2SinAnio].filter(a2 => !lppConAnio[a2]))
   lppRef.current = { lppConAnio, paisesSinAnioSolo }
 
-  // renderDots: re-dibuja la capa de dots con la transformación actual.
-  // Accede solo a refs → puede llamarse desde el handler de zoom sin closure stale.
   const renderDots = () => {
     if (!dotsLayerRef.current || !projRef.current) return
     const transform = transformRef.current
@@ -153,7 +161,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
           })
           .on('mouseleave', () => setTooltip(null))
 
-        // Etiqueta solo a partir de LABEL_MIN_K
         if (transform.k >= LABEL_MIN_K) {
           dotsG.append('text')
             .attr('class', 'mapa-label')
@@ -162,7 +169,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
             .text(d.nombre)
         }
       } else {
-        // Cluster: círculo con contador
         const r = Math.min(9 + Math.floor(cluster.items.length / 3), 13)
         const cg = dotsG.append('g')
           .attr('class', 'mapa-cluster')
@@ -201,7 +207,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       }
     }
 
-    // Suprimir etiquetas solapadas (voraz, por orden de aparición)
     if (transform.k >= LABEL_MIN_K) {
       const occupied = []
       dotsG.selectAll('.mapa-label').each(function() {
@@ -215,6 +220,45 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       })
     }
   }
+
+  // ── Zoom por continente ─────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!projReady || !zoomRef.current || !svgRef.current) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const duration = reducedMotion ? 0 : 520
+
+    if (!continenteBounds || !CONT_BOUNDS[continenteBounds]) {
+      // Reset to world view
+      select(svgRef.current)
+        .transition().duration(duration)
+        .call(zoomRef.current.transform, zoomIdentity)
+      return
+    }
+
+    const proj = projRef.current
+    if (!proj) return
+
+    const [[lonMin, latMin], [lonMax, latMax]] = CONT_BOUNDS[continenteBounds]
+    const p1 = proj([lonMin, latMax]) // top-left en SVG
+    const p2 = proj([lonMax, latMin]) // bottom-right en SVG
+    if (!p1 || !p2) return
+
+    const pad = 20
+    const bx = p1[0] - pad, by = p1[1] - pad
+    const bw = p2[0] - p1[0] + 2 * pad
+    const bh = p2[1] - p1[1] + 2 * pad
+    if (bw <= 0 || bh <= 0) return
+
+    const k = Math.min(16, 0.9 * Math.min(W / bw, H / bh))
+    const mx = bx + bw / 2
+    const my = by + bh / 2
+    const tx = W / 2 - mx * k
+    const ty = H / 2 - my * k
+
+    select(svgRef.current)
+      .transition().duration(duration)
+      .call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k))
+  }, [continenteBounds, projReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Configurar zoom (una sola vez) ──────────────────────────────────────────
   useEffect(() => {
@@ -289,7 +333,6 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
         g = svg.append('g').attr('class', 'mapa-g')
         gRef.current = g.node()
 
-        // Capa de dots FUERA del grupo de zoom → encima de los países
         const dotsLayer = svg.append('g').attr('class', 'mapa-dots-layer')
         dotsLayerRef.current = dotsLayer.node()
 
@@ -319,20 +362,17 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
             if (info && onPaisClick) onPaisClick(info.alpha2, info.nombre)
           })
       } else {
-        // Garantizar ref a la capa de dots si ya existe
         const existing = svg.select('g.mapa-dots-layer')
         if (!existing.empty()) dotsLayerRef.current = existing.node()
         g.selectAll('.mapa-pais').attr('d', pathGen)
       }
 
-      // Actualizar clases de color
       const curLpp = lppRef.current
       g.selectAll('.mapa-pais').attr('class', d => {
         const info = PAISES_POR_NUM[+d.id]
         return `mapa-pais ${clasePais(info?.alpha2, curLpp, anioSeleccionado)}`
       })
 
-      // Calcular dotData según modo
       const ciudades = lugares.filter(l =>
         (l.tipo ?? 'ciudad') === 'ciudad' && coordsValidas(l.lat, l.lng)
       )
@@ -348,6 +388,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       renderDots()
 
       setCargando(false)
+      setProjReady(true)
     }).catch(() => { if (!cancelled) setCargando(false) })
 
     return () => { cancelled = true }
@@ -384,8 +425,8 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
         style={{ outline: 'none' }}
       />
 
-      {/* Controles de zoom: esquina superior izquierda del mapa */}
-      <div className="mapa-controls" aria-label="Controles de zoom">
+      {/* Controles de zoom: esquina superior derecha */}
+      <div className="mapa-controls mapa-controls--right" aria-label="Controles de zoom">
         <button onClick={zoomIn}    className="mapa-ctrl-btn" aria-label="Acercar">
           <span className="material-icons" aria-hidden="true">add</span>
         </button>
@@ -395,6 +436,33 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
         <button onClick={resetZoom} className="mapa-ctrl-btn" aria-label="Restablecer zoom">
           <span className="material-icons" aria-hidden="true">fit_screen</span>
         </button>
+      </div>
+
+      {/* Leyenda dentro del mapa: esquina inferior izquierda */}
+      <div className="mapa-leyenda-interna" aria-hidden="true">
+        {modo === 'paises' ? (
+          <>
+            <span className="mapa-leyenda-item">
+              <span className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" />Sin visitar
+            </span>
+            <span className="mapa-leyenda-item">
+              <span className="mapa-leyenda-dot mapa-leyenda-dot--antes" />Antes
+            </span>
+            <span className="mapa-leyenda-item">
+              <span className="mapa-leyenda-dot mapa-leyenda-dot--actual" />Año elegido
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="mapa-leyenda-item">
+              <span className="mapa-leyenda-dot mapa-leyenda-dot--ciudad" />Ciudad
+            </span>
+            <span className="mapa-leyenda-item">
+              <span className="mapa-leyenda-cluster-mini" aria-hidden="true">3</span>
+              Grupo
+            </span>
+          </>
+        )}
       </div>
 
       {tooltip && (
