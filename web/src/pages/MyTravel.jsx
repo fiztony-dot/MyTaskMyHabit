@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth'
 import { buscarLugar } from '../api/lugares'
 import { PAISES, PAISES_POR_A2, PAISES_POR_CONT, CONTINENTES, TOTAL_PAISES } from '../data/paises'
 import { getCentroPais } from '../lib/geoCentroid'
+import * as FlagIcons from 'country-flag-icons/react/3x2'
 import '../styles/lugares.css'
 import '../styles/travel.css'
 
@@ -44,10 +45,23 @@ function buildFechaParams(precision, dia, mes, anio) {
   return { fecha_visita: null, anio: null }
 }
 
-// ── Bandera: círculo con código alpha2 ───────────────────────────────────────
+// ── Bandera: redonda con SVG de country-flag-icons (fallback: círculo con código) ──
 
 function Bandera({ alpha2, size = 24 }) {
   const code = (alpha2 || '??').toUpperCase()
+  const FlagComp = FlagIcons[code]
+  if (FlagComp) {
+    return (
+      <span
+        className="travel-pais-bandera travel-pais-bandera--flag"
+        style={{ width: size, height: size }}
+        aria-hidden="true"
+        title={code}
+      >
+        <FlagComp width={Math.round(size * 1.5)} height={size} aria-hidden="true" />
+      </span>
+    )
+  }
   return (
     <span
       className="travel-pais-bandera"
@@ -75,7 +89,10 @@ function StatsRow({ nPaisesVisitados, nPaisesSinAnio, nCiudades, porcentajeMundo
         <span className="travel-stat-value">{nCiudades}</span>
         <span className="travel-stat-label">ciudades</span>
       </div>
-      <div className="travel-stat-card travel-stat-card--mundo">
+      <div
+        className="travel-stat-card travel-stat-card--mundo"
+        title="Calculado sobre 197 países: 195 reconocidos habitualmente, más Taiwán y el Sáhara Occidental"
+      >
         <span className="travel-stat-value">{pct.toFixed(1).replace('.', ',')}%</span>
         <span className="travel-stat-label">mundo</span>
         <div className="travel-stat-bar-track">
@@ -175,7 +192,7 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
   const editando = form.modo === 'editar'
   const lug = form.lugar || {}
 
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(editando ? '' : (form.queryInicial || ''))
   const [resultados, setResultados] = useState([])
   const [cargandoGeo, setCargandoGeo] = useState(false)
   const [errorGeo, setErrorGeo] = useState('')
@@ -202,6 +219,9 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
   const debounceRef = useRef(null)
   const inputRef = useRef(null)
   useEffect(() => { if (!editando && inputRef.current) inputRef.current.focus() }, [editando])
+  useEffect(() => {
+    if (!editando && form.queryInicial?.trim().length >= 2) handleQuery(form.queryInicial)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkDuplicado = useCallback((sel) => {
     if (!sel) { setDuplicadoInfo(null); return }
@@ -404,9 +424,12 @@ function LugarPaisForm({ form, onClose, onGuardar, lugares }) {
   const editando = form.modo === 'editar'
   const lug = form.lugar || {}
 
-  const [busquedaPais, setBusquedaPais] = useState(editando ? lug.pais_nombre : '')
+  const [busquedaPais, setBusquedaPais] = useState(
+    editando ? lug.pais_nombre : (form.paisInicial?.nombre || '')
+  )
   const [paisSel, setPaisSel] = useState(
-    editando ? { alpha2: lug.pais_codigo, nombre: lug.pais_nombre } : null
+    editando ? { alpha2: lug.pais_codigo, nombre: lug.pais_nombre } :
+    form.paisInicial ? form.paisInicial : null
   )
   const [listaVisible, setListaVisible] = useState(false)
   const [precision, setPrecision] = useState(() => {
@@ -560,7 +583,7 @@ function LugarPaisForm({ form, onClose, onGuardar, lugares }) {
 
 // ── Lista de países ───────────────────────────────────────────────────────────
 
-function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, paisFocused, continenteSel }) {
+function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, paisFocused, continenteSel, onAnadirPais, onAnadirCiudad }) {
   const paisesMapa = {}
   for (const l of lugares) {
     const a2 = l.pais_codigo
@@ -588,11 +611,33 @@ function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, pa
     if (continenteSel && listaPaises.length === 0) {
       return (
         <div className="lugares-lista-vacia">
-          Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.
+          <span>Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.</span>
         </div>
       )
     }
-    return <div className="lugares-lista-vacia">{busqueda ? 'Sin resultados' : 'Aún no has añadido lugares'}</div>
+    const texBusq = busqueda.trim()
+    if (texBusq) {
+      const coincidencia = PAISES.find(([, nombre]) => normalizar(nombre).includes(normalizar(texBusq)))
+      const yaGuardado = coincidencia && lugares.some(l => l.pais_codigo === coincidencia[0])
+      return (
+        <div className="lugares-lista-vacia">
+          <span>Sin resultados para «{texBusq}»</span>
+          {!yaGuardado && coincidencia && onAnadirPais && (
+            <button className="lugares-lista-vacia-btn"
+              onClick={() => onAnadirPais(coincidencia[0], coincidencia[1])}>
+              Marcar «{coincidencia[1]}» como visitado
+            </button>
+          )}
+          {!yaGuardado && !coincidencia && onAnadirCiudad && (
+            <button className="lugares-lista-vacia-btn"
+              onClick={() => onAnadirCiudad(texBusq)}>
+              Añadir ciudad «{texBusq}»
+            </button>
+          )}
+        </div>
+      )
+    }
+    return <div className="lugares-lista-vacia"><span>Aún no has añadido lugares</span></div>
   }
 
   return (
@@ -639,7 +684,7 @@ function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, pa
 
 // ── Lista de ciudades ─────────────────────────────────────────────────────────
 
-function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCorregir, continenteSel }) {
+function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCorregir, continenteSel, onAnadirCiudad }) {
   const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
   const ciudadesAno = anioSel != null
     ? ciudades.filter(l => l.anio == null || l.anio <= anioSel)
@@ -672,12 +717,34 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
       if (!hayEnCont) {
         return (
           <div className="lugares-lista-vacia">
-            Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.
+            <span>Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.</span>
           </div>
         )
       }
     }
-    return <div className="lugares-lista-vacia">{busqueda ? 'Sin resultados' : ciudadesAno.length === 0 && ciudades.length > 0 ? 'Sin ciudades antes de este año' : 'Aún no has añadido ciudades'}</div>
+    const texBusq = busqueda.trim()
+    if (texBusq) {
+      const yaGuardada = ciudades.some(l =>
+        normalizar(l.nombre).includes(normalizar(texBusq)) ||
+        normalizar(l.pais_nombre).includes(normalizar(texBusq))
+      )
+      return (
+        <div className="lugares-lista-vacia">
+          <span>Sin resultados para «{texBusq}»</span>
+          {!yaGuardada && onAnadirCiudad && (
+            <button className="lugares-lista-vacia-btn"
+              onClick={() => onAnadirCiudad(texBusq)}>
+              Añadir «{texBusq}»
+            </button>
+          )}
+        </div>
+      )
+    }
+    return (
+      <div className="lugares-lista-vacia">
+        <span>{ciudadesAno.length === 0 && ciudades.length > 0 ? 'Sin ciudades antes de este año' : 'Aún no has añadido ciudades'}</span>
+      </div>
+    )
   }
 
   return (
@@ -776,15 +843,17 @@ function usePanelResize(panelRef, panelWidth, setPanelWidth) {
 function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
   panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
   onEditar, onEliminar, busqueda, setBusqueda,
-  continenteSel, setContinenteSel, visitadosPorCont }) {
+  continenteSel, setContinenteSel, visitadosPorCont,
+  onAnadirPais, onAnadirCiudad }) {
   const [paisFocused, setPaisFocused] = useState(null)
   const panelRef = useRef(null)
   const { onMouseDown, onKeyDown, onDblClick } = usePanelResize(panelRef, panelWidth, setPanelWidth)
 
   const anios = lugares.map(l => l.anio).filter(Boolean)
+  const aniosUnicos = new Set(anios)
   const minAnio = anios.length > 0 ? Math.min(...anios) : new Date().getFullYear()
   const maxAnio = new Date().getFullYear()
-  const sliderDisabled = anios.length === 0
+  const sliderDisabled = aniosUnicos.size <= 1
 
   useEffect(() => {
     if (!playando) return
@@ -844,6 +913,11 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
             min={minAnio} max={maxAnio} value={anioSel} disabled={sliderDisabled}
             onChange={e => setAnioSel(Number(e.target.value))} aria-label="Año" />
         </div>
+        {sliderDisabled && (
+          <p className="mapa-timeline-hint">
+            {aniosUnicos.size === 0 ? 'Añade fechas de visita para activar' : 'Solo un año registrado'}
+          </p>
+        )}
       </div>
 
       <div
@@ -899,6 +973,8 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
                 onSelectPais={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
                 paisFocused={paisFocused}
                 continenteSel={continenteSel}
+                onAnadirPais={onAnadirPais}
+                onAnadirCiudad={onAnadirCiudad}
               />
             </div>
           </>
@@ -913,7 +989,8 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
 function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
   panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
   onEditar, onEliminar, busqueda, setBusqueda,
-  continenteSel, setContinenteSel, visitadosPorCont }) {
+  continenteSel, setContinenteSel, visitadosPorCont,
+  onAnadirCiudad }) {
   const panelRef = useRef(null)
   const { onMouseDown, onKeyDown, onDblClick } = usePanelResize(panelRef, panelWidth, setPanelWidth)
 
@@ -1035,6 +1112,7 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
                 onEliminar={onEliminar}
                 onCorregir={onEditar}
                 continenteSel={continenteSel}
+                onAnadirCiudad={onAnadirCiudad}
               />
             </div>
           </>
@@ -1060,6 +1138,8 @@ export default function MyTravel() {
 
   const [form, setForm] = useState(null)
   const [fabMenuOpen, setFabMenuOpen] = useState(false)
+  const fabBtnRef = useRef(null)
+  const fabMenuRef = useRef(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [etiquetasFiltro, setEtiquetasFiltro] = useState(new Set())
@@ -1100,6 +1180,28 @@ export default function MyTravel() {
     setPlayando(false)
     clearInterval(playRef.current)
   }, [vista]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (fabMenuOpen && fabMenuRef.current) {
+      const items = fabMenuRef.current.querySelectorAll('[role="menuitem"]')
+      if (items.length > 0) items[items.length - 1].focus()
+    }
+  }, [fabMenuOpen])
+
+  const handleFabMenuKeyDown = useCallback((e) => {
+    if (e.key === 'Escape') {
+      setFabMenuOpen(false)
+      fabBtnRef.current?.focus()
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      const items = Array.from(fabMenuRef.current?.querySelectorAll('[role="menuitem"]') || [])
+      const idx = items.indexOf(document.activeElement)
+      const next = e.key === 'ArrowUp'
+        ? (idx <= 0 ? items.length - 1 : idx - 1)
+        : (idx >= items.length - 1 ? 0 : idx + 1)
+      items[next]?.focus()
+    }
+  }, [])
 
   // ── Stats ──────────────────────────────────────────────────────────────────
   const paisesVisitadosSet = new Set()
@@ -1142,9 +1244,10 @@ export default function MyTravel() {
 
   const sinAnio = lugares.filter(l => !l.anio && !l.fecha_visita).length
   const ciudadesConAnio = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad' && l.anio)
+  const aniosTodosSet = new Set(lugares.map(l => l.anio).filter(Boolean))
   const headerPlayDisabled = vista === 'ciudades'
     ? new Set(ciudadesConAnio.map(l => l.anio)).size <= 1
-    : lugares.filter(l => l.anio).length === 0
+    : aniosTodosSet.size <= 1
 
   // ── Etiquetas ──────────────────────────────────────────────────────────────
   const etiquetasMap = {}
@@ -1201,12 +1304,21 @@ export default function MyTravel() {
   const pillTexto = `${nPaises} ${nPaises === 1 ? 'país' : 'países'} · ${nCiudades} ${nCiudades === 1 ? 'ciudad' : 'ciudades'}`
   const isIconOnly = !sidebarExpanded
 
+  const handleAnadirCiudad = useCallback((queryText) => {
+    setForm({ tipo: 'ciudad', modo: 'crear', lugar: {}, queryInicial: queryText })
+  }, [])
+  const handleAnadirPais = useCallback((alpha2, nombre) => {
+    setForm({ tipo: 'pais', modo: 'crear', lugar: {}, paisInicial: { alpha2, nombre } })
+  }, [])
+
   const vistaProps = {
     lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
     panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
     onEditar: handleEditar, onEliminar: handleEliminar,
     busqueda, setBusqueda,
     continenteSel, setContinenteSel, visitadosPorCont,
+    onAnadirCiudad: handleAnadirCiudad,
+    onAnadirPais: handleAnadirPais,
   }
 
   return (
@@ -1234,9 +1346,9 @@ export default function MyTravel() {
         <div className="lugares-sticky">
           <div className="lugares-header">
             <button
-              className={`lugares-header-back${!isIconOnly && !sidebarOpen ? ' lugares-header-back--desktop-hidden' : ''}`}
-              onClick={() => { isIconOnly ? toggleSidebar(true) : setSidebarOpen(true) }}
-              aria-label={isIconOnly ? 'Expandir menú' : 'Abrir menú'}>
+              className="lugares-header-back lugares-header-back--desktop-hidden"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Abrir menú">
               <span className="material-icons" aria-hidden="true">menu</span>
             </button>
 
@@ -1305,41 +1417,49 @@ export default function MyTravel() {
         {/* ── FAB ── */}
         <div className="travel-fab-container" style={{ zIndex: fabMenuOpen ? 60 : 50 }}>
           {fabMenuOpen && (
-            <div className="travel-fab-menu">
+            <div
+              ref={fabMenuRef}
+              className="travel-fab-menu"
+              role="menu"
+              aria-label="Opciones de añadir"
+              onKeyDown={handleFabMenuKeyDown}
+            >
               {vista === 'ciudades' ? (
                 <>
-                  <button className="travel-fab-menu-item"
-                    onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
-                    <span className="material-icons" aria-hidden="true">location_city</span>
-                    Añadir ciudad
-                  </button>
-                  <button className="travel-fab-menu-item"
+                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
                     onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
                     <span className="material-icons" aria-hidden="true">flag</span>
                     Añadir país
+                  </button>
+                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
+                    onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                    <span className="material-icons" aria-hidden="true">location_city</span>
+                    Añadir ciudad
                   </button>
                 </>
               ) : (
                 <>
-                  <button className="travel-fab-menu-item"
-                    onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
-                    <span className="material-icons" aria-hidden="true">flag</span>
-                    Añadir país
-                  </button>
-                  <button className="travel-fab-menu-item"
+                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
                     onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
                     <span className="material-icons" aria-hidden="true">location_city</span>
                     Añadir ciudad
+                  </button>
+                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
+                    onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                    <span className="material-icons" aria-hidden="true">flag</span>
+                    Añadir país
                   </button>
                 </>
               )}
             </div>
           )}
           <button
+            ref={fabBtnRef}
             className="travel-fab"
             onClick={() => setFabMenuOpen(o => !o)}
-            aria-label={fabMenuOpen ? 'Cerrar' : 'Añadir lugar'}
+            aria-label={fabMenuOpen ? 'Cerrar menú' : 'Añadir lugar'}
             aria-expanded={fabMenuOpen}
+            aria-haspopup="menu"
           >
             <span className="material-icons" aria-hidden="true">{fabMenuOpen ? 'close' : 'add'}</span>
             <span className="travel-fab-label">{fabMenuOpen ? 'Cerrar' : 'Añadir'}</span>
@@ -1391,3 +1511,5 @@ export default function MyTravel() {
     </AppLayout>
   )
 }
+
+

@@ -1,8 +1,6 @@
 // ISO 3166-1: [alpha2, nombreES, numericISO, continente]
 // Continentes: EU=Europa, AS=Asia, AF=África, NA=América del Norte, SA=América del Sur, OC=Oceanía
-// 197 entradas; denominador "mundo explorado" = 195 (excluye EH y TW)
-
-export const TOTAL_PAISES = 195
+// 197 entradas: 195 reconocidos habitualmente + EH (Sáhara Occidental) + TW (Taiwán)
 
 export const CONTINENTES = {
   EU: 'Europa',
@@ -227,4 +225,11 @@ for (const [alpha2, nombre, num, cont] of PAISES) {
     if (!PAISES_POR_CONT[cont]) PAISES_POR_CONT[cont] = new Set()
     PAISES_POR_CONT[cont].add(alpha2)
   }
+}
+
+export const TOTAL_PAISES = PAISES.length
+
+if (import.meta.env?.DEV) {
+  const sumCont = Object.values(PAISES_POR_CONT).reduce((s, v) => s + v.size, 0)
+  if (sumCont !== TOTAL_PAISES) console.warn(`[paises.js] suma continentes ${sumCont} ≠ TOTAL_PAISES ${TOTAL_PAISES}`)
 }
