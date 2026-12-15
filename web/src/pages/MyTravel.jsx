@@ -6,7 +6,7 @@ import SidebarMyTravel from '../components/layout/SidebarMyTravel'
 import MapaMundi from '../components/mapa/MapaMundi'
 import { useLugares } from '../hooks/useLugares'
 import { useAuth } from '../hooks/useAuth'
-import { buscarLugar } from '../api/lugares'
+import { buscarLugar, traducirError } from '../api/lugares'
 import { PAISES, PAISES_POR_A2, PAISES_POR_CONT, CONTINENTES, TOTAL_PAISES } from '../data/paises'
 import { getCentroPais } from '../lib/geoCentroid'
 import * as FlagIcons from 'country-flag-icons/react/3x2'
@@ -81,9 +81,17 @@ function StatsRow({ nPaisesVisitados, nPaisesSinAnio, nCiudades, porcentajeMundo
   const barWidth = Math.max(pct > 0 ? 4 : 0, (pct / 100) * 100)
   return (
     <div className="travel-stats-row">
-      <div className="travel-stat-card" title={nPaisesSinAnio > 0 ? `Incluye ${nPaisesSinAnio} sin año` : undefined}>
+      <div className="travel-stat-card">
         <span className="travel-stat-value">{nPaisesVisitados}</span>
-        <span className="travel-stat-label">países{nPaisesSinAnio > 0 ? <sup title={`${nPaisesSinAnio} sin año`}>*</sup> : null}</span>
+        <span className="travel-stat-label">
+          países{nPaisesSinAnio > 0
+            ? <sup
+                tabIndex={0}
+                title={`Incluye ${nPaisesSinAnio} países sin año`}
+                aria-label={`incluye ${nPaisesSinAnio} países sin año`}
+                style={{ cursor: 'help' }}>*</sup>
+            : null}
+        </span>
       </div>
       <div className="travel-stat-card">
         <span className="travel-stat-value">{nCiudades}</span>
@@ -190,17 +198,21 @@ function FechaSelector({ precision, setPrecision, dia, setDia, mes, setMes, anio
 
 function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
   const editando = form.modo === 'editar'
+  const modoCorregir = !!(editando && form.modoCorregir)
   const lug = form.lugar || {}
 
-  const [query, setQuery] = useState(editando ? '' : (form.queryInicial || ''))
+  const queryInicial = form.queryInicial || (modoCorregir ? lug.nombre : '')
+  const [query, setQuery] = useState(modoCorregir ? (queryInicial || '') : (editando ? '' : (form.queryInicial || '')))
   const [resultados, setResultados] = useState([])
   const [cargandoGeo, setCargandoGeo] = useState(false)
   const [errorGeo, setErrorGeo] = useState('')
   const [lugarSel, setLugarSel] = useState(
-    editando
-      ? { nombre: lug.nombre, pais_codigo: lug.pais_codigo, pais_nombre: lug.pais_nombre,
-          lat: lug.lat, lon: lug.lng, display: `${lug.nombre}, ${lug.pais_nombre}` }
-      : null
+    modoCorregir
+      ? null
+      : editando
+        ? { nombre: lug.nombre, pais_codigo: lug.pais_codigo, pais_nombre: lug.pais_nombre,
+            lat: lug.lat, lon: lug.lng, display: `${lug.nombre}, ${lug.pais_nombre}` }
+        : null
   )
   const [precision, setPrecision] = useState(() => {
     if (lug.fecha_visita) return 'dia'
@@ -214,13 +226,16 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
   const [notas, setNotas] = useState(lug.notas || '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  const [sinUbicacionWarn, setSinUbicacionWarn] = useState(false)
   const [duplicadoInfo, setDuplicadoInfo] = useState(null)
 
   const debounceRef = useRef(null)
   const inputRef = useRef(null)
   useEffect(() => { if (!editando && inputRef.current) inputRef.current.focus() }, [editando])
   useEffect(() => {
-    if (!editando && form.queryInicial?.trim().length >= 2) handleQuery(form.queryInicial)
+    const q = form.queryInicial?.trim()
+    if (!editando && q?.length >= 2) handleQuery(form.queryInicial)
+    if (modoCorregir && queryInicial?.trim().length >= 2) handleQuery(queryInicial)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkDuplicado = useCallback((sel) => {
@@ -260,18 +275,26 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
   }
 
   const handleGuardar = async (cerrar) => {
-    if (!lugarSel) { setError('Busca y selecciona una ciudad'); return }
+    if (!lugarSel) {
+      if (modoCorregir) {
+        if (!sinUbicacionWarn) { setSinUbicacionWarn(true); return }
+        // Segunda vez: guardar con los datos originales pero sin coords nuevas
+      } else {
+        setError('Busca y selecciona una ciudad'); return
+      }
+    }
     if (duplicadoInfo) return
-    setGuardando(true); setError('')
+    setGuardando(true); setError(''); setSinUbicacionWarn(false)
     try {
+      const sel = lugarSel || { nombre: lug.nombre, pais_codigo: lug.pais_codigo, pais_nombre: lug.pais_nombre, lat: null, lon: null }
       const { fecha_visita, anio: anioVal } = buildFechaParams(precision, dia, mes, anio)
       const datos = {
         tipo: 'ciudad',
-        nombre: lugarSel.nombre,
-        pais_codigo: lugarSel.pais_codigo,
-        pais_nombre: lugarSel.pais_nombre,
-        lat: lugarSel.lat ?? null,
-        lng: lugarSel.lon ?? lugarSel.lng ?? null,
+        nombre: sel.nombre,
+        pais_codigo: sel.pais_codigo,
+        pais_nombre: sel.pais_nombre,
+        lat: sel.lat ?? null,
+        lng: sel.lon ?? sel.lng ?? null,
         fecha_visita, anio: anioVal,
         etiqueta: etiqueta.trim() || null,
         notas: notas.trim() || null,
@@ -285,7 +308,7 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
         setPrecision('sin_fecha'); setDuplicadoInfo(null)
         if (inputRef.current) inputRef.current.focus()
       }
-    } catch (e) { setError(e.message || 'Error guardando')
+    } catch (e) { setError(traducirError(e))
     } finally { setGuardando(false) }
   }
 
@@ -299,6 +322,15 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
         <h2 className="lugar-modal-titulo">
           {editando ? 'Editar ciudad' : 'Añadir ciudad'}
         </h2>
+
+        {modoCorregir && (
+          <div className="lf-corregir-aviso">
+            <span className="material-icons" aria-hidden="true">my_location</span>
+            <span>Elige el lugar para recalcular su ubicación en el mapa.
+              {sinUbicacionWarn && <strong> El lugar seguirá sin punto en el mapa si no seleccionas uno. Pulsa "Guardar" de nuevo para continuar.</strong>}
+            </span>
+          </div>
+        )}
 
         {!lugarSel ? (
           <div className="lugar-modal-campo">
@@ -490,7 +522,7 @@ function LugarPaisForm({ form, onClose, onGuardar, lugares }) {
       if (editando) datos.id = lug.id
       const res = await onGuardar(datos, true)
       if (res?.error) setError(res.error)
-    } catch (e) { setError(e.message || 'Error guardando')
+    } catch (e) { setError(traducirError(e))
     } finally { setGuardando(false) }
   }
 
@@ -877,7 +909,7 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
   const contTotal = contSet ? (PAISES_POR_CONT[continenteSel]?.size || 0) : TOTAL_PAISES
   const panelTitulo = continenteSel
     ? `${CONTINENTES[continenteSel]} · ${contVisitados} de ${contTotal} países`
-    : `${totalVisitados} países visitados`
+    : `Países visitados · ${totalVisitados}`
 
   const panelStyle = panelFloating
     ? {}
@@ -939,7 +971,9 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
           />
         )}
         <div className="travel-panel-header">
-          <span className="travel-panel-titulo">{panelTitulo}</span>
+          <div className="travel-panel-titulo-wrap">
+            <span className="travel-panel-titulo">{panelTitulo}</span>
+          </div>
           <button className="travel-panel-toggle"
             onClick={() => {
               const v = !panelCollapsed
@@ -988,7 +1022,7 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
 
 function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
   panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
-  onEditar, onEliminar, busqueda, setBusqueda,
+  onEditar, onEliminar, onCorregir, busqueda, setBusqueda,
   continenteSel, setContinenteSel, visitadosPorCont,
   onAnadirCiudad }) {
   const panelRef = useRef(null)
@@ -1017,9 +1051,17 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
   const ciudadesVisibles = ciudades.filter(l => l.anio == null || l.anio <= anioSel)
   const nOcultas = ciudades.filter(l => l.anio != null && l.anio > anioSel).length
   const nSinAnio = ciudades.filter(l => !l.anio).length
-  const panelTitulo = sliderDisabled
-    ? `${ciudades.length} ciudades`
-    : `${ciudadesVisibles.length} hasta ${anioSel}${nSinAnio > 0 ? ` · ${nSinAnio} sin año` : ''}`
+  const nTotal = ciudades.length
+  const nVisible = ciudadesVisibles.length
+  const panelTitulo = sliderDisabled || nVisible === nTotal
+    ? `Ciudades · ${nTotal}`
+    : `Ciudades · ${nVisible} de ${nTotal}`
+  const panelSubtitulo = (() => {
+    const partes = []
+    if (!sliderDisabled && nOcultas > 0) partes.push(`${nOcultas} posterior${nOcultas !== 1 ? 'es' : ''} a ${anioSel}`)
+    if (nSinAnio > 0) partes.push(`${nSinAnio} sin fecha`)
+    return partes.join(' · ')
+  })()
 
   const panelStyle = panelFloating
     ? {}
@@ -1073,7 +1115,10 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
           />
         )}
         <div className="travel-panel-header">
-          <span className="travel-panel-titulo">{panelTitulo}</span>
+          <div className="travel-panel-titulo-wrap">
+            <span className="travel-panel-titulo">{panelTitulo}</span>
+            {panelSubtitulo && <span className="travel-panel-subtitulo">{panelSubtitulo}</span>}
+          </div>
           <button className="travel-panel-toggle"
             onClick={() => {
               const v = !panelCollapsed
@@ -1097,11 +1142,6 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
                   placeholder="Buscar ciudad o país…" value={busqueda}
                   onChange={e => setBusqueda(e.target.value)} autoComplete="off" />
               </div>
-              {!sliderDisabled && nOcultas > 0 && (
-                <p className="travel-ciudades-ocultas">
-                  {nOcultas} ciudad{nOcultas !== 1 ? 'es' : ''} oculta{nOcultas !== 1 ? 's' : ''} (posterior{nOcultas !== 1 ? 'es' : ''} a {anioSel})
-                </p>
-              )}
             </div>
             <div className="travel-panel-cuerpo">
               <ListaCiudades
@@ -1110,7 +1150,7 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
                 busqueda={busqueda}
                 onEditar={onEditar}
                 onEliminar={onEliminar}
-                onCorregir={onEditar}
+                onCorregir={onCorregir || onEditar}
                 continenteSel={continenteSel}
                 onAnadirCiudad={onAnadirCiudad}
               />
@@ -1301,7 +1341,7 @@ export default function MyTravel() {
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
-  const pillTexto = `${nPaises} ${nPaises === 1 ? 'país' : 'países'} · ${nCiudades} ${nCiudades === 1 ? 'ciudad' : 'ciudades'}`
+  const pillBase = `${nPaises} ${nPaises === 1 ? 'país' : 'países'} · ${nCiudades} ${nCiudades === 1 ? 'ciudad' : 'ciudades'}`
   const isIconOnly = !sidebarExpanded
 
   const handleAnadirCiudad = useCallback((queryText) => {
@@ -1310,11 +1350,14 @@ export default function MyTravel() {
   const handleAnadirPais = useCallback((alpha2, nombre) => {
     setForm({ tipo: 'pais', modo: 'crear', lugar: {}, paisInicial: { alpha2, nombre } })
   }, [])
+  const handleCorregir = useCallback((l) => {
+    setForm({ tipo: l.tipo ?? 'ciudad', modo: 'editar', lugar: l, modoCorregir: true, queryInicial: l.nombre })
+  }, [])
 
   const vistaProps = {
     lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
     panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
-    onEditar: handleEditar, onEliminar: handleEliminar,
+    onEditar: handleEditar, onEliminar: handleEliminar, onCorregir: handleCorregir,
     busqueda, setBusqueda,
     continenteSel, setContinenteSel, visitadosPorCont,
     onAnadirCiudad: handleAnadirCiudad,
@@ -1356,10 +1399,7 @@ export default function MyTravel() {
               <h1 className="lugares-header-title">MyTravel</h1>
               {!cargandoLugares && lugares.length > 0 && (
                 <span className="lugares-header-pill">
-                  {pillTexto}
-                  {sinAnio > 0 && (
-                    <span className="lugares-header-pill-nota"> · {sinAnio} sin fecha</span>
-                  )}
+                  {pillBase}{sinAnio > 0 && <span className="lugares-header-pill-nota"> · {sinAnio} sin fecha</span>}
                 </span>
               )}
             </div>

@@ -31,6 +31,13 @@ function notFound() {
   return json({ error: 'Not Found' }, 404)
 }
 
+function methodNotAllowed(allow) {
+  const res = json({ error: 'Method Not Allowed' }, 405)
+  const headers = new Headers(res.headers)
+  headers.set('Allow', allow)
+  return new Response(res.body, { status: 405, headers })
+}
+
 // Decodifica base64url → Uint8Array (sin padding ni chars URL-safe)
 function b64url(str) {
   const padded = str + '==='.slice((str.length + 3) % 4)
@@ -1536,7 +1543,7 @@ async function handlePutLugar(request, env, lugarId) {
   if (tipoVal != null) campos.tipo = tipoVal
 
   const { data, error } = await supabaseRequest(
-    env, 'PUT', `lugares?id=eq.${id}&usuario_id=eq.${usuarioId}`, campos
+    env, 'PATCH', `lugares?id=eq.${id}&usuario_id=eq.${usuarioId}`, campos
   )
   if (error) return json({ error: error.message }, error.status || 500)
   if (!data || data.length === 0) return json({ error: 'Lugar no encontrado' }, 404)
@@ -2038,11 +2045,15 @@ async function dispatch(request, env, ctx) {
 
   // Lugares
   if (pathname === '/api/lugares/buscar' && method === 'GET') return handleBuscarLugar(request, env)
-  if (pathname === '/api/lugares' && method === 'GET')  return handleGetLugares(request, env)
-  if (pathname === '/api/lugares' && method === 'POST') return handlePostLugar(request, env)
+  if (pathname === '/api/lugares') {
+    if (method === 'GET')  return handleGetLugares(request, env)
+    if (method === 'POST') return handlePostLugar(request, env)
+    return methodNotAllowed('GET, POST')
+  }
   if (p[0]==='api' && p[1]==='lugares' && p[2] && p[2]!=='buscar' && p.length===3) {
-    if (method === 'PUT')    return handlePutLugar(request, env, p[2])
+    if (method === 'PUT' || method === 'PATCH') return handlePutLugar(request, env, p[2])
     if (method === 'DELETE') return handleDeleteLugar(request, env, p[2])
+    return methodNotAllowed('GET, PUT, PATCH, DELETE')
   }
 
   return notFound()
