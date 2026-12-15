@@ -3,7 +3,8 @@
 .lugares-page {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  flex: 1;
+  min-height: 0;
   background: var(--color-bg);
   overflow: hidden;
 }
@@ -132,6 +133,7 @@
 
 .lugares-contenido {
   flex: 1;
+  min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -693,8 +695,9 @@
 }
 
 /* ── Tabs solo en móvil (ocultas en escritorio ≥768px) ─────────────────── */
+/* Selector compuesto (especificidad 0,2,0) para superar .lugares-tabs de travel.css */
 @media (min-width: 768px) {
-  .lugares-tabs--mobile { display: none; }
+  .lugares-tabs.lugares-tabs--mobile { display: none; }
   /* Hamburger oculto en desktop cuando el sidebar ya está visible */
   .lugares-header-back--desktop-hidden { display: none; }
 }
@@ -706,6 +709,29 @@
   background: var(--mapa-antes);
   border: 2px dashed var(--color-bg);
   outline: 1px solid var(--mapa-antes);
+}
+
+/* Indicador de cluster en la leyenda de ciudades */
+.mapa-leyenda-cluster-mini {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Texto "N ciudades ocultas" en panel de ciudades */
+.travel-ciudades-ocultas {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin: 0.25rem 0 0;
+  font-style: italic;
 }
 
 /* ── Timeline desactivado ──────────────────────────────────────────────── */
@@ -862,6 +888,7 @@
 
 .travel-mapa-col {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;

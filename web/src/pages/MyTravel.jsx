@@ -544,14 +544,17 @@ function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, pa
 
 // ── Lista de ciudades ─────────────────────────────────────────────────────────
 
-function ListaCiudades({ lugares, busqueda, onEditar, onEliminar, onCorregir }) {
+function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCorregir }) {
   const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
+  const ciudadesAno = anioSel != null
+    ? ciudades.filter(l => l.anio == null || l.anio <= anioSel)
+    : ciudades
   const filtradas = busqueda.trim()
-    ? ciudades.filter(l =>
+    ? ciudadesAno.filter(l =>
         normalizar(l.nombre).includes(normalizar(busqueda)) ||
         normalizar(l.pais_nombre).includes(normalizar(busqueda))
       )
-    : ciudades
+    : ciudadesAno
 
   const grupos = {}
   for (const c of filtradas) {
@@ -562,7 +565,7 @@ function ListaCiudades({ lugares, busqueda, onEditar, onEliminar, onCorregir }) 
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
   if (filtradas.length === 0) {
-    return <div className="lugares-lista-vacia">{busqueda ? 'Sin resultados' : 'Aún no has añadido ciudades'}</div>
+    return <div className="lugares-lista-vacia">{busqueda ? 'Sin resultados' : ciudadesAno.length === 0 && ciudades.length > 0 ? 'Sin ciudades antes de este año' : 'Aún no has añadido ciudades'}</div>
   }
 
   return (
@@ -715,16 +718,72 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
 
 // ── Vista Ciudades ────────────────────────────────────────────────────────────
 
-function VistaCiudades({ lugares, panelCollapsed, setPanelCollapsed, onEditar, onEliminar, busqueda, setBusqueda }) {
+function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
+  panelCollapsed, setPanelCollapsed, onEditar, onEliminar, busqueda, setBusqueda }) {
+  const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
+  const aniosCiudades = ciudades.map(l => l.anio).filter(Boolean)
+  const aniosUnicos = new Set(aniosCiudades)
+  const minAnio = aniosCiudades.length > 0 ? Math.min(...aniosCiudades) : new Date().getFullYear()
+  const maxAnio = new Date().getFullYear()
+  const sliderDisabled = aniosUnicos.size <= 1
+
+  useEffect(() => {
+    if (!playando) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) { setAnioSel(maxAnio); setPlayando(false); return }
+    playRef.current = setInterval(() => {
+      setAnioSel(prev => {
+        if (prev >= maxAnio) { setPlayando(false); return maxAnio }
+        return prev + 1
+      })
+    }, 700)
+    return () => clearInterval(playRef.current)
+  }, [playando, maxAnio, setAnioSel, setPlayando, playRef])
+
+  const ciudadesVisibles = ciudades.filter(l => l.anio == null || l.anio <= anioSel)
+  const nOcultas = ciudades.filter(l => l.anio != null && l.anio > anioSel).length
+  const nSinAnio = ciudades.filter(l => !l.anio).length
+  const panelTitulo = sliderDisabled
+    ? `${ciudades.length} ciudades`
+    : `${ciudadesVisibles.length} ciudades hasta ${anioSel}${nSinAnio > 0 ? ` · ${nSinAnio} sin año` : ''}`
+
   return (
     <div className="travel-contenido">
       <div className="travel-mapa-col">
-        <MapaMundi lugares={lugares} anioSeleccionado={9999} modo="ciudades" />
+        <MapaMundi lugares={lugares} anioSeleccionado={anioSel} modo="ciudades" />
+        <div className={`mapa-timeline${sliderDisabled ? ' mapa-timeline--desactivado' : ''}`}>
+          <button className="mapa-play-btn" disabled={sliderDisabled}
+            onClick={() => {
+              if (playando) { clearInterval(playRef.current); setPlayando(false) }
+              else { if (anioSel >= maxAnio) setAnioSel(minAnio); setPlayando(true) }
+            }}
+            aria-label={playando ? 'Pausar' : 'Reproducir'}>
+            <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
+          </button>
+          <span className="mapa-timeline-anio">{anioSel}</span>
+          <input type="range" className="mapa-timeline-slider"
+            min={minAnio} max={maxAnio} value={anioSel} disabled={sliderDisabled}
+            onChange={e => setAnioSel(Number(e.target.value))} aria-label="Año" />
+        </div>
+        {sliderDisabled && (
+          <p className="mapa-timeline-hint">
+            {aniosUnicos.size === 0 ? 'Añade fechas de visita para activar' : 'Solo un año registrado'}
+          </p>
+        )}
+        <div className="mapa-leyenda">
+          <span className="mapa-leyenda-item">
+            <span className="mapa-leyenda-dot mapa-leyenda-dot--ciudad" />Ciudad
+          </span>
+          <span className="mapa-leyenda-item">
+            <span className="mapa-leyenda-cluster-mini" aria-hidden="true">3</span>
+            Grupo de ciudades
+          </span>
+        </div>
       </div>
 
       <div className={`travel-panel${panelCollapsed ? ' travel-panel--collapsed' : ''}`}>
         <div className="travel-panel-header">
-          <span className="travel-panel-titulo">Ciudades</span>
+          <span className="travel-panel-titulo">{panelTitulo}</span>
           <button className="travel-panel-toggle"
             onClick={() => {
               const v = !panelCollapsed
@@ -748,10 +807,16 @@ function VistaCiudades({ lugares, panelCollapsed, setPanelCollapsed, onEditar, o
                   placeholder="Buscar ciudad o país…" value={busqueda}
                   onChange={e => setBusqueda(e.target.value)} autoComplete="off" />
               </div>
+              {!sliderDisabled && nOcultas > 0 && (
+                <p className="travel-ciudades-ocultas">
+                  {nOcultas} ciudad{nOcultas !== 1 ? 'es' : ''} oculta{nOcultas !== 1 ? 's' : ''} (posterior{nOcultas !== 1 ? 'es' : ''} a {anioSel})
+                </p>
+              )}
             </div>
             <div className="travel-panel-cuerpo">
               <ListaCiudades
                 lugares={lugares}
+                anioSel={anioSel}
                 busqueda={busqueda}
                 onEditar={onEditar}
                 onEliminar={onEliminar}
@@ -795,10 +860,19 @@ export default function MyTravel() {
 
   useEffect(() => { setBusqueda('') }, [vista])
 
+  useEffect(() => {
+    setPlayando(false)
+    clearInterval(playRef.current)
+  }, [vista]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Stats ──────────────────────────────────────────────────────────────────
   const nCiudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad').length
   const nPaises = new Set(lugares.map(l => l.pais_codigo)).size
   const sinAnio = lugares.filter(l => !l.anio && !l.fecha_visita).length
+  const ciudadesConAnio = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad' && l.anio)
+  const headerPlayDisabled = vista === 'ciudades'
+    ? new Set(ciudadesConAnio.map(l => l.anio)).size <= 1
+    : lugares.filter(l => l.anio).length === 0
 
   // ── Etiquetas ──────────────────────────────────────────────────────────────
   const etiquetasMap = {}
@@ -895,16 +969,14 @@ export default function MyTravel() {
               )}
             </div>
 
-            {vista === 'paises' && (
-              <button className="lugares-header-btn"
-                onClick={() => setPlayando(p => !p)}
-                aria-label={playando ? 'Pausar animación' : 'Reproducir animación'}
-                disabled={lugares.filter(l => l.anio).length === 0}>
-                <span className="material-icons" aria-hidden="true">
-                  {playando ? 'pause_circle' : 'play_circle'}
-                </span>
-              </button>
-            )}
+            <button className="lugares-header-btn"
+              onClick={() => setPlayando(p => !p)}
+              aria-label={playando ? 'Pausar animación' : 'Reproducir animación'}
+              disabled={headerPlayDisabled}>
+              <span className="material-icons" aria-hidden="true">
+                {playando ? 'pause_circle' : 'play_circle'}
+              </span>
+            </button>
           </div>
 
           {/* Mobile tabs */}
@@ -946,6 +1018,11 @@ export default function MyTravel() {
           ) : (
             <VistaCiudades
               lugares={lugares}
+              anioSel={anioSel}
+              setAnioSel={setAnioSel}
+              playando={playando}
+              setPlayando={setPlayando}
+              playRef={playRef}
               panelCollapsed={panelCollapsed}
               setPanelCollapsed={setPanelCollapsed}
               onEditar={handleEditar}
