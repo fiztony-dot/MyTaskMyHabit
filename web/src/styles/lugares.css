@@ -1105,18 +1105,54 @@
 }
 
 .travel-grupo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0.375rem;
+  margin: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  font-family: inherit;
   font-size: 0.6875rem;
   font-weight: 700;
+  text-align: left;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
-  padding: 0.5rem 0.375rem 0.25rem;
-  margin: 0;
+  background: var(--color-surface);
+  cursor: pointer;
   position: sticky;
   top: 0;
-  background: var(--color-surface);
   z-index: 1;
 }
+.travel-grupo-titulo:hover { background: var(--color-surface-2); }
+.travel-grupo-titulo:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.travel-grupo-nombre { flex: 1; min-width: 0; }
+.travel-grupo-titulo .travel-grupo-chevron {
+  font-size: 18px;
+  transition: transform 150ms ease;
+}
+.travel-grupo-titulo[aria-expanded="true"] .travel-grupo-chevron { transform: rotate(90deg); }
+
+.travel-plegar-todo {
+  display: block;
+  margin-left: auto;
+  padding: 0.25rem 0.375rem;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  color: var(--color-primary-strong);
+  cursor: pointer;
+}
+.travel-plegar-todo:hover { background: var(--color-surface-2); }
+.travel-plegar-todo:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 
 /* ── Pill de advertencia ── */
 .lugar-card-pill--warn {
@@ -1427,10 +1463,10 @@
   border-radius: 999px;
   background: transparent;
   font-size: 0.75rem;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   scroll-snap-align: start;
   font-family: inherit;
   flex-shrink: 0;
@@ -1439,11 +1475,30 @@
   background: var(--color-surface-2);
   color: var(--color-text);
 }
-.travel-cont-pill--activo {
-  background: var(--color-primary-tint);
+.travel-cont-pill--atenuada { opacity: 0.72; }
+.travel-cont-pill--atenuada .travel-cont-pill-count { opacity: 1; }
+.travel-cont-pill--atenuada:hover,
+.travel-cont-pill--atenuada:focus-visible { opacity: 1; }
+/* Borde de 2px = 1px de borde + 1px inset, sin mover el layout */
+.travel-cont-pill.travel-cont-pill--activo {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
   color: var(--color-primary-strong);
-  border-color: var(--color-primary-strong, var(--color-primary));
-  font-weight: 600;
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+  font-weight: var(--fw-semibold);
+}
+.travel-cont-pill:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+/* Reserva el ancho en semibold para que seleccionar no desplace las demás */
+.travel-cont-pill-label { display: inline-flex; flex-direction: column; align-items: center; }
+.travel-cont-pill-label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--fw-semibold);
 }
 .travel-cont-pill-count {
   font-size: 0.6875rem;
@@ -1512,10 +1567,6 @@
 }
 
 /* ── Grup título con bandera ── */
-.travel-grupo-titulo {
-  display: flex;
-  align-items: center;
-}
 
 /* ── Sidebar icon-only (Part G) ── */
 .travel-sidebar-icononly {

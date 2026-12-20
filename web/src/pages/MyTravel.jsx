@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useId, useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
@@ -134,15 +134,17 @@ function ContinentePills({ continenteSel, setContinenteSel, visitadosPorCont }) 
       {pills.map(({ key, label }) => {
         const count = key ? (visitadosPorCont[key] || 0) : null
         const isActive = continenteSel === key
+        const resaltada = key !== null && isActive
+        const atenuada = continenteSel !== null && !isActive
         return (
           <button
             key={key ?? 'todos'}
-            className={`travel-cont-pill${isActive ? ' travel-cont-pill--activo' : ''}`}
-            onClick={() => setContinenteSel(key)}
+            className={`travel-cont-pill${resaltada ? ' travel-cont-pill--activo' : ''}${atenuada ? ' travel-cont-pill--atenuada' : ''}`}
+            onClick={() => setContinenteSel(isActive ? null : key)}
             aria-pressed={isActive}
             aria-label={count != null ? `${label} (${count} países visitados)` : label}
           >
-            {label}
+            <span className="travel-cont-pill-label" data-label={label}>{label}</span>
             {count != null && <span className="travel-cont-pill-count">{count}</span>}
           </button>
         )
@@ -714,9 +716,22 @@ function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, pa
   )
 }
 
+const CLAVE_COLAPSADOS = 'mtmh_travel_paises_colapsados'
+
+function leerColapsados() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_COLAPSADOS))
+    return Array.isArray(v) ? v : []
+  } catch { return [] }
+}
+
 // ── Lista de ciudades ─────────────────────────────────────────────────────────
 
 function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCorregir, continenteSel, onAnadirCiudad }) {
+  const idBase = useId()
+  const [colapsados, setColapsados] = useState(leerColapsados)
+  // Plegados hechos durante una búsqueda: solo valen para ese texto y no se guardan
+  const [plegadosBusqueda, setPlegadosBusqueda] = useState({ texto: '', codigos: [] })
   const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
   const ciudadesAno = anioSel != null
     ? ciudades.filter(l => l.anio == null || l.anio <= anioSel)
@@ -779,14 +794,48 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
     )
   }
 
+  const texto = busqueda.trim()
+  const plegados = !texto ? colapsados
+    : plegadosBusqueda.texto === texto ? plegadosBusqueda.codigos : []
+  const guardarColapsados = (codigos) => {
+    setColapsados(codigos)
+    try { localStorage.setItem(CLAVE_COLAPSADOS, JSON.stringify(codigos)) } catch {}
+  }
+  const alternarGrupo = (codigo, grupoEl) => {
+    const codigos = plegados.includes(codigo)
+      ? plegados.filter(c => c !== codigo)
+      : [...plegados, codigo]
+    if (texto) setPlegadosBusqueda({ texto, codigos })
+    else guardarColapsados(codigos)
+    // Si la cabecera estaba fijada arriba, al plegar el grupo quedaría fuera de la vista
+    requestAnimationFrame(() => grupoEl.scrollIntoView({ block: 'nearest' }))
+  }
+  const visibles = gruposOrdenados.map(g => g.alpha2)
+  const todosExpandidos = visibles.every(c => !plegados.includes(c))
+  const alternarTodos = () => guardarColapsados(todosExpandidos
+    ? [...new Set([...colapsados, ...visibles])]
+    : colapsados.filter(c => !visibles.includes(c)))
+
   return (
     <div className="travel-lista-ciudades">
-      {gruposOrdenados.map(g => (
+      {!texto && (
+        <button type="button" className="travel-plegar-todo" onClick={alternarTodos}>
+          {todosExpandidos ? 'Contraer todo' : 'Expandir todo'}
+        </button>
+      )}
+      {gruposOrdenados.map(g => {
+        const expandido = !plegados.includes(g.alpha2)
+        const idCiudades = `${idBase}-${g.alpha2}`
+        return (
         <div key={g.nombre} className="travel-grupo-pais">
-          <p className="travel-grupo-titulo">
+          <button type="button" className="travel-grupo-titulo"
+            aria-expanded={expandido} aria-controls={idCiudades}
+            onClick={e => alternarGrupo(g.alpha2, e.currentTarget.parentElement)}>
             <Bandera alpha2={g.alpha2} size={18} />
-            <span style={{ marginLeft: 6 }}>{g.nombre}</span>
-          </p>
+            <span className="travel-grupo-nombre">{g.nombre} · {g.ciudades.length}</span>
+            <span className="material-icons travel-grupo-chevron" aria-hidden="true">chevron_right</span>
+          </button>
+          <div id={idCiudades} hidden={!expandido}>
           {g.ciudades.map(l => (
             <div key={l.id} className="lugar-card">
               <div className="lugar-card-icono">
@@ -821,8 +870,10 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
               </div>
             </div>
           ))}
+          </div>
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
