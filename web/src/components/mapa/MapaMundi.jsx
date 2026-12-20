@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoNaturalEarth1, geoPath } from 'd3-geo'
 import { zoom, zoomIdentity } from 'd3-zoom'
 import { select } from 'd3-selection'
 import { feature } from 'topojson-client'
 import { PAISES_POR_NUM } from '../../data/paises'
 import { getWorldTopo } from '../../lib/worldTopo'
+import { contornoContinente, continenteDe } from './contornoContinente'
 
 const W = 960
 const H = 540
@@ -113,6 +114,14 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
   const [tooltip, setTooltip] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [projReady, setProjReady] = useState(false)
+  const [topo, setTopo] = useState(null)
+  const continenteRef = useRef(continenteBounds)
+  continenteRef.current = continenteBounds
+
+  const contorno = useMemo(
+    () => (topo && continenteBounds ? contornoContinente(topo, continenteBounds) : null),
+    [topo, continenteBounds]
+  )
 
   const lppConAnio = {}
   const todosLosAlpha2SinAnio = new Set()
@@ -260,6 +269,22 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       .call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k))
   }, [continenteBounds, projReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Contorno del continente y atenuado del resto ────────────────────────────
+  useEffect(() => {
+    if (!projReady || !svgRef.current) return
+    const svg = select(svgRef.current)
+    const capa = svg.select('g.mapa-contorno')
+    capa.selectAll('*').remove()
+    if (contorno) {
+      // Se vuelve a crear el path para que el fundido se repita en cada cambio
+      capa.append('path')
+        .attr('class', 'mapa-contorno-linea')
+        .attr('d', geoPath(projRef.current)(contorno))
+    }
+    svg.selectAll('.mapa-pais').classed('mapa-pais--atenuado',
+      d => !!continenteBounds && continenteDe(d) !== continenteBounds)
+  }, [contorno, continenteBounds, projReady])
+
   // ── Configurar zoom (una sola vez) ──────────────────────────────────────────
   useEffect(() => {
     const svgEl = svgRef.current
@@ -361,6 +386,8 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
             const info = PAISES_POR_NUM[+d.id]
             if (info && onPaisClick) onPaisClick(info.alpha2, info.nombre)
           })
+
+        g.append('g').attr('class', 'mapa-contorno').attr('aria-hidden', 'true')
       } else {
         const existing = svg.select('g.mapa-dots-layer')
         if (!existing.empty()) dotsLayerRef.current = existing.node()
@@ -370,7 +397,9 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       const curLpp = lppRef.current
       g.selectAll('.mapa-pais').attr('class', d => {
         const info = PAISES_POR_NUM[+d.id]
-        return `mapa-pais ${clasePais(info?.alpha2, curLpp, anioSeleccionado)}`
+        const cont = continenteRef.current
+        const atenuado = cont && continenteDe(d) !== cont ? ' mapa-pais--atenuado' : ''
+        return `mapa-pais ${clasePais(info?.alpha2, curLpp, anioSeleccionado)}${atenuado}`
       })
 
       const ciudades = lugares.filter(l =>
@@ -388,6 +417,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       renderDots()
 
       setCargando(false)
+      setTopo(topo)
       setProjReady(true)
     }).catch(() => { if (!cancelled) setCargando(false) })
 

@@ -33,6 +33,11 @@ function formatFecha(l) {
   return 'Sin fecha'
 }
 
+function tituloVisita(l) {
+  if (l.fecha_visita) return `Visitada el ${formatFecha(l)}`
+  return l.anio ? `Visitada en ${l.anio}` : 'Sin fecha'
+}
+
 function buildFechaParams(precision, dia, mes, anio) {
   if (precision === 'dia' && dia) return { fecha_visita: dia, anio: parseInt(dia) }
   if (precision === 'mes' && mes) {
@@ -134,7 +139,7 @@ function ContinentePills({ continenteSel, setContinenteSel, visitadosPorCont }) 
       {pills.map(({ key, label }) => {
         const count = key ? (visitadosPorCont[key] || 0) : null
         const isActive = continenteSel === key
-        const resaltada = key !== null && isActive
+        const resaltada = isActive
         const atenuada = continenteSel !== null && !isActive
         return (
           <button
@@ -837,7 +842,7 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
           </button>
           <div id={idCiudades} hidden={!expandido}>
           {g.ciudades.map(l => (
-            <div key={l.id} className="lugar-card">
+            <div key={l.id} className="lugar-card" title={tituloVisita(l)}>
               <div className="lugar-card-icono">
                 <span className="material-icons" aria-hidden="true">
                   {coordsValidas(l.lat, l.lng) ? 'location_city' : 'location_off'}
@@ -845,10 +850,6 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
               </div>
               <div className="lugar-card-info">
                 <p className="lugar-card-nombre">{l.nombre}</p>
-                <div className="lugar-card-meta">
-                  <span>{formatFecha(l)}</span>
-                  {l.etiqueta && <span className="lugar-card-pill">{l.etiqueta}</span>}
-                </div>
                 {!coordsValidas(l.lat, l.lng) && (
                   <div className="lf-sin-ubicacion">
                     <span className="lf-sin-ubicacion-texto">Sin ubicación válida en el mapa</span>
@@ -859,6 +860,7 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
                   </div>
                 )}
               </div>
+              {l.etiqueta && !/^\d{4}$/.test(l.etiqueta) && <span className="lugar-card-pill">{l.etiqueta}</span>}
               <div className="lugar-card-acciones">
                 <button className="lugar-card-btn" title="Editar" onClick={() => onEditar(l)}>
                   <span className="material-icons" aria-hidden="true">edit</span>

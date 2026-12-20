@@ -183,6 +183,21 @@
 .mapa-pais--antes     { fill: var(--mapa-antes); }
 .mapa-pais--actual    { fill: var(--mapa-actual); }
 
+/* Continente seleccionado: se apaga lo no visitado de fuera y se dibuja su contorno */
+.mapa-pais--pendiente.mapa-pais--atenuado {
+  fill: color-mix(in srgb, var(--mapa-pendiente) 45%, var(--color-bg));
+}
+.mapa-contorno-linea {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  animation: mapa-contorno-entra 180ms ease;
+}
+@keyframes mapa-contorno-entra { from { opacity: 0; } }
+
 .mapa-ciudad {
   fill: var(--mapa-ciudad);
   stroke: var(--color-bg);
@@ -1101,7 +1116,7 @@
 }
 
 .travel-grupo-pais {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.125rem;
 }
 
 .travel-grupo-titulo {
@@ -1109,8 +1124,8 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 32px;
-  padding: 0.375rem;
+  min-height: 28px;
+  padding: 0.25rem 0.375rem;
   margin: 0;
   border: none;
   border-radius: var(--r-sm);
@@ -1153,6 +1168,20 @@
 }
 .travel-plegar-todo:hover { background: var(--color-surface-2); }
 .travel-plegar-todo:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+/* ── Tarjeta de ciudad compacta (una fila) ── */
+.travel-lista-ciudades .lugar-card {
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.travel-lista-ciudades .lugar-card-icono { width: 32px; height: 32px; }
+.travel-lista-ciudades .lugar-card-icono .material-icons { font-size: 18px; }
+.travel-lista-ciudades .lugar-card-nombre { margin: 0; font-size: 0.875rem; }
+.travel-lista-ciudades .lugar-card-pill { display: block; flex-shrink: 1; min-width: 0; max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.travel-lista-ciudades .lugar-card-acciones { gap: 0; }
+.travel-lista-ciudades .lf-sin-ubicacion { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.375rem; margin-top: 0.125rem; }
 
 /* ── Pill de advertencia ── */
 .lugar-card-pill--warn {
