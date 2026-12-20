@@ -629,6 +629,16 @@ function leerColapsados() {
   } catch { return [] }
 }
 
+// Recuento único de ciudades. Con el control en el año actual no se descarta ninguna,
+// tampoco las guardadas con una fecha futura
+function ciudadesContadas(lugares, { anio = null, continente = null } = {}) {
+  const set = continente ? PAISES_POR_CONT[continente] : null
+  const sinTope = anio == null || anio >= new Date().getFullYear()
+  return lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad'
+    && (!set || set.has(l.pais_codigo))
+    && (sinTope || l.anio == null || l.anio <= anio))
+}
+
 function agruparPorPais(lugares) {
   const grupos = {}
   for (const l of lugares) {
@@ -885,14 +895,19 @@ function VistaViajes({ lugares, anioSel, setAnioSel, playando, setPlayando, play
   const panelTitulo = contSet
     ? `${CONTINENTES[continenteSel]} · ${grupos.length} de ${contSet.size} países`
     : `Países visitados · ${grupos.length}`
-  const esCiudad = l => (l.tipo ?? 'ciudad') === 'ciudad'
-  const nCiudades = visibles.filter(esCiudad).length
-  const nOcultas = enContinente.filter(esCiudad).length - nCiudades
-  const nSinAnio = visibles.filter(l => esCiudad(l) && !l.anio).length
+  const contadas = ciudadesContadas(lugares, { anio: anioSel, continente: continenteSel })
+  const nCiudades = contadas.length
+  const nOcultas = ciudadesContadas(lugares, { continente: continenteSel }).length - nCiudades
+  const nSinAnio = contadas.filter(l => !l.anio).length
+  const nSinUbicacion = contadas.filter(l => !coordsValidas(l.lat, l.lng)).length
+  // Cuentan, pero el control de año no llega hasta ellas y no salen en la lista
+  const futuras = contadas.filter(l => l.anio > maxAnio)
   const panelSubtitulo = !verCiudades ? '' : [
     `${nCiudades} ciudad${nCiudades !== 1 ? 'es' : ''}`,
     nOcultas > 0 && `${nOcultas} posterior${nOcultas !== 1 ? 'es' : ''} a ${anioSel}`,
     nSinAnio > 0 && `${nSinAnio} sin fecha`,
+    nSinUbicacion > 0 && `${nSinUbicacion} sin ubicación`,
+    futuras.length > 0 && `${futuras.length} con fecha futura`,
   ].filter(Boolean).join(' · ')
 
   const verPais = useCallback(a2 => setPaisFocused(prev => prev === a2 ? null : a2), [])
@@ -980,7 +995,12 @@ function VistaViajes({ lugares, anioSel, setAnioSel, playando, setPlayando, play
         <div className="travel-panel-header">
           <div className="travel-panel-titulo-wrap">
             <span className="travel-panel-titulo">{panelTitulo}</span>
-            {panelSubtitulo && <span className="travel-panel-subtitulo">{panelSubtitulo}</span>}
+            {panelSubtitulo && (
+              <span className="travel-panel-subtitulo"
+                title={futuras.map(l => `${l.nombre} (${l.anio})`).join(', ') || undefined}>
+                {panelSubtitulo}
+              </span>
+            )}
           </div>
           <button className="travel-panel-toggle"
             onClick={() => {
@@ -1104,7 +1124,7 @@ export default function MyTravel() {
     if (l.anio != null) paisesConAnio.add(l.pais_codigo)
   }
   const nPaises = paisesVisitadosSet.size
-  const nCiudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad').length
+  const nCiudades = ciudadesContadas(lugares).length
   const nPaisesSinAnio = [...paisesVisitadosSet].filter(a2 => !paisesConAnio.has(a2)).length
 
   // Stats que siguen el slider (año ≤ anioSel)
@@ -1113,7 +1133,7 @@ export default function MyTravel() {
     if (l.anio == null || l.anio <= anioSel) paisesHastaAnio.add(l.pais_codigo)
   }
   const nPaisesVisitados = paisesHastaAnio.size
-  const nCiudadesAno = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad' && (l.anio == null || l.anio <= anioSel)).length
+  const nCiudadesAno = ciudadesContadas(lugares, { anio: anioSel }).length
   const porcentajeMundo = (nPaisesVisitados / TOTAL_PAISES) * 100
 
   // Nuevos este año: primera visita = anioSel

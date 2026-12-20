@@ -993,9 +993,6 @@
   font-size: 0.6875rem;
   font-weight: 400;
   color: var(--color-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .travel-panel--collapsed .travel-panel-titulo { display: none; }
@@ -1223,7 +1220,20 @@
 }
 .mapa-opcion input { accent-color: var(--color-primary); margin: 0; }
 .mapa-opcion .material-icons { font-size: 16px; }
-.mapa-opcion:focus-visible, .mapa-opcion:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.mapa-opcion:focus-visible, .mapa-opcion:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* El aro lo dibuja la etiqueta, no además el checkbox */
+.mapa-opcion input:focus-visible { outline: none; box-shadow: none; }
+
+/* Con ratón o dedo no queda ningún marco */
+.lugares-page :focus:not(:focus-visible) { outline: none; }
+/* Estos controles ya dibujan su aro: se quita el global para no duplicarlo */
+.travel-cont-pill:focus-visible,
+.travel-grupo-titulo:focus-visible,
+.travel-plegar-todo:focus-visible,
+.travel-fab-menu-item:focus-visible,
+.lugares-lista-vacia-btn:focus-visible,
+button.mapa-opcion:focus-visible { box-shadow: none; }
+.travel-fab:focus-visible { box-shadow: 0 4px 14px rgba(99,102,241,0.40); }
 
 /* MyTravel es una sola página: en escritorio no hay menú lateral */
 @media (min-width: 768px) {
@@ -1625,7 +1635,7 @@
   transition: background var(--t-fast);
 }
 .travel-panel-resize-handle:hover,
-.travel-panel-resize-handle:focus {
+.travel-panel-resize-handle:focus-visible {
   background: var(--color-primary-tint);
   outline: none;
 }
