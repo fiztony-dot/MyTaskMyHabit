@@ -931,6 +931,7 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
   continenteSel, setContinenteSel, visitadosPorCont,
   onAnadirPais, onAnadirCiudad }) {
   const [paisFocused, setPaisFocused] = useState(null)
+  useEffect(() => { setPaisFocused(null) }, [continenteSel])
   const panelRef = useRef(null)
   const { onMouseDown, onKeyDown, onDblClick } = usePanelResize(panelRef, panelWidth, setPanelWidth)
 
@@ -982,6 +983,7 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
           modo="paises"
           paisFocused={paisFocused}
           onPaisClick={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
+          onVerTodo={() => setPaisFocused(null)}
           continenteBounds={continenteSel}
         />
         <div className={`mapa-timeline${sliderDisabled ? ' mapa-timeline--desactivado' : ''}`}>
@@ -1078,6 +1080,8 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
   onEditar, onEliminar, onCorregir, busqueda, setBusqueda,
   continenteSel, setContinenteSel, visitadosPorCont,
   onAnadirCiudad }) {
+  const [paisFocused, setPaisFocused] = useState(null)
+  useEffect(() => { setPaisFocused(null) }, [continenteSel])
   const panelRef = useRef(null)
   const { onMouseDown, onKeyDown, onDblClick } = usePanelResize(panelRef, panelWidth, setPanelWidth)
 
@@ -1128,7 +1132,10 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
           setContinenteSel={setContinenteSel}
           visitadosPorCont={visitadosPorCont}
         />
-        <MapaMundi lugares={lugares} anioSeleccionado={anioSel} modo="ciudades" continenteBounds={continenteSel} />
+        <MapaMundi lugares={lugares} anioSeleccionado={anioSel} modo="ciudades" continenteBounds={continenteSel}
+          paisFocused={paisFocused}
+          onPaisClick={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
+          onVerTodo={() => setPaisFocused(null)} />
         <div className={`mapa-timeline${sliderDisabled ? ' mapa-timeline--desactivado' : ''}`}>
           <button className="mapa-play-btn" disabled={sliderDisabled}
             onClick={() => {

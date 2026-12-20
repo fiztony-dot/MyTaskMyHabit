@@ -40,6 +40,27 @@ function filtrarUltramar(f) {
   return { ...f, geometry: { ...f.geometry, coordinates: coords } }
 }
 
+// Caja en pantalla del cuerpo principal del país: el mayor polígono y los que tiene cerca,
+// para que Alaska o una isla remota no alejen el encuadre
+function cajaPais(f, proj) {
+  const path = geoPath(proj)
+  const poligonos = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]
+  const partes = poligonos.map(coordinates => {
+    const g = { type: 'Polygon', coordinates }
+    return { caja: path.bounds(g), area: path.area(g) }
+  })
+  const [[x0, y0], [x1, y1]] = partes.reduce((m, p) => (p.area > m.area ? p : m)).caja
+  const mx = (x1 - x0) * 0.4, my = (y1 - y0) * 0.4
+  const cercanas = partes.filter(({ caja: [[a, b], [c, d]] }) => {
+    const cx = (a + c) / 2, cy = (b + d) / 2
+    return cx >= x0 - mx && cx <= x1 + mx && cy >= y0 - my && cy <= y1 + my
+  })
+  return [
+    [Math.min(...cercanas.map(p => p.caja[0][0])), Math.min(...cercanas.map(p => p.caja[0][1]))],
+    [Math.max(...cercanas.map(p => p.caja[1][0])), Math.max(...cercanas.map(p => p.caja[1][1]))],
+  ]
+}
+
 function clasePais(alpha2, lppInfo, anioSel) {
   if (!alpha2) return 'mapa-pais--pendiente'
   const { lppConAnio, paisesSinAnioSolo } = lppInfo
@@ -101,8 +122,9 @@ function computeClusters(dotData, transform, proj) {
  *  modo             – 'paises' | 'ciudades'
  *  paisFocused      – alpha2 del país enfocado
  *  continenteBounds – código de continente ('EU'|'AS'|...) o null para Todos
+ *  onVerTodo        – callback del botón de restablecer zoom
  */
-export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused, continenteBounds }) {
+export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused, continenteBounds, onVerTodo }) {
   const svgRef        = useRef(null)
   const gRef          = useRef(null)
   const dotsLayerRef  = useRef(null)
@@ -111,6 +133,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
   const projRef       = useRef(null)
   const transformRef  = useRef(zoomIdentity)
   const dotDataRef    = useRef([])
+  const featuresRef   = useRef([])
   const [tooltip, setTooltip] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [projReady, setProjReady] = useState(false)
@@ -230,11 +253,32 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
     }
   }
 
-  // ── Zoom por continente ─────────────────────────────────────────────────────
+  // ── Zoom por país o continente ──────────────────────────────────────────────
   useEffect(() => {
     if (!projReady || !zoomRef.current || !svgRef.current) return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const duration = reducedMotion ? 0 : 520
+
+    const encuadrar = ([[x0, y0], [x1, y1]], pad) => {
+      const k = Math.max(1, Math.min(16, 0.9 * Math.min(W / (x1 - x0 + 2 * pad), H / (y1 - y0 + 2 * pad))))
+      select(svgRef.current)
+        .transition().duration(duration)
+        .call(zoomRef.current.transform, zoomIdentity.translate(W / 2 - (x0 + x1) / 2 * k, H / 2 - (y0 + y1) / 2 * k).scale(k))
+    }
+
+    if (paisFocused) {
+      const f = featuresRef.current.find(f => PAISES_POR_NUM[+f.id]?.alpha2 === paisFocused)
+      if (f) { encuadrar(cajaPais(f, projRef.current), 6); return }
+      // Países demasiado pequeños para el atlas: se encuadran por sus ciudades
+      const pts = lugares
+        .filter(l => l.pais_codigo === paisFocused && coordsValidas(l.lat, l.lng))
+        .map(l => projRef.current([+l.lng, +l.lat]))
+      if (pts.length) {
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
+        encuadrar([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], 30)
+        return
+      }
+    }
 
     if (!continenteBounds || !CONT_BOUNDS[continenteBounds]) {
       // Reset to world view
@@ -267,7 +311,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
     select(svgRef.current)
       .transition().duration(duration)
       .call(zoomRef.current.transform, zoomIdentity.translate(tx, ty).scale(k))
-  }, [continenteBounds, projReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [continenteBounds, paisFocused, projReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Contorno del continente y atenuado del resto ────────────────────────────
   useEffect(() => {
@@ -349,6 +393,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
       const worldFC = { type: 'FeatureCollection', features: featuresFiltradas }
       const projection = geoNaturalEarth1().fitSize([W, H], worldFC)
       projRef.current = projection
+      featuresRef.current = featuresFiltradas
       const pathGen = geoPath().projection(projection)
 
       let g = svg.select('g.mapa-g')
@@ -436,6 +481,7 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
   const resetZoom = () => {
     if (!zoomRef.current || !svgRef.current) return
     select(svgRef.current).transition().duration(300).call(zoomRef.current.transform, zoomIdentity)
+    onVerTodo?.()
   }
 
   return (
