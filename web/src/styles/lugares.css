@@ -1183,6 +1183,53 @@
 .travel-lista-ciudades .lugar-card-acciones { gap: 0; }
 .travel-lista-ciudades .lf-sin-ubicacion { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.375rem; margin-top: 0.125rem; }
 
+/* ── Cabecera de país: plegar + acciones ── */
+.travel-grupo-cabecera {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-radius: var(--r-sm);
+  background: var(--color-surface);
+}
+.travel-grupo-cabecera--enfocada { background: var(--color-primary-tint-2); }
+.travel-grupo-cabecera .travel-grupo-titulo { position: static; flex: 1; min-width: 0; background: transparent; }
+.travel-grupo-cabecera .travel-grupo-titulo:hover { background: var(--color-surface-2); }
+.travel-grupo-btn { width: 28px; height: 28px; flex-shrink: 0; }
+.travel-grupo-btn[aria-pressed="true"] { color: var(--color-primary-strong); }
+
+/* ── Opciones sobre el mapa ── */
+.mapa-opciones {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+}
+.mapa-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 32px;
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.mapa-opcion input { accent-color: var(--color-primary); margin: 0; }
+.mapa-opcion .material-icons { font-size: 16px; }
+.mapa-opcion:focus-visible, .mapa-opcion:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* MyTravel es una sola página: en escritorio no hay menú lateral */
+@media (min-width: 768px) {
+  .app-layout:has(.lugares-page) .app-sidebar { display: none; }
+}
+
 /* ── Pill de advertencia ── */
 .lugar-card-pill--warn {
   background: color-mix(in srgb, var(--color-warning, #f59e0b) 15%, transparent);

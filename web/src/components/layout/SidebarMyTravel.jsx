@@ -1,4 +1,4 @@
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext'
 import SidebarItem from './SidebarItem'
 import '../../styles/layout.css'
@@ -11,93 +11,15 @@ export default function SidebarMyTravel({
   etiquetasFiltro,
   onToggleEtiqueta,
   onLogout,
-  nPaises,
-  nCiudades,
-  onCollapseMenu,
-  iconOnly,         // boolean — modo solo-iconos (56px)
-  onExpand,         // callback para salir del modo icon-only
 }) {
   const navigate = useNavigate()
-  const location = useLocation()
   const { pref, cyclePref } = useTheme()
-
-  const esPaises   = location.pathname === '/travel' || location.pathname === '/travel/'
-  const esCiudades = location.pathname.startsWith('/travel/ciudades')
-
-  if (iconOnly) {
-    return (
-      <div className="travel-sidebar-icononly">
-        {/* Logo comprimido / expand */}
-        <div className="travel-sidebar-icononly-header">
-          <button
-            className="travel-sidebar-icononly-expand"
-            onClick={onExpand}
-            aria-label="Expandir menú"
-            title="Expandir menú"
-          >
-            <span className="material-icons" aria-hidden="true">menu</span>
-          </button>
-        </div>
-
-        {/* Países */}
-        <button
-          className={`travel-sidebar-icononly-btn${esPaises ? ' activo' : ''}`}
-          onClick={() => navigate('/travel')}
-          aria-label={`Países${nPaises > 0 ? ` (${nPaises})` : ''}`}
-          title={`Países${nPaises > 0 ? ` · ${nPaises}` : ''}`}
-        >
-          <span className="material-icons" aria-hidden="true">flag</span>
-          {nPaises > 0 && <span className="travel-sidebar-icononly-badge">{nPaises > 99 ? '99+' : nPaises}</span>}
-        </button>
-
-        {/* Ciudades */}
-        <button
-          className={`travel-sidebar-icononly-btn${esCiudades ? ' activo' : ''}`}
-          onClick={() => navigate('/travel/ciudades')}
-          aria-label={`Ciudades${nCiudades > 0 ? ` (${nCiudades})` : ''}`}
-          title={`Ciudades${nCiudades > 0 ? ` · ${nCiudades}` : ''}`}
-        >
-          <span className="material-icons" aria-hidden="true">location_city</span>
-          {nCiudades > 0 && <span className="travel-sidebar-icononly-badge">{nCiudades > 99 ? '99+' : nCiudades}</span>}
-        </button>
-      </div>
-    )
-  }
 
   return (
     <>
       {/* ── Cabecera ── */}
       <div className="sidebar-header travel-sidebar-header">
         <span className="sidebar-logo">MyTravel</span>
-        {onCollapseMenu && (
-          <button
-            className="travel-sidebar-collapse-btn"
-            onClick={onCollapseMenu}
-            aria-label="Plegar menú"
-            title="Plegar menú"
-          >
-            <span className="material-icons" aria-hidden="true">menu_open</span>
-          </button>
-        )}
-      </div>
-
-      {/* ── Vistas ── */}
-      <div className="sidebar-section">
-        <p className="sidebar-section-title">Vistas</p>
-        <SidebarItem
-          icono="flag"
-          label="Países"
-          activo={esPaises}
-          badge={nPaises > 0 ? nPaises : undefined}
-          onClick={() => navigate('/travel')}
-        />
-        <SidebarItem
-          icono="location_city"
-          label="Ciudades"
-          activo={esCiudades}
-          badge={nCiudades > 0 ? nCiudades : undefined}
-          onClick={() => navigate('/travel/ciudades')}
-        />
       </div>
 
       {/* ── Etiquetas ── */}

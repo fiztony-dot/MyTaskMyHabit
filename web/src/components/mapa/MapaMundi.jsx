@@ -124,7 +124,7 @@ function computeClusters(dotData, transform, proj) {
  *  continenteBounds – código de continente ('EU'|'AS'|...) o null para Todos
  *  onVerTodo        – callback del botón de restablecer zoom
  */
-export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused, continenteBounds, onVerTodo }) {
+export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick, modo = 'paises', paisFocused, continenteBounds, onVerTodo, children }) {
   const svgRef        = useRef(null)
   const gRef          = useRef(null)
   const dotsLayerRef  = useRef(null)
@@ -501,6 +501,8 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
         style={{ outline: 'none' }}
       />
 
+      {children}
+
       {/* Controles de zoom: esquina superior derecha */}
       <div className="mapa-controls mapa-controls--right" aria-label="Controles de zoom">
         <button onClick={zoomIn}    className="mapa-ctrl-btn" aria-label="Acercar">
@@ -516,25 +518,22 @@ export default function MapaMundi({ lugares = [], anioSeleccionado, onPaisClick,
 
       {/* Leyenda dentro del mapa: esquina inferior izquierda */}
       <div className="mapa-leyenda-interna" aria-hidden="true">
-        {modo === 'paises' ? (
-          <>
-            <span className="mapa-leyenda-item">
-              <span className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" />Sin visitar
-            </span>
-            <span className="mapa-leyenda-item">
-              <span className="mapa-leyenda-dot mapa-leyenda-dot--antes" />Antes
-            </span>
-            <span className="mapa-leyenda-item">
-              <span className="mapa-leyenda-dot mapa-leyenda-dot--actual" />Año elegido
-            </span>
-          </>
-        ) : (
+        <span className="mapa-leyenda-item">
+          <span className="mapa-leyenda-dot mapa-leyenda-dot--pendiente" />Sin visitar
+        </span>
+        <span className="mapa-leyenda-item">
+          <span className="mapa-leyenda-dot mapa-leyenda-dot--antes" />Antes
+        </span>
+        <span className="mapa-leyenda-item">
+          <span className="mapa-leyenda-dot mapa-leyenda-dot--actual" />Año elegido
+        </span>
+        {modo === 'ciudades' && (
           <>
             <span className="mapa-leyenda-item">
               <span className="mapa-leyenda-dot mapa-leyenda-dot--ciudad" />Ciudad
             </span>
             <span className="mapa-leyenda-item">
-              <span className="mapa-leyenda-cluster-mini" aria-hidden="true">3</span>
+              <span className="mapa-leyenda-cluster-mini">3</span>
               Grupo
             </span>
           </>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useId, useCallback } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import SidebarMyTravel from '../components/layout/SidebarMyTravel'
@@ -620,108 +619,8 @@ function LugarPaisForm({ form, onClose, onGuardar, lugares }) {
   )
 }
 
-// ── Lista de países ───────────────────────────────────────────────────────────
-
-function ListaPaises({ lugares, busqueda, onEditar, onEliminar, onSelectPais, paisFocused, continenteSel, onAnadirPais, onAnadirCiudad }) {
-  const paisesMapa = {}
-  for (const l of lugares) {
-    const a2 = l.pais_codigo
-    if (!paisesMapa[a2]) {
-      paisesMapa[a2] = { alpha2: a2, nombre: l.pais_nombre, ciudades: 0, anios: [], tienePaisRecord: false, lugPais: null }
-    }
-    if ((l.tipo ?? 'ciudad') === 'ciudad') paisesMapa[a2].ciudades++
-    if (l.tipo === 'pais') { paisesMapa[a2].tienePaisRecord = true; paisesMapa[a2].lugPais = l }
-    if (l.anio) paisesMapa[a2].anios.push(l.anio)
-  }
-
-  let listaPaises = Object.values(paisesMapa)
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-
-  if (continenteSel) {
-    const contSet = PAISES_POR_CONT[continenteSel] || new Set()
-    listaPaises = listaPaises.filter(p => contSet.has(p.alpha2))
-  }
-
-  const filtrados = busqueda.trim()
-    ? listaPaises.filter(p => normalizar(p.nombre).includes(normalizar(busqueda)))
-    : listaPaises
-
-  if (filtrados.length === 0) {
-    if (continenteSel && listaPaises.length === 0) {
-      return (
-        <div className="lugares-lista-vacia">
-          <span>Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.</span>
-        </div>
-      )
-    }
-    const texBusq = busqueda.trim()
-    if (texBusq) {
-      const coincidencia = PAISES.find(([, nombre]) => normalizar(nombre).includes(normalizar(texBusq)))
-      const yaGuardado = coincidencia && lugares.some(l => l.pais_codigo === coincidencia[0])
-      return (
-        <div className="lugares-lista-vacia">
-          <span>Sin resultados para «{texBusq}»</span>
-          {!yaGuardado && coincidencia && onAnadirPais && (
-            <button className="lugares-lista-vacia-btn"
-              onClick={() => onAnadirPais(coincidencia[0], coincidencia[1])}>
-              Marcar «{coincidencia[1]}» como visitado
-            </button>
-          )}
-          {!yaGuardado && !coincidencia && onAnadirCiudad && (
-            <button className="lugares-lista-vacia-btn"
-              onClick={() => onAnadirCiudad(texBusq)}>
-              Añadir ciudad «{texBusq}»
-            </button>
-          )}
-        </div>
-      )
-    }
-    return <div className="lugares-lista-vacia"><span>Aún no has añadido lugares</span></div>
-  }
-
-  return (
-    <div className="travel-lista-paises">
-      {filtrados.map(p => {
-        const minAnio = p.anios.length > 0 ? Math.min(...p.anios) : null
-        const isFocused = p.alpha2 === paisFocused
-        return (
-          <div
-            key={p.alpha2}
-            className={`travel-pais-item${isFocused ? ' travel-pais-item--focused' : ''}`}
-            onClick={() => onSelectPais && onSelectPais(isFocused ? null : p.alpha2)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && onSelectPais && onSelectPais(isFocused ? null : p.alpha2)}
-            aria-pressed={isFocused}
-          >
-            <Bandera alpha2={p.alpha2} size={24} />
-            <div className="travel-pais-info">
-              <span className="travel-pais-nombre">{p.nombre}</span>
-              <span className="travel-pais-meta">
-                {p.ciudades > 0 ? `${p.ciudades} ciudad${p.ciudades !== 1 ? 'es' : ''}` : 'Solo país'}
-                {minAnio ? ` · desde ${minAnio}` : ' · sin año'}
-              </span>
-            </div>
-            {p.lugPais && (
-              <div className="travel-pais-acciones" onClick={e => e.stopPropagation()}>
-                <button className="lugar-card-btn" title="Editar"
-                  onClick={() => onEditar(p.lugPais)}>
-                  <span className="material-icons" aria-hidden="true">edit</span>
-                </button>
-                <button className="lugar-card-btn lugar-card-btn--danger" title="Eliminar"
-                  onClick={() => onEliminar(p.lugPais)}>
-                  <span className="material-icons" aria-hidden="true">delete_outline</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 const CLAVE_COLAPSADOS = 'mtmh_travel_paises_colapsados'
+const CLAVE_VER_CIUDADES = 'mtmh_travel_ver_ciudades'
 
 function leerColapsados() {
   try {
@@ -730,63 +629,60 @@ function leerColapsados() {
   } catch { return [] }
 }
 
-// ── Lista de ciudades ─────────────────────────────────────────────────────────
+function agruparPorPais(lugares) {
+  const grupos = {}
+  for (const l of lugares) {
+    const g = grupos[l.pais_codigo] ??= { alpha2: l.pais_codigo, nombre: l.pais_nombre, ciudades: [], lugPais: null }
+    if ((l.tipo ?? 'ciudad') === 'ciudad') g.ciudades.push(l)
+    else g.lugPais = l
+  }
+  return Object.values(grupos).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}
 
-function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCorregir, continenteSel, onAnadirCiudad }) {
+// ── Lista de países y ciudades ────────────────────────────────────────────────
+
+function ListaViajes({ grupos, hayLugares, todos, busqueda, continenteSel, verCiudades, paisFocused, onVerPais,
+  onEditar, onEliminar, onCorregir, onAnadirPais, onAnadirCiudad }) {
   const idBase = useId()
+  const listaRef = useRef(null)
   const [colapsados, setColapsados] = useState(leerColapsados)
   // Plegados hechos durante una búsqueda: solo valen para ese texto y no se guardan
   const [plegadosBusqueda, setPlegadosBusqueda] = useState({ texto: '', codigos: [] })
-  const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
-  const ciudadesAno = anioSel != null
-    ? ciudades.filter(l => l.anio == null || l.anio <= anioSel)
-    : ciudades
 
-  let filtradas = busqueda.trim()
-    ? ciudadesAno.filter(l =>
-        normalizar(l.nombre).includes(normalizar(busqueda)) ||
-        normalizar(l.pais_nombre).includes(normalizar(busqueda))
-      )
-    : ciudadesAno
+  useEffect(() => {
+    if (paisFocused) listaRef.current?.querySelector(`[data-pais="${paisFocused}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [paisFocused])
 
-  if (continenteSel) {
-    const contSet = PAISES_POR_CONT[continenteSel] || new Set()
-    filtradas = filtradas.filter(l => contSet.has(l.pais_codigo))
-  }
+  const texto = busqueda.trim()
+  const q = normalizar(texto)
+  const filtrados = !texto ? grupos : grupos
+    .map(g => normalizar(g.nombre).includes(q) ? g
+      : { ...g, ciudades: verCiudades ? g.ciudades.filter(c => normalizar(c.nombre).includes(q)) : [] })
+    .filter(g => normalizar(g.nombre).includes(q) || g.ciudades.length > 0)
 
-  const grupos = {}
-  for (const c of filtradas) {
-    if (!grupos[c.pais_codigo]) grupos[c.pais_codigo] = { nombre: c.pais_nombre, alpha2: c.pais_codigo, ciudades: [] }
-    grupos[c.pais_codigo].ciudades.push(c)
-  }
-  const gruposOrdenados = Object.values(grupos)
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-
-  if (filtradas.length === 0) {
-    if (continenteSel) {
-      const contSet = PAISES_POR_CONT[continenteSel] || new Set()
-      const hayEnCont = ciudadesAno.some(l => contSet.has(l.pais_codigo))
-      if (!hayEnCont) {
-        return (
-          <div className="lugares-lista-vacia">
-            <span>Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.</span>
-          </div>
-        )
-      }
-    }
-    const texBusq = busqueda.trim()
-    if (texBusq) {
-      const yaGuardada = ciudades.some(l =>
-        normalizar(l.nombre).includes(normalizar(texBusq)) ||
-        normalizar(l.pais_nombre).includes(normalizar(texBusq))
-      )
+  if (filtrados.length === 0) {
+    if (continenteSel && grupos.length === 0) {
       return (
         <div className="lugares-lista-vacia">
-          <span>Sin resultados para «{texBusq}»</span>
-          {!yaGuardada && onAnadirCiudad && (
-            <button className="lugares-lista-vacia-btn"
-              onClick={() => onAnadirCiudad(texBusq)}>
-              Añadir «{texBusq}»
+          <span>Aún no has visitado ningún país de {CONTINENTES[continenteSel]}.</span>
+        </div>
+      )
+    }
+    if (texto) {
+      const coincidencia = PAISES.find(([, nombre]) => normalizar(nombre).includes(q))
+      const paisGuardado = coincidencia && todos.some(l => l.pais_codigo === coincidencia[0])
+      const yaExiste = todos.some(l => normalizar(l.nombre).includes(q) || normalizar(l.pais_nombre).includes(q))
+      return (
+        <div className="lugares-lista-vacia">
+          <span>Sin resultados para «{texto}»</span>
+          {coincidencia && !paisGuardado && (
+            <button className="lugares-lista-vacia-btn" onClick={() => onAnadirPais(coincidencia[0], coincidencia[1])}>
+              Marcar «{coincidencia[1]}» como visitado
+            </button>
+          )}
+          {!yaExiste && (
+            <button className="lugares-lista-vacia-btn" onClick={() => onAnadirCiudad(texto)}>
+              Añadir ciudad «{texto}»
             </button>
           )}
         </div>
@@ -794,12 +690,11 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
     }
     return (
       <div className="lugares-lista-vacia">
-        <span>{ciudadesAno.length === 0 && ciudades.length > 0 ? 'Sin ciudades antes de este año' : 'Aún no has añadido ciudades'}</span>
+        <span>{hayLugares ? 'Sin visitas antes de este año' : 'Aún no has añadido lugares'}</span>
       </div>
     )
   }
 
-  const texto = busqueda.trim()
   const plegados = !texto ? colapsados
     : plegadosBusqueda.texto === texto ? plegadosBusqueda.codigos : []
   const guardarColapsados = (codigos) => {
@@ -815,65 +710,91 @@ function ListaCiudades({ lugares, anioSel, busqueda, onEditar, onEliminar, onCor
     // Si la cabecera estaba fijada arriba, al plegar el grupo quedaría fuera de la vista
     requestAnimationFrame(() => grupoEl.scrollIntoView({ block: 'nearest' }))
   }
-  const visibles = gruposOrdenados.map(g => g.alpha2)
-  const todosExpandidos = visibles.every(c => !plegados.includes(c))
+  const plegables = verCiudades ? filtrados.filter(g => g.ciudades.length > 0).map(g => g.alpha2) : []
+  const todosExpandidos = plegables.every(c => !plegados.includes(c))
   const alternarTodos = () => guardarColapsados(todosExpandidos
-    ? [...new Set([...colapsados, ...visibles])]
-    : colapsados.filter(c => !visibles.includes(c)))
+    ? [...new Set([...colapsados, ...plegables])]
+    : colapsados.filter(c => !plegables.includes(c)))
 
   return (
-    <div className="travel-lista-ciudades">
-      {!texto && (
+    <div className="travel-lista-ciudades" ref={listaRef}>
+      {!texto && plegables.length > 0 && (
         <button type="button" className="travel-plegar-todo" onClick={alternarTodos}>
           {todosExpandidos ? 'Contraer todo' : 'Expandir todo'}
         </button>
       )}
-      {gruposOrdenados.map(g => {
-        const expandido = !plegados.includes(g.alpha2)
+      {filtrados.map(g => {
+        const plegable = verCiudades && g.ciudades.length > 0
+        const expandido = plegable && !plegados.includes(g.alpha2)
+        const enfocado = g.alpha2 === paisFocused
         const idCiudades = `${idBase}-${g.alpha2}`
+        const etiquetaZoom = enfocado ? `Quitar zoom de ${g.nombre}` : `Ver ${g.nombre} en el mapa`
         return (
-        <div key={g.nombre} className="travel-grupo-pais">
-          <button type="button" className="travel-grupo-titulo"
-            aria-expanded={expandido} aria-controls={idCiudades}
-            onClick={e => alternarGrupo(g.alpha2, e.currentTarget.parentElement)}>
-            <Bandera alpha2={g.alpha2} size={18} />
-            <span className="travel-grupo-nombre">{g.nombre} · {g.ciudades.length}</span>
-            <span className="material-icons travel-grupo-chevron" aria-hidden="true">chevron_right</span>
-          </button>
-          <div id={idCiudades} hidden={!expandido}>
-          {g.ciudades.map(l => (
-            <div key={l.id} className="lugar-card" title={tituloVisita(l)}>
-              <div className="lugar-card-icono">
-                <span className="material-icons" aria-hidden="true">
-                  {coordsValidas(l.lat, l.lng) ? 'location_city' : 'location_off'}
-                </span>
-              </div>
-              <div className="lugar-card-info">
-                <p className="lugar-card-nombre">{l.nombre}</p>
-                {!coordsValidas(l.lat, l.lng) && (
-                  <div className="lf-sin-ubicacion">
-                    <span className="lf-sin-ubicacion-texto">Sin ubicación válida en el mapa</span>
-                    <button type="button" className="lf-corregir-btn"
-                      onClick={() => onCorregir && onCorregir(l)}>
-                      Corregir
+          <div key={g.alpha2} data-pais={g.alpha2} className="travel-grupo-pais">
+            <div className={`travel-grupo-cabecera${enfocado ? ' travel-grupo-cabecera--enfocada' : ''}`}>
+              <button type="button" className="travel-grupo-titulo"
+                aria-expanded={plegable ? expandido : undefined}
+                aria-controls={plegable ? idCiudades : undefined}
+                onClick={e => plegable
+                  ? alternarGrupo(g.alpha2, e.currentTarget.closest('.travel-grupo-pais'))
+                  : onVerPais(g.alpha2)}>
+                <Bandera alpha2={g.alpha2} size={18} />
+                <span className="travel-grupo-nombre">{g.nombre}{plegable && ` · ${g.ciudades.length}`}</span>
+                {plegable && <span className="material-icons travel-grupo-chevron" aria-hidden="true">chevron_right</span>}
+              </button>
+              <button type="button" className="lugar-card-btn travel-grupo-btn" title={etiquetaZoom}
+                aria-label={etiquetaZoom} aria-pressed={enfocado} onClick={() => onVerPais(g.alpha2)}>
+                <span className="material-icons" aria-hidden="true">center_focus_strong</span>
+              </button>
+              {g.lugPais && (
+                <>
+                  <button type="button" className="lugar-card-btn travel-grupo-btn" title="Editar país"
+                    onClick={() => onEditar(g.lugPais)}>
+                    <span className="material-icons" aria-hidden="true">edit</span>
+                  </button>
+                  <button type="button" className="lugar-card-btn lugar-card-btn--danger travel-grupo-btn" title="Eliminar país"
+                    onClick={() => onEliminar(g.lugPais)}>
+                    <span className="material-icons" aria-hidden="true">delete_outline</span>
+                  </button>
+                </>
+              )}
+            </div>
+            {plegable && (
+              <div id={idCiudades} hidden={!expandido}>
+              {g.ciudades.map(l => (
+                <div key={l.id} className="lugar-card" title={tituloVisita(l)}>
+                  <div className="lugar-card-icono">
+                    <span className="material-icons" aria-hidden="true">
+                      {coordsValidas(l.lat, l.lng) ? 'location_city' : 'location_off'}
+                    </span>
+                  </div>
+                  <div className="lugar-card-info">
+                    <p className="lugar-card-nombre">{l.nombre}</p>
+                    {!coordsValidas(l.lat, l.lng) && (
+                      <div className="lf-sin-ubicacion">
+                        <span className="lf-sin-ubicacion-texto">Sin ubicación válida en el mapa</span>
+                        <button type="button" className="lf-corregir-btn"
+                          onClick={() => onCorregir && onCorregir(l)}>
+                          Corregir
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {l.etiqueta && !/^\d{4}$/.test(l.etiqueta) && <span className="lugar-card-pill">{l.etiqueta}</span>}
+                  <div className="lugar-card-acciones">
+                    <button className="lugar-card-btn" title="Editar" onClick={() => onEditar(l)}>
+                      <span className="material-icons" aria-hidden="true">edit</span>
+                    </button>
+                    <button className="lugar-card-btn lugar-card-btn--danger" title="Eliminar"
+                      onClick={() => onEliminar(l)}>
+                      <span className="material-icons" aria-hidden="true">delete_outline</span>
                     </button>
                   </div>
-                )}
+                </div>
+              ))}
               </div>
-              {l.etiqueta && !/^\d{4}$/.test(l.etiqueta) && <span className="lugar-card-pill">{l.etiqueta}</span>}
-              <div className="lugar-card-acciones">
-                <button className="lugar-card-btn" title="Editar" onClick={() => onEditar(l)}>
-                  <span className="material-icons" aria-hidden="true">edit</span>
-                </button>
-                <button className="lugar-card-btn lugar-card-btn--danger" title="Eliminar"
-                  onClick={() => onEliminar(l)}>
-                  <span className="material-icons" aria-hidden="true">delete_outline</span>
-                </button>
-              </div>
-            </div>
-          ))}
+            )}
           </div>
-        </div>
         )
       })}
     </div>
@@ -923,15 +844,17 @@ function usePanelResize(panelRef, panelWidth, setPanelWidth) {
   return { onMouseDown, onKeyDown, onDblClick }
 }
 
-// ── Vista Países ──────────────────────────────────────────────────────────────
+// ── Vista única ───────────────────────────────────────────────────────────────
 
-function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
+function VistaViajes({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
   panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
-  onEditar, onEliminar, busqueda, setBusqueda,
+  onEditar, onEliminar, onCorregir, busqueda, setBusqueda,
   continenteSel, setContinenteSel, visitadosPorCont,
   onAnadirPais, onAnadirCiudad }) {
   const [paisFocused, setPaisFocused] = useState(null)
-  useEffect(() => { setPaisFocused(null) }, [continenteSel])
+  const [verCiudades, setVerCiudades] = useState(() => {
+    try { return localStorage.getItem(CLAVE_VER_CIUDADES) !== 'false' } catch { return true }
+  })
   const panelRef = useRef(null)
   const { onMouseDown, onKeyDown, onDblClick } = usePanelResize(panelRef, panelWidth, setPanelWidth)
 
@@ -943,27 +866,42 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
 
   useEffect(() => {
     if (!playando) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) { setAnioSel(maxAnio); setPlayando(false); return }
     playRef.current = setInterval(() => {
       setAnioSel(prev => {
         if (prev >= maxAnio) { setPlayando(false); return maxAnio }
         return prev + 1
       })
-    }, 600)
+    }, 700)
     return () => clearInterval(playRef.current)
   }, [playando, maxAnio, setAnioSel, setPlayando, playRef])
 
-  // Título del panel con info de continente
   const contSet = continenteSel ? (PAISES_POR_CONT[continenteSel] || new Set()) : null
-  const paisesMapa = {}
-  for (const l of lugares) {
-    if (!paisesMapa[l.pais_codigo]) paisesMapa[l.pais_codigo] = true
+  const enContinente = contSet ? lugares.filter(l => contSet.has(l.pais_codigo)) : lugares
+  const visibles = enContinente.filter(l => l.anio == null || l.anio <= anioSel)
+  const grupos = agruparPorPais(visibles)
+
+  const panelTitulo = contSet
+    ? `${CONTINENTES[continenteSel]} · ${grupos.length} de ${contSet.size} países`
+    : `Países visitados · ${grupos.length}`
+  const esCiudad = l => (l.tipo ?? 'ciudad') === 'ciudad'
+  const nCiudades = visibles.filter(esCiudad).length
+  const nOcultas = enContinente.filter(esCiudad).length - nCiudades
+  const nSinAnio = visibles.filter(l => esCiudad(l) && !l.anio).length
+  const panelSubtitulo = !verCiudades ? '' : [
+    `${nCiudades} ciudad${nCiudades !== 1 ? 'es' : ''}`,
+    nOcultas > 0 && `${nOcultas} posterior${nOcultas !== 1 ? 'es' : ''} a ${anioSel}`,
+    nSinAnio > 0 && `${nSinAnio} sin fecha`,
+  ].filter(Boolean).join(' · ')
+
+  const verPais = useCallback(a2 => setPaisFocused(prev => prev === a2 ? null : a2), [])
+  // En el mismo clic que cambia el continente, para que el mapa no pase antes por el país
+  const elegirContinente = (c) => { setPaisFocused(null); setContinenteSel(c) }
+  const cambiarVerCiudades = (v) => {
+    setVerCiudades(v)
+    try { localStorage.setItem(CLAVE_VER_CIUDADES, String(v)) } catch {}
   }
-  const totalVisitados = Object.keys(paisesMapa).length
-  const contVisitados = contSet ? Object.keys(paisesMapa).filter(a2 => contSet.has(a2)).length : totalVisitados
-  const contTotal = contSet ? (PAISES_POR_CONT[continenteSel]?.size || 0) : TOTAL_PAISES
-  const panelTitulo = continenteSel
-    ? `${CONTINENTES[continenteSel]} · ${contVisitados} de ${contTotal} países`
-    : `Países visitados · ${totalVisitados}`
 
   const panelStyle = panelFloating
     ? {}
@@ -974,18 +912,32 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
       <div className="travel-mapa-col">
         <ContinentePills
           continenteSel={continenteSel}
-          setContinenteSel={setContinenteSel}
+          setContinenteSel={elegirContinente}
           visitadosPorCont={visitadosPorCont}
         />
         <MapaMundi
           lugares={lugares}
           anioSeleccionado={anioSel}
-          modo="paises"
+          modo={verCiudades ? 'ciudades' : 'paises'}
           paisFocused={paisFocused}
-          onPaisClick={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
+          onPaisClick={verPais}
           onVerTodo={() => setPaisFocused(null)}
           continenteBounds={continenteSel}
-        />
+        >
+          <div className="mapa-opciones">
+            <label className="mapa-opcion">
+              <input type="checkbox" checked={verCiudades} onChange={e => cambiarVerCiudades(e.target.checked)} />
+              Ciudades
+            </label>
+            {paisFocused && (
+              <button type="button" className="mapa-opcion" onClick={() => setPaisFocused(null)}
+                aria-label={`Quitar zoom de ${PAISES_POR_A2[paisFocused]?.nombre}`}>
+                {PAISES_POR_A2[paisFocused]?.nombre}
+                <span className="material-icons" aria-hidden="true">close</span>
+              </button>
+            )}
+          </div>
+        </MapaMundi>
         <div className={`mapa-timeline${sliderDisabled ? ' mapa-timeline--desactivado' : ''}`}>
           <button className="mapa-play-btn" disabled={sliderDisabled}
             onClick={() => {
@@ -1028,155 +980,6 @@ function VistaPaises({ lugares, anioSel, setAnioSel, playando, setPlayando, play
         <div className="travel-panel-header">
           <div className="travel-panel-titulo-wrap">
             <span className="travel-panel-titulo">{panelTitulo}</span>
-          </div>
-          <button className="travel-panel-toggle"
-            onClick={() => {
-              const v = !panelCollapsed
-              setPanelCollapsed(v)
-              try { localStorage.setItem('mtmh_travel_panel_v2', String(v)) } catch {}
-            }}
-            aria-label={panelCollapsed ? 'Mostrar lista' : 'Plegar lista'}
-            aria-expanded={!panelCollapsed}>
-            {panelCollapsed && <span className="travel-panel-toggle-label">Lista</span>}
-            <span className="material-icons" aria-hidden="true">
-              {panelCollapsed ? 'chevron_left' : 'chevron_right'}
-            </span>
-          </button>
-        </div>
-        {!panelCollapsed && (
-          <>
-            <div className="travel-panel-busqueda">
-              <div className="lugares-busqueda">
-                <span className="material-icons" aria-hidden="true">search</span>
-                <input className="lugares-busqueda-input" type="text"
-                  placeholder="Buscar país…" value={busqueda}
-                  onChange={e => setBusqueda(e.target.value)} autoComplete="off" />
-              </div>
-            </div>
-            <div className="travel-panel-cuerpo">
-              <ListaPaises
-                lugares={lugares}
-                busqueda={busqueda}
-                onEditar={onEditar}
-                onEliminar={onEliminar}
-                onSelectPais={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
-                paisFocused={paisFocused}
-                continenteSel={continenteSel}
-                onAnadirPais={onAnadirPais}
-                onAnadirCiudad={onAnadirCiudad}
-              />
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Vista Ciudades ────────────────────────────────────────────────────────────
-
-function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, playRef,
-  panelCollapsed, setPanelCollapsed, panelWidth, setPanelWidth, panelFloating,
-  onEditar, onEliminar, onCorregir, busqueda, setBusqueda,
-  continenteSel, setContinenteSel, visitadosPorCont,
-  onAnadirCiudad }) {
-  const [paisFocused, setPaisFocused] = useState(null)
-  useEffect(() => { setPaisFocused(null) }, [continenteSel])
-  const panelRef = useRef(null)
-  const { onMouseDown, onKeyDown, onDblClick } = usePanelResize(panelRef, panelWidth, setPanelWidth)
-
-  const ciudades = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad')
-  const aniosCiudades = ciudades.map(l => l.anio).filter(Boolean)
-  const aniosUnicos = new Set(aniosCiudades)
-  const minAnio = aniosCiudades.length > 0 ? Math.min(...aniosCiudades) : new Date().getFullYear()
-  const maxAnio = new Date().getFullYear()
-  const sliderDisabled = aniosUnicos.size <= 1
-
-  useEffect(() => {
-    if (!playando) return
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reducedMotion) { setAnioSel(maxAnio); setPlayando(false); return }
-    playRef.current = setInterval(() => {
-      setAnioSel(prev => {
-        if (prev >= maxAnio) { setPlayando(false); return maxAnio }
-        return prev + 1
-      })
-    }, 700)
-    return () => clearInterval(playRef.current)
-  }, [playando, maxAnio, setAnioSel, setPlayando, playRef])
-
-  const ciudadesVisibles = ciudades.filter(l => l.anio == null || l.anio <= anioSel)
-  const nOcultas = ciudades.filter(l => l.anio != null && l.anio > anioSel).length
-  const nSinAnio = ciudades.filter(l => !l.anio).length
-  const nTotal = ciudades.length
-  const nVisible = ciudadesVisibles.length
-  const panelTitulo = sliderDisabled || nVisible === nTotal
-    ? `Ciudades · ${nTotal}`
-    : `Ciudades · ${nVisible} de ${nTotal}`
-  const panelSubtitulo = (() => {
-    const partes = []
-    if (!sliderDisabled && nOcultas > 0) partes.push(`${nOcultas} posterior${nOcultas !== 1 ? 'es' : ''} a ${anioSel}`)
-    if (nSinAnio > 0) partes.push(`${nSinAnio} sin fecha`)
-    return partes.join(' · ')
-  })()
-
-  const panelStyle = panelFloating
-    ? {}
-    : { width: panelCollapsed ? 40 : panelWidth }
-
-  return (
-    <div className="travel-contenido">
-      <div className="travel-mapa-col">
-        <ContinentePills
-          continenteSel={continenteSel}
-          setContinenteSel={setContinenteSel}
-          visitadosPorCont={visitadosPorCont}
-        />
-        <MapaMundi lugares={lugares} anioSeleccionado={anioSel} modo="ciudades" continenteBounds={continenteSel}
-          paisFocused={paisFocused}
-          onPaisClick={a2 => setPaisFocused(prev => prev === a2 ? null : a2)}
-          onVerTodo={() => setPaisFocused(null)} />
-        <div className={`mapa-timeline${sliderDisabled ? ' mapa-timeline--desactivado' : ''}`}>
-          <button className="mapa-play-btn" disabled={sliderDisabled}
-            onClick={() => {
-              if (playando) { clearInterval(playRef.current); setPlayando(false) }
-              else { if (anioSel >= maxAnio) setAnioSel(minAnio); setPlayando(true) }
-            }}
-            aria-label={playando ? 'Pausar' : 'Reproducir'}>
-            <span className="material-icons" aria-hidden="true">{playando ? 'pause' : 'play_arrow'}</span>
-          </button>
-          <span className="mapa-timeline-anio">{anioSel}</span>
-          <input type="range" className="mapa-timeline-slider"
-            min={minAnio} max={maxAnio} value={anioSel} disabled={sliderDisabled}
-            onChange={e => setAnioSel(Number(e.target.value))} aria-label="Año" />
-        </div>
-        {sliderDisabled && (
-          <p className="mapa-timeline-hint">
-            {aniosUnicos.size === 0 ? 'Añade fechas de visita para activar' : 'Solo un año registrado'}
-          </p>
-        )}
-      </div>
-
-      <div
-        ref={panelRef}
-        className={`travel-panel${panelCollapsed ? ' travel-panel--collapsed' : ''}${panelFloating ? ' travel-panel--floating' : ''}`}
-        style={panelStyle}
-      >
-        {!panelCollapsed && !panelFloating && (
-          <div
-            className="travel-panel-resize-handle"
-            onMouseDown={onMouseDown}
-            onDoubleClick={onDblClick}
-            onKeyDown={onKeyDown}
-            tabIndex={0}
-            role="separator"
-            aria-label="Redimensionar panel"
-            aria-orientation="vertical"
-          />
-        )}
-        <div className="travel-panel-header">
-          <div className="travel-panel-titulo-wrap">
-            <span className="travel-panel-titulo">{panelTitulo}</span>
             {panelSubtitulo && <span className="travel-panel-subtitulo">{panelSubtitulo}</span>}
           </div>
           <button className="travel-panel-toggle"
@@ -1204,14 +1007,19 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
               </div>
             </div>
             <div className="travel-panel-cuerpo">
-              <ListaCiudades
-                lugares={lugares}
-                anioSel={anioSel}
+              <ListaViajes
+                grupos={grupos}
+                hayLugares={lugares.length > 0}
+                todos={lugares}
                 busqueda={busqueda}
+                continenteSel={continenteSel}
+                verCiudades={verCiudades}
+                paisFocused={paisFocused}
+                onVerPais={verPais}
                 onEditar={onEditar}
                 onEliminar={onEliminar}
-                onCorregir={onCorregir || onEditar}
-                continenteSel={continenteSel}
+                onCorregir={onCorregir}
+                onAnadirPais={onAnadirPais}
                 onAnadirCiudad={onAnadirCiudad}
               />
             </div>
@@ -1225,12 +1033,8 @@ function VistaCiudades({ lugares, anioSel, setAnioSel, playando, setPlayando, pl
 // ── Componente principal ──────────────────────────────────────────────────────
 
 export default function MyTravel() {
-  const location = useLocation()
-  const navigate = useNavigate()
   const { logout } = useAuth()
   const { lugares, cargando: cargandoLugares, crear, editar, eliminar } = useLugares()
-
-  const vista = location.pathname.startsWith('/travel/ciudades') ? 'ciudades' : 'paises'
 
   const [anioSel, setAnioSel] = useState(new Date().getFullYear())
   const [playando, setPlayando] = useState(false)
@@ -1256,11 +1060,6 @@ export default function MyTravel() {
     } catch { return 260 }
   })
 
-  // Sidebar: icon-only por defecto en desktop (nueva key mtmh_travel_menu_v2)
-  const [sidebarExpanded, setSidebarExpanded] = useState(() => {
-    try { return localStorage.getItem('mtmh_travel_menu_v2') === 'true' } catch { return false }
-  })
-
   // Panel flotante en viewports < 1100px
   const [panelFloating, setPanelFloating] = useState(
     () => window.matchMedia('(max-width: 1099px)').matches
@@ -1274,12 +1073,6 @@ export default function MyTravel() {
 
   // Continente seleccionado (compartido entre vistas)
   const [continenteSel, setContinenteSel] = useState(null)
-
-  useEffect(() => { setBusqueda('') }, [vista])
-  useEffect(() => {
-    setPlayando(false)
-    clearInterval(playRef.current)
-  }, [vista]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (fabMenuOpen && fabMenuRef.current) {
@@ -1343,11 +1136,7 @@ export default function MyTravel() {
   }
 
   const sinAnio = lugares.filter(l => !l.anio && !l.fecha_visita).length
-  const ciudadesConAnio = lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad' && l.anio)
-  const aniosTodosSet = new Set(lugares.map(l => l.anio).filter(Boolean))
-  const headerPlayDisabled = vista === 'ciudades'
-    ? new Set(ciudadesConAnio.map(l => l.anio)).size <= 1
-    : aniosTodosSet.size <= 1
+  const headerPlayDisabled = new Set(lugares.map(l => l.anio).filter(Boolean)).size <= 1
 
   // ── Etiquetas ──────────────────────────────────────────────────────────────
   const etiquetasMap = {}
@@ -1395,14 +1184,8 @@ export default function MyTravel() {
     setConfirmEliminar(null)
   }
 
-  const toggleSidebar = (expanded) => {
-    setSidebarExpanded(expanded)
-    try { localStorage.setItem('mtmh_travel_menu_v2', String(expanded)) } catch {}
-  }
-
   // ── Render ─────────────────────────────────────────────────────────────────
   const pillBase = `${nPaises} ${nPaises === 1 ? 'país' : 'países'} · ${nCiudades} ${nCiudades === 1 ? 'ciudad' : 'ciudades'}`
-  const isIconOnly = !sidebarExpanded
 
   const handleAnadirCiudad = useCallback((queryText) => {
     setForm({ tipo: 'ciudad', modo: 'crear', lugar: {}, queryInicial: queryText })
@@ -1435,14 +1218,8 @@ export default function MyTravel() {
           etiquetasFiltro={etiquetasFiltro}
           onToggleEtiqueta={onToggleEtiqueta}
           onLogout={logout}
-          nPaises={nPaises}
-          nCiudades={nCiudades}
-          onCollapseMenu={() => toggleSidebar(false)}
-          iconOnly={isIconOnly}
-          onExpand={() => toggleSidebar(true)}
         />
       }
-      sidebarIconOnly={isIconOnly}
     >
       <div className="lugares-page">
         {/* ── Cabecera sticky ── */}
@@ -1473,22 +1250,6 @@ export default function MyTravel() {
               </span>
             </button>
           </div>
-
-          {/* Mobile tabs */}
-          <div className="lugares-tabs lugares-tabs--mobile">
-            <button
-              className={`lugares-tab-btn${vista === 'paises' ? ' lugares-tab-btn--activo' : ''}`}
-              onClick={() => navigate('/travel')}>
-              <span className="material-icons" aria-hidden="true">flag</span>
-              Países
-            </button>
-            <button
-              className={`lugares-tab-btn${vista === 'ciudades' ? ' lugares-tab-btn--activo' : ''}`}
-              onClick={() => navigate('/travel/ciudades')}>
-              <span className="material-icons" aria-hidden="true">location_city</span>
-              Ciudades
-            </button>
-          </div>
         </div>
 
         {/* ── Tarjetas de estadísticas ── */}
@@ -1507,10 +1268,8 @@ export default function MyTravel() {
         <div className="lugares-contenido">
           {cargandoLugares ? (
             <div className="lugares-spinner">Cargando…</div>
-          ) : vista === 'paises' ? (
-            <VistaPaises {...vistaProps} />
           ) : (
-            <VistaCiudades {...vistaProps} />
+            <VistaViajes {...vistaProps} />
           )}
         </div>
 
@@ -1524,33 +1283,16 @@ export default function MyTravel() {
               aria-label="Opciones de añadir"
               onKeyDown={handleFabMenuKeyDown}
             >
-              {vista === 'ciudades' ? (
-                <>
-                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
-                    onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
-                    <span className="material-icons" aria-hidden="true">flag</span>
-                    Añadir país
-                  </button>
-                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
-                    onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
-                    <span className="material-icons" aria-hidden="true">location_city</span>
-                    Añadir ciudad
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
-                    onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
-                    <span className="material-icons" aria-hidden="true">location_city</span>
-                    Añadir ciudad
-                  </button>
-                  <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
-                    onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
-                    <span className="material-icons" aria-hidden="true">flag</span>
-                    Añadir país
-                  </button>
-                </>
-              )}
+              <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
+                onClick={() => { setForm({ tipo: 'pais', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                <span className="material-icons" aria-hidden="true">flag</span>
+                Añadir país
+              </button>
+              <button className="travel-fab-menu-item" role="menuitem" tabIndex={-1}
+                onClick={() => { setForm({ tipo: 'ciudad', modo: 'crear', lugar: {} }); setFabMenuOpen(false) }}>
+                <span className="material-icons" aria-hidden="true">location_city</span>
+                Añadir ciudad
+              </button>
             </div>
           )}
           <button

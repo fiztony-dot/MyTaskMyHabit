@@ -51,7 +51,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-          {/* MyTravel — rutas /travel (países) y /travel/ciudades */}
+          {/* MyTravel — página única */}
           <Route
             path="/travel"
             element={
@@ -60,15 +60,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/travel/ciudades"
-            element={
-              <ProtectedRoute>
-                <MyTravel />
-              </ProtectedRoute>
-            }
-          />
           {/* Redirects de retrocompat */}
+          <Route path="/travel/ciudades" element={<Navigate to="/travel" replace />} />
           <Route path="/travel/lista" element={<Navigate to="/travel" replace />} />
           <Route path="/lugares" element={<Navigate to="/travel" replace />} />
           <Route path="/" element={<ProtectedRoute><RootRedirect /></ProtectedRoute>} />
