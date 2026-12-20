@@ -181,27 +181,24 @@ function generateResetToken() {
   return b64urlEncode(crypto.getRandomValues(new Uint8Array(32)))
 }
 
-// Envío de email via SendGrid v3 (mismo patrón que handleWebhookEmail)
-async function sendEmail(env, to, subject, text) {
-  if (!env.SENDGRID_API_KEY || !env.SENDGRID_FROM_EMAIL) {
-    throw new Error('SendGrid no configurado (SENDGRID_API_KEY o SENDGRID_FROM_EMAIL)')
-  }
-  const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.SENDGRID_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      personalizations: [{ to: [{ email: to }] }],
-      from:    { email: env.SENDGRID_FROM_EMAIL },
-      subject,
-      content: [{ type: 'text/plain', value: text }],
-    }),
-  })
-  if (!res.ok) {
-    const errText = await res.text()
-    throw new Error(`SendGrid ${res.status}: ${errText.slice(0, 200)}`)
+// Envío de email via Cloudflare Email Sending (binding EMAIL).
+// En Workers Free solo llega a direcciones de destino verificadas en la cuenta.
+// Nunca se registran destinatario, asunto ni contenido: solo el resultado y e.code.
+async function enviarCorreo(env, { to, subject, text, html }) {
+  try {
+    await env.EMAIL.send({ from: env.MAIL_FROM, to, subject, text, ...(html && { html }) })
+    console.log('[email] Envío correcto')
+    return true
+  } catch (e) {
+    const code = e?.code || 'SIN_CODIGO'
+    if (code === 'E_RECIPIENT_PLAN_RESTRICTED') {
+      console.error(`[email] ${code}: el plan gratuito solo permite destinatarios verificados en Cloudflare`)
+    } else if (code === 'E_DAILY_LIMIT_EXCEEDED') {
+      console.error(`[email] ${code}: alcanzado el límite diario de envíos`)
+    } else {
+      console.error(`[email] Error de envío: ${code}`)
+    }
+    return false
   }
 }
 
@@ -775,33 +772,17 @@ async function handleWebhookEmail(request, env) {
       tag:   `email-task-${tareaId}`,
     }).catch((err) => console.error('[webhook/email] Error enviando push:', err.message))
 
-    if (emailRemitente && env.SENDGRID_API_KEY && env.SENDGRID_FROM_EMAIL) {
-      try {
-        const emailText = [
-          'Tu tarea ha sido creada en MyTaskMyHabit:',
-          '',
-          `📋 ${titulo}`,
-          '',
-          'Está pendiente de clasificar. Ábrela en la app para asignarle fecha, categoría y prioridad.',
-          '',
-          '— MyTaskMyHabit',
-        ].join('\n')
-        await fetch('https://api.sendgrid.com/v3/mail/send', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${env.SENDGRID_API_KEY}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            personalizations: [{ to: [{ email: emailRemitente }] }],
-            from:    { email: env.SENDGRID_FROM_EMAIL },
-            subject: `✅ Tarea creada: ${titulo}`,
-            content: [{ type: 'text/plain', value: emailText }],
-          }),
-        })
-        console.log(`[webhook/email] Confirmación enviada a ${emailRemitente}`)
-      } catch (emailErr) {
-        console.error('[webhook/email] Error enviando confirmación:', emailErr.message)
-      }
-    } else {
-      console.log('[webhook/email] Confirmación omitida (SENDGRID_API_KEY o FROM_EMAIL no configurados)')
+    if (emailRemitente) {
+      const emailText = [
+        'Tu tarea ha sido creada en MyTaskMyHabit:',
+        '',
+        `📋 ${titulo}`,
+        '',
+        'Está pendiente de clasificar. Ábrela en la app para asignarle fecha, categoría y prioridad.',
+        '',
+        '— MyTaskMyHabit',
+      ].join('\n')
+      await enviarCorreo(env, { to: emailRemitente, subject: `✅ Tarea creada: ${titulo}`, text: emailText })
     }
 
     return json({ ok: true, tareaId })
@@ -1901,8 +1882,7 @@ async function handleForgotPassword(request, env, ctx) {
   ].join('\n')
 
   ctx.waitUntil(
-    sendEmail(env, dbUser.email, 'Recuperar contraseña de MyTaskMyHabit', emailText)
-      .catch((err) => console.error('[forgot-password] Error enviando email:', err.message))
+    enviarCorreo(env, { to: dbUser.email, subject: 'Recuperar contraseña de MyTaskMyHabit', text: emailText })
   )
 
   return json({ ok: true })

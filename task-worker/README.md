@@ -30,7 +30,7 @@ npm run deploy   # wrangler deploy — publicar en Cloudflare
 | Variable            | Descripción                              |
 |---------------------|------------------------------------------|
 | `SUPABASE_URL`      | URL base del proyecto Supabase           |
-| `SENDGRID_FROM_EMAIL` | Dirección de envío (opcional)          |
+| `MAIL_FROM`         | Remitente de los correos (`noreply@myafiappdomain.com`) |
 
 ### Secrets (`npx wrangler secret put <NAME>`)
 
@@ -40,7 +40,10 @@ npm run deploy   # wrangler deploy — publicar en Cloudflare
 | `AUTH_USERS`              | JSON con usuarios y hashes de contraseña                 |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service-role key de Supabase (bypasa RLS)              |
 | `WEBHOOK_SECRET`          | Token de autenticación del email webhook                 |
-| `SENDGRID_API_KEY`        | API key de SendGrid (opcional)                           |
+
+### Correo
+
+El envío usa Cloudflare Email Sending mediante el binding `EMAIL` (`[[send_email]]` en `wrangler.toml`); no necesita secretos. En Workers Free solo se puede enviar a direcciones de destino verificadas en la cuenta.
 
 ## Endpoints
 
@@ -119,7 +122,7 @@ Siempre incluye `Prefer: return=representation` para obtener el recurso creado/a
 |-----------|---------|
 | 1 — 2026-08-23 | Estructura base: wrangler.toml, package.json, src/index.js con router + CORS + stubs |
 | 2 — 2026-08-23 | Helpers compartidos: requireAuth (HS256 Web Crypto), resolveUser, supabaseRequest |
-| 3 — 2026-08-23 | handleLogin (bcrypt+signJWT), handleMe (Supabase), handleWebhookEmail (formData+SendGrid v3 API) |
+| 3 — 2026-08-23 | handleLogin (bcrypt+signJWT), handleMe (Supabase), handleWebhookEmail (formData + confirmación por email) |
 | 4 — 2026-08-23 | handleGetCategorias, handlePostCategoria, handlePutCategoria, handleDeleteCategoria (port de categorias.js) |
 | 5 — 2026-08-23 | handleGetTareas (sort JS), handleGetTarea, handlePostTarea, handlePutTarea, handlePatchCompletar, handleDeleteTarea (port de tareas.js) |
 | 6 — 2026-08-23 | Deploy a producción: `wrangler deploy` → https://mytaskmyhabit-worker.fiztony.workers.dev |
