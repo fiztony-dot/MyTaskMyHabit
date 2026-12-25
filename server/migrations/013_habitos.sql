@@ -287,9 +287,23 @@ NOTIFY pgrst, 'reload schema';
 
 COMMIT;
 
--- Comprobación final: deben salir 7 filas con rls = true y anon_puede_leer = false
-SELECT c.relname AS tabla, c.relrowsecurity AS rls,
-       has_table_privilege('anon', c.oid, 'SELECT') AS anon_puede_leer
+-- Comprobación final: deben salir 8 filas (7 tablas y la función) con
+-- anon_puede = false y authenticated_puede = false. En las tablas, detalle =
+-- 'RLS activado'; en la función, 'SECURITY INVOKER, search_path=public'.
+SELECT c.relname AS objeto,
+       CASE WHEN c.relrowsecurity THEN 'RLS activado' ELSE 'SIN RLS' END AS detalle,
+       has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE')          AS anon_puede,
+       has_table_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS authenticated_puede,
+       has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE')          AS service_role_puede
   FROM pg_class c
  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname LIKE 'habitos%'
+UNION ALL
+SELECT p.proname || '()',
+       CASE WHEN p.prosecdef THEN 'SECURITY DEFINER' ELSE 'SECURITY INVOKER' END
+         || ', ' || COALESCE(array_to_string(p.proconfig, ', '), 'SIN search_path'),
+       has_function_privilege('anon', p.oid, 'EXECUTE'),
+       has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+       has_function_privilege('service_role', p.oid, 'EXECUTE')
+  FROM pg_proc p
+ WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'habitos_aplicar_cambios'
  ORDER BY 1;

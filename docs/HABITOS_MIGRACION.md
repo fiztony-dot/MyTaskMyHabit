@@ -305,7 +305,7 @@ Orden obligatorio: **SQL → Worker → prueba**.
 ### 9.1 Aplicar el SQL
 1. En Supabase, comprobar que la URL del panel contiene `clpowitmhoibiuszetpg`.
 2. SQL Editor → pegar entero `server/migrations/013_habitos.sql` → Run.
-3. El resultado final deben ser 7 filas con `rls = true` y `anon_puede_leer = false`. Si hay error, no se ha aplicado nada.
+3. El resultado final deben ser 8 filas (7 tablas y la función `habitos_aplicar_cambios`) con `anon_puede = false`, `authenticated_puede = false` y `service_role_puede = true`. Si hay error, no se ha aplicado nada.
 
 ### 9.2 Desplegar el Worker (PowerShell, desde la raíz del repositorio)
 ```powershell
