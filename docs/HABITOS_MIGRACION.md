@@ -1,0 +1,302 @@
+# Hábitos: migración a Supabase y panel de análisis en la PWA (H1, análisis y diseño)
+
+Documento de diseño. En esta fase no se ha cambiado código, SQL ni datos.
+Las rutas que empiezan por `…/` son relativas a `app/src/main/java/com/example/mistareasapp/`.
+
+**Decisiones de partida:** los hábitos pasan a Supabase con el Worker como API; la PWA solo lee; las alertas siguen solo en Android; Shopping queda en Room; usuario único (`usuario_id = 1`); zona Europe/Madrid.
+
+**Avisos sobre el enunciado:**
+- No he encontrado iteraciones numeradas 9 a 21 en `PROYECTO_PWA.md`: su historial tiene 1–8 y después series P, E, A, S. La tabla «Estado de la migración por módulo» marca Hábitos como pendiente.
+- Ya existe una fila «H1» en ese historial (corrección de Límite Máximo). Esta se añade como «H1 (análisis)».
+- No existen campos de **hábito crítico** ni de **notas** en las entidades de hábitos.
+
+---
+
+## 1. Inventario del modelo actual en Room
+
+Base `tareas_db`, versión 33, `exportSchema = false` (`…/data/AppDatabase.kt`, `AppDatabase`).
+Conversores (`…/data/Converters.kt`, `Converters`): `LocalDate` → entero `epochDay`; `LocalTime` → texto ISO; enumerados → su nombre.
+
+### 1.1 Entidades
+
+| Tabla (clase, fichero en `…/data/habits/`) | Columnas | Relaciones |
+|---|---|---|
+| `habitos` (`Habito`) | `id`, `nombre`, `descripcion?`, `categoriaId`, `fechaInicio`, `frecuencia`, `tipoObjetivo`, `vecesPorDia`, `objetivoValor?`, `unidad?`, `esCompuestoPorTareas`, `criterioCumplimientoTareas`, `minimoTareasCumplimiento?`, `objetivoRachaSemanas`, `recordatoriosActivos`, `horaRecordatorio?`, `alerta_activada`, `hora_alerta?`, `icono`, `colorHex`, `activo`, `fechaModificacion?`, `pausado`, `fechaInicioPausa?`, `fechaFinPausa?`, `objetivoPorcentajeDias?`, `diasSemana?`, `puedeSuperar100` (heredado), `tipoMedicion`, `dificultad` (1–5), `limiteMaximo?`, `tramosLimite?` (JSON), `ubeActivo`, `orden`, `archivado` | `categoriaId` sin clave foránea |
+| `habitos_historial` (`HabitoHistorial`) | `id`, `habitoId`, `fecha`, `valorProgreso`, `completado`, `valorProgresoDecimal` | FK a `habitos` con borrado en cascada. **Sin índice ni unicidad** por `(habitoId, fecha)` |
+| `habitos_categorias` (`CategoriaHabito`) | `id`, `nombre`, `icono`, `color`, `orden` | — |
+| `habitos_tareas_especificas` (`TareaHabito`) | `id`, `habitoId`, `nombre`, `descripcion?`, `completada` | FK a `habitos` con cascada |
+| `tareas_habito_historial` (`TareaHabitoHistorial`) | `id`, `tareaId`, `habitoId`, `fecha`, `completada` | Sin FK; índices `(tareaId, fecha)` y `(habitoId, fecha)` |
+| `habitos_versiones` (`HabitoVersion`) | `id`, `habitoId`, `fechaInicio`, `frecuencia`, `tipoObjetivo`, `vecesPorDia`, `objetivoValor?`, `unidad?`, `esCompuestoPorTareas`, `minimoTareasCumplimiento?`, `objetivoPorcentajeDias?`, `puedeSuperar100`, `diasSemana?`, `tipoMedicion`, `limiteMaximo?`, `tramosLimite?` | Sin FK; índice `(habitoId, fechaInicio)` |
+| `habitos_pausas` (`HabitoPausa`) | `id`, `habitoId`, `fechaInicio`, `fechaFin?` | Sin FK; índice `habitoId`. Intervalo `[inicio, fin)` |
+
+`HabitoMetricas` (`HabitoMetricas.kt`) declara `habitos_metricas`, pero no está en la lista de entidades de `AppDatabase` ni se usa: **no se migra**.
+
+### 1.2 Migraciones de Room que afectan a hábitos (`…/data/AppDatabase.kt`)
+
+| Migración | Cambio |
+|---|---|
+| 7→8 | Crea categorías, hábitos, historial y tareas específicas |
+| 8→9 | Datos iniciales si no hay hábitos |
+| 9→10 | `tipoObjetivo`, campos de cumplimiento por tareas |
+| 10→11, 11→12, 12→13 | `fechaModificacion`; pausa; `objetivoPorcentajeDias` |
+| 13→14 | `diasSemana`; `tareas_habito_historial` |
+| 14→15, 15→16 | `puedeSuperar100`; `habitos_versiones` (rellenada con los hábitos de entonces) |
+| 16→17 | `tipoMedicion` |
+| 17→18 | `habitos_pausas` (solo la pausa que guardaba cada hábito) |
+| 18→19, 19→20, 20→21 | `dificultad`; iconos y orden de categorías |
+| 22→23, 23→24, 25→26 | Límite máximo y `valorProgresoDecimal`; `orden`; `archivado` |
+| 32→33 | `alerta_activada`, `hora_alerta` |
+
+### 1.3 Tipos y clasificación
+
+- **Objetivo** (`TipoObjetivoHabito`, `ConfiguracionHabito.kt`): `FRECUENCIA` (sí/no, o N veces), `CUANTITATIVO` (cantidad con unidad), `LIMITE_MAXIMO` (no superar un valor; porcentaje por tramos, `calcularPorcentajeLimite` en `LimiteMaximoHelper.kt`).
+- **Frecuencia** (`FrecuenciaHabito`): `DIARIA`, `SEMANAL`, `MENSUAL`.
+- **Medición** (`TipoMedicion`): `BINARIO`, `PROPORCIONAL_CON_TOPE`, `PROPORCIONAL_SIN_TOPE`.
+- **Por tareas:** `esCompuestoPorTareas` + `criterioCumplimientoTareas` (`TODAS` / `PARCIAL`).
+- **Conteo con objetivo** (del tipo «17/18»): `vecesPorDia` u `objetivoValor`; en mensuales, `objetivoPorcentajeDias`, con objetivo `ceil(días activos × % / 100)`.
+- **Pausado:** `pausado` + filas en `habitos_pausas`. **Archivado:** `archivado = 1`, fuera de todas las vistas (`HabitoDao.obtenerTodosLosHabitos`).
+- **Orden:** `orden` en hábito y categoría.
+
+### 1.4 Registro del progreso (`…/viewmodel/Habits/HabitosViewModel.kt`, `HabitosViewModel`)
+
+Una fila por hábito y día en la práctica, pero nada lo garantiza en el esquema; varios cálculos toman la de `id` más alto.
+
+| Operación | Función | Efecto (ejemplo genérico) |
+|---|---|---|
+| Marcar / desmarcar hoy | `toggleHabitoCompleto` | `completado` alterna; `valorProgreso` = `vecesPorDia` o 0 |
+| Sumar una repetición | `incrementarProgreso` | `+1`; completo al llegar a `vecesPorDia` |
+| Cantidad | `registrarCumplimientoCuantitativo` | **Fija** el valor (p. ej. 30 min); completo si ≥ objetivo |
+| Límite máximo | `registrarLimiteMaximo` / `establecerTotalLimiteMaximo` | **Suma** / **fija** el total del día; completo si ≤ límite |
+| Por tareas | `registrarCumplimientoTareas` | Reescribe las tareas del día y el agregado |
+| Corregir un día anterior | `toggleHabitoCompletoEnFecha`, y las funciones con parámetro `fecha` | Igual, sobre esa fecha |
+| Borrar el día | `eliminarRegistroDia` | Elimina la fila |
+
+Desmarcar no borra la fila: la deja a 0 y sin completar.
+
+### 1.5 Alertas (`…/core/notifications/habits/`)
+
+- `HabitoAlertaScheduler.registrar` (llamado en `MainActivity`): trabajo periódico de 15 minutos sin restricción de red.
+- `HabitoAlertaWorker.doWork`: hábitos con `activo = 1 AND archivado = 0 AND alerta_activada = 1`; solo si `hora_alerta` cae en los últimos 15 minutos. Lee Room.
+- `HabitoAlertaEvaluador.evaluar`: nunca avisa de `LIMITE_MAXIMO`. Diaria: avisa si hoy no está completado. Semanal y mensual: avisa si `días cumplidos + días restantes (incluido hoy) ≤ objetivo`. Ese es el «último día posible».
+
+**Comportamientos que parecen errores** (deducidos del código, no probados en el móvil):
+1. No excluye hábitos **pausados** (la consulta no mira `pausado` y `pausarHabito` no desactiva la alerta).
+2. En diarios no mira `diasSemana`: avisa en días en que no aplica.
+3. En cuantitativos semanales o mensuales compara **días** cumplidos con una **cantidad** (`objetivoValor`), así que avisa casi siempre.
+4. Si hoy ya está marcado, hoy cuenta a la vez como cumplido y como restante, y puede avisar igualmente.
+5. Depende de WorkManager: con ahorro de batería un ciclo puede retrasarse y saltarse la ventana.
+
+### 1.6 Reglas de cálculo
+
+- **Día:** `LocalDate.now()`, es decir, la zona **del dispositivo**, no Europe/Madrid de forma explícita.
+- **Semana:** lunes a domingo. **Mes:** natural.
+- **Histórico** (`obtenerDesgloseHistorico`): solo periodos **cerrados** (hasta ayer, la semana pasada o el mes pasado; `periodoHistoricoFin`). Excluye días pausados, y en diarios los no aplicables. Los periodos semanales y mensuales con algún día activo cuentan.
+- **Porcentaje:** `BINARIO` = periodos al 100 % / periodos; proporcional = media de los porcentajes. El histórico se topa en 100.
+- **Límite máximo:** un día sin registro vale 0 y por tanto **cuenta como cumplido**. En el primer mes parcial el límite se prorratea.
+- **Rachas** (`calcularRachaDesdeLista`): periodos consecutivos cerrados al 100 %.
+- **% general** (`datosCalculos`): media ponderada con peso `min(días de vida, 180) × dificultad`; en pausados el peso decae hasta 0 en 180 días. Incluye pausados; los archivados no (la consulta los excluye).
+- **Versiones:** cada periodo usa la última versión con `fechaInicio` ≤ su inicio; si no hay ninguna anterior, la primera. `frecuencia` y `tipoMedicion` se toman del hábito **actual**, no de la versión.
+
+**Hueco en el versionado:** `insertarHabito` no crea versión inicial (`PantallaCrearHabito` solo llama a esa función; la única llamada a `insertarVersion` está en `guardarVersionSiCambio`). Un hábito creado después de la migración 15→16 y editado una vez solo tiene la versión nueva, que se aplica también al pasado.
+
+Otra incoherencia: `toggleHabitoCompleto` guarda `vecesPorDia` y `toggleHabitoCompletoEnFecha` guarda `objetivoValor ?: vecesPorDia`; en un cuantitativo dan valores distintos.
+
+### 1.7 Otros lectores y escritores
+
+| Componente | Uso |
+|---|---|
+| `…/data/habits/HabitosBackup.kt` (`HabitosBackup`) | Exporta e importa JSON de las 7 tablas; importar **borra y sustituye** |
+| `…/data/habits/HabitosImportacion.kt` (`HabitosImportacion`) | Borra todo e importa desde dos JSON, con **ids nuevos**; agrega por hábito y día |
+| `…/data/DatabaseBackup.kt` (`DatabaseBackup`) | Copia o restaura el fichero `.db` completo |
+| `…/data/habits/HabitoPdfExporter.kt` | Informe PDF (lectura) |
+| `…/ui/screens/habits/*` | Siempre a través del ViewModel |
+| Widgets y voz | No hay widgets de hábitos (`ui/widgets/Habits` está vacío). `VozTaskParser` solo menciona hábitos para no confundirlos en frases de tareas |
+
+---
+
+## 2. Esquema propuesto en Supabase
+
+Fichero nuevo `server/migrations/013_habitos.sql`, idempotente y aplicado a mano en el SQL Editor. No depende de la 007, que sigue pendiente. (Hay dos ficheros `009_*`; conviene no reutilizar números.)
+
+### 2.1 Identificadores
+
+- Hábitos, categorías, tareas y pausas **conservan el `id` de Room**: clave primaria `(usuario_id, id)`, asignada por el cliente. Solo Android escribe, así que no hay colisiones, y la app no necesita traducir ids.
+- Registros, registros de tarea y versiones usan **clave natural** (sin `id`): repetir un envío no puede duplicar.
+- Condición: tras la migración, `HabitosImportacion` (que regenera ids) debe quedar desactivada o adaptada, y una instalación nueva debe **descargar antes de permitir crear**.
+
+### 2.2 Tablas
+
+Columnas comunes de sincronización en todas: `cliente_en TIMESTAMPTZ NOT NULL` (cuándo cambió en el móvil), `actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()`, `eliminado_en TIMESTAMPTZ` (borrado lógico), `usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE`.
+
+| Tabla | Clave primaria | Columnas propias |
+|---|---|---|
+| `habitos_categorias` | `(usuario_id, id)` | `id BIGINT`, `nombre TEXT`, `icono TEXT`, `color TEXT`, `orden INT` |
+| `habitos` | `(usuario_id, id)` | Los campos de `Habito` en snake_case: textos `TEXT`; fechas `DATE`; `hora_alerta` y `hora_recordatorio` `TIME`; banderas `BOOLEAN`; `limite_maximo DOUBLE PRECISION`; `tramos_limite JSONB`; `categoria_id BIGINT` **sin FK** (en Room puede valer 0 o apuntar a una categoría borrada) |
+| `habitos_tareas` | `(usuario_id, id)` | `habito_id`, `nombre`, `descripcion`, `completada` |
+| `habitos_registros` | `(usuario_id, habito_id, fecha)` | `valor_progreso INT`, `completado BOOLEAN`, `valor_decimal DOUBLE PRECISION` |
+| `habitos_tareas_registros` | `(usuario_id, tarea_id, fecha)` | `habito_id`, `completada` (sin FK a la tarea: el histórico sobrevive a su borrado) |
+| `habitos_versiones` | `(usuario_id, habito_id, fecha_inicio)` | Los campos de `HabitoVersion` |
+| `habitos_pausas` | `(usuario_id, id)` | `habito_id`, `fecha_inicio DATE`, `fecha_fin DATE NULL` |
+
+- **FK:** `(usuario_id, habito_id)` → `habitos` en tareas, registros, versiones y pausas.
+- **CHECK:** valores válidos de `frecuencia`, `tipo_objetivo`, `tipo_medicion`, `criterio`; `dificultad BETWEEN 1 AND 5`; `fecha_fin IS NULL OR fecha_fin >= fecha_inicio`.
+- **Índices:** `habitos_registros (usuario_id, fecha)`; `(usuario_id, actualizado_en)` en cada tabla.
+- **Triggers:** `actualizado_en = now()`; e **ignorar actualizaciones antiguas** (si `NEW.cliente_en < OLD.cliente_en`, devolver `NULL`), para que un reintento tardío no pise un cambio posterior.
+- **RLS:** `ENABLE ROW LEVEL SECURITY` y `REVOKE ALL … FROM anon, authenticated` en todas, como la 006. Sin políticas: solo entra la service role del Worker. No se usa Realtime.
+
+---
+
+## 3. API propuesta en el Worker
+
+Mismo estilo que el resto de `task-worker/src/index.js`: `requireAuth`, `resolveUser`, `supabaseRequest`, respuestas `{ data }` / `{ error }`.
+
+| Método y ruta | Quién | Uso |
+|---|---|---|
+| `POST /api/habitos/cambios` | Android | Lote de altas, cambios y bajas |
+| `GET /api/habitos/datos?desde=&pagina=` | Android (restaurar) y PWA | Instantánea, opcionalmente solo lo cambiado |
+| `GET /api/habitos/verificacion` | Android | Recuentos y sumas por hábito |
+
+```http
+POST /api/habitos/cambios
+{ "ops": [
+  { "tabla": "habitos_registros", "accion": "upsert", "cliente_en": "2027-01-10T20:15:00Z",
+    "datos": { "habito_id": 7, "fecha": "2027-01-10", "valor_progreso": 1, "completado": true, "valor_decimal": 0 } },
+  { "tabla": "habitos_registros", "accion": "delete", "cliente_en": "2027-01-10T20:16:00Z",
+    "datos": { "habito_id": 7, "fecha": "2027-01-09" } }
+] }
+
+200 → { "data": { "aplicadas": 2, "rechazadas": [] } }
+```
+
+```http
+GET /api/habitos/datos?desde=2027-01-01T00:00:00Z
+200 → { "data": { "categorias": [], "habitos": [{ "id": 7, "nombre": "Ejemplo", "frecuencia": "DIARIA" }],
+        "tareas": [], "registros": [], "tareas_registros": [], "versiones": [], "pausas": [] },
+        "cursor": "2027-01-10T20:16:02Z", "hayMas": false }
+```
+
+**Sin duplicados:**
+- Cada operación envía el **estado resultante**, nunca un incremento (la suma de Límite Máximo se hace en el móvil). Repetirla da el mismo resultado.
+- El Worker hace upsert sobre la clave primaria (`Prefer: resolution=merge-duplicates`; `supabaseRequest` necesitará admitir esa cabecera).
+- El borrado es lógico, para que un upsert antiguo no «resucite» una fila (lo frena `cliente_en`).
+- El lote se procesa en orden de dependencias y devuelve qué operaciones fallaron; el móvil solo quita de su cola las aplicadas.
+
+**Paginación obligatoria:** Supabase limita por defecto cada respuesta REST a 1000 filas y `supabaseRequest` no pagina. El histórico superará esa cifra con facilidad.
+
+**La PWA es de solo lectura por diseño de su interfaz:** comparte el JWT con Android, así que el servidor no distingue clientes. Para un solo usuario es suficiente.
+
+### Análisis: servidor o cliente
+
+| | Calcular en el Worker o en SQL | Calcular en la PWA |
+|---|---|---|
+| Transferencia | Menor | Todo el histórico (pequeño para un usuario) |
+| Reglas | Hay que rehacerlas en SQL | Se portan a un módulo JS puro y probable |
+| Cambios de gráficos | Requieren desplegar el Worker | Solo la PWA |
+| CPU | Límite ajustado en Workers Free | Sin problema |
+
+**Recomendación: calcular en la PWA**, con un único módulo (`web/src/lib/habitosCalculo.js`) que reproduzca las reglas de 1.6, validado con **casos de prueba compartidos** (entrada → porcentaje y racha esperados) generados desde los cálculos de Android. No hacen falta endpoints agregados de semana, mes o año.
+
+---
+
+## 4. Estrategia para Android
+
+| | A: API directa (como Tareas) | B: Room como fuente local + cola de envío |
+|---|---|---|
+| Sin conexión | No se puede marcar ni consultar | Todo funciona |
+| Alertas | El worker necesitaría red o una caché aparte | **Sin cambios**: ya leen Room |
+| Cambios en el código | Reescribir `HabitosViewModel` (~1600 líneas) y sus Flows | DAO y pantallas casi intactos |
+| Riesgo principal | Regresiones y alertas perdidas | Cola mal enviada |
+
+**Recomendación: B.** Como solo Android escribe, la sincronización es en la práctica **de subida**; la descarga completa solo sirve para restaurar o reinstalar. No hay conflictos entre dispositivos (se asume un único móvil).
+
+Diseño:
+1. Migración Room 33→34: tablas `habitos_outbox (tabla, clave, accion, cliente_en)` y `habitos_sync_estado`.
+2. **Triggers SQLite** sobre las 7 tablas que anotan en la cola cada alta, cambio o baja. Capturan también las escrituras que no pasan por el ViewModel (copias, importaciones) sin tocar sus 1600 líneas. Se crean en la migración y en `onCreate`, y se suspenden mientras se aplica una descarga.
+3. La cola se compacta por clave: al enviar se lee la fila actual (si no existe, es una baja; si hay varias filas del mismo día, la de `id` mayor).
+4. `SincronizarHabitosWorker`: trabajo único con `NetworkType.CONNECTED` y reintento exponencial; se lanza tras cada escritura y una vez al día.
+5. Indicador en la app: «pendiente de subir: N».
+
+**Marcar sin conexión:** se escribe en Room al instante, queda en la cola y se sube al recuperar la red. Los reintentos no duplican (sección 3).
+
+**Alertas:** `HabitoAlertaWorker` necesita en local los hábitos con alerta, los registros de la semana y el mes en curso y, si se corrige el error 1, las pausas. Con B está todo. No debe depender nunca de la red.
+
+---
+
+## 5. Plan de migración de datos
+
+1. **Copia previa** (móvil, sin desinstalar): «Backup de hábitos» (`HabitosBackup.exportar`, JSON) y copia del `.db` (`DatabaseBackup.exportDatabase`). Guardar ambas fuera del teléfono y comprobar que el JSON se abre.
+2. Aplicar `013_habitos.sql` y desplegar el Worker. Tablas vacías.
+3. Instalar la versión con la cola (actualización normal, **nunca** `uninstallDebug`).
+4. **Informe previo** en la app, sin modificar nada: recuento por tabla, días con más de una fila, huérfanos, hábitos sin versión inicial.
+5. Botón «Subir histórico»: anota en la cola todas las filas. Es repetible: las claves hacen que una segunda ejecución no añada nada.
+6. **Verificación** contra `GET /api/habitos/verificacion`:
+   - número de hábitos, categorías, tareas, pausas y versiones;
+   - por hábito: nº de días registrados (ya deduplicados), nº completados, suma de `valor_progreso` y de `valor_decimal`, primera y última fecha;
+   - muestra de 20 registros al azar campo a campo;
+   - por hábito, porcentaje y racha iguales entre Android y el módulo de la PWA (en H4).
+7. **Vuelta atrás:** Room sigue siendo la fuente de la app, así que basta con desactivar el envío. Las tablas de Supabase se pueden vaciar y volver a subir. Ante cualquier duda, restaurar el JSON.
+8. **Datos locales:** no se borran. En la opción B son la base de trabajo.
+
+---
+
+## 6. Panel de análisis de la PWA
+
+**Navegación:** tercera aplicación en el selector lateral (`web/src/components/layout/Rail.jsx`, hoy «Task» y «Travel»): **«Hábitos»**.
+Rutas: `/habitos` (resumen), `/habitos/:id` (detalle), `/habitos/anual` (mapa del año). Sin botones de marcar.
+
+### Métricas
+
+| Métrica | Datos necesarios |
+|---|---|
+| % general ponderado | hábitos, registros, versiones, pausas |
+| Cumplimiento por semana y mes, y tendencia | registros, versiones, pausas |
+| Racha actual y máxima (periodos cerrados) | igual |
+| Progreso del periodo en curso (p. ej. 3/4) | registros del periodo, versión vigente |
+| Mapa de calor anual | registros del año, pausas, `dias_semana` |
+| Mejores y peores días de la semana (solo diarios) | registros, pausas, `dias_semana` |
+| En riesgo hoy (regla del «último día posible», corregida) | registros del periodo, objetivo |
+| Totales de cantidades y de límites | `valor_progreso`, `valor_decimal`, unidad, tramos |
+| Tareas que más fallan (hábitos por tareas) | tareas y sus registros |
+
+Sin datos para: hora del día en que se marca (no se guarda), notas ni motivo de fallo.
+
+### Pantallas (estilo «Vivo»: variables de `tokens.css`, tarjetas redondeadas, claro y oscuro)
+
+- **Resumen:** cabecera redondeada con píldora de contadores; fila de cifras (% general, cumplidos esta semana, mejor racha); «En riesgo» como tarjetas con borde de aviso; lista por categoría con barra de progreso y racha; filtro de categoría y conmutador Semana/Mes.
+- **Detalle:** cifras del hábito; barras de 12 semanas o meses; calendario del mes; días de la semana; periodos pausados sombreados.
+- **Anual:** selector de año y rejilla de 53 semanas, general o por hábito, con leyenda de «no aplica» y «pausado».
+
+Gráficos en SVG propio (d3 ya está en el proyecto); sin librerías nuevas. Estados vacío, carga y error. En móvil, una columna y el mapa anual con desplazamiento horizontal.
+
+---
+
+## 7. Fases y riesgos
+
+| Fase | Contenido | Depende de | Aceptación |
+|---|---|---|---|
+| **H2** Base de datos y Worker | `013_habitos.sql`, tres endpoints, paginación | — | La migración se puede ejecutar dos veces; `anon` sin acceso; repetir un lote no cambia recuentos; un cambio antiguo no pisa uno nuevo; más de 1000 filas se descargan completas |
+| **H3** Android | Room 34, triggers, cola, worker de envío, informe y subida | H2 desplegado y 013 aplicada | Actualiza sin perder datos (probado sobre una copia); marcar sin red se sube después; alertas funcionan en modo avión; verificación del punto 5 sin diferencias |
+| **H4** PWA | Ruta `/habitos`, módulo de cálculo, pantallas | H3 con histórico verificado | Porcentajes y rachas idénticos a Android en los casos compartidos y en datos reales; solo lectura; claro, oscuro y móvil |
+
+Las correcciones de alertas (1.5) y de versionado (1.6) deberían ir en una iteración propia **antes o aparte** de la sincronización, para no mezclar un cambio de comportamiento con una migración.
+
+| Riesgo | Mitigación |
+|---|---|
+| Pérdida de datos | Doble copia previa; Room no se borra; solo subida; migración Room probada sobre una copia |
+| Restaurar o importar borra y vuelve a crear | Los triggers generan bajas y altas: pedir confirmación antes de subirlas; desactivar `HabitosImportacion` |
+| Desincronización | Cola persistente, claves naturales, verificación por recuentos repetible |
+| Duplicados de un mismo día en Room | Se envía la fila de `id` mayor y el informe previo los lista |
+| Zonas horarias | Guardar `DATE` tal cual; en la PWA calcular «hoy» con Europe/Madrid; decidir qué hace Android al viajar |
+| Alertas | Siguen leyendo solo Room; prueba en modo avión |
+| Cálculos distintos en Android y PWA | Casos de prueba compartidos |
+| Límite de 1000 filas | Paginación desde H2 |
+
+---
+
+## 8. Preguntas abiertas
+
+1. **«Hábitos críticos»:** no existe ese campo. ¿Significa los que tienen alerta, los de dificultad alta, o hay que crear el campo?
+2. **Hábitos editados sin versión inicial:** su pasado se calcula hoy con la definición nueva. ¿Se migra tal cual (mismas cifras que ahora) o quieres corregir a mano las definiciones antiguas antes?
+3. **Errores de alertas (1.5):** ¿se corrigen en una iteración antes de la migración, o se dejan como están?
+4. **Límite Máximo sin registro:** hoy cuenta como cumplido. ¿Debe seguir así en el panel?
+5. **Al viajar:** Android corta el día según la zona del móvil. ¿Se fija Europe/Madrid también en la app, o se mantiene la zona del dispositivo?
