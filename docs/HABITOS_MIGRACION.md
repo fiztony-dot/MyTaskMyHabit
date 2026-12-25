@@ -79,7 +79,7 @@ Desmarcar no borra la fila: la deja a 0 y sin completar.
 - `HabitoAlertaWorker.doWork`: hábitos con `activo = 1 AND archivado = 0 AND alerta_activada = 1`; solo si `hora_alerta` cae en los últimos 15 minutos. Lee Room.
 - `HabitoAlertaEvaluador.evaluar`: nunca avisa de `LIMITE_MAXIMO`. Diaria: avisa si hoy no está completado. Semanal y mensual: avisa si `días cumplidos + días restantes (incluido hoy) ≤ objetivo`. Ese es el «último día posible».
 
-**Comportamientos que parecen errores** (deducidos del código, no probados en el móvil):
+**Errores detectados** (1, 2 y 3 corregidos en A1; 4 y 5 siguen):
 1. No excluye hábitos **pausados** (la consulta no mira `pausado` y `pausarHabito` no desactiva la alerta).
 2. En diarios no mira `diasSemana`: avisa en días en que no aplica.
 3. En cuantitativos semanales o mensuales compara **días** cumplidos con una **cantidad** (`objetivoValor`), así que avisa casi siempre.
@@ -138,10 +138,11 @@ Columnas comunes de sincronización en todas: `cliente_en TIMESTAMPTZ NOT NULL` 
 | `habitos_versiones` | `(usuario_id, habito_id, fecha_inicio)` | Los campos de `HabitoVersion` |
 | `habitos_pausas` | `(usuario_id, id)` | `habito_id`, `fecha_inicio DATE`, `fecha_fin DATE NULL` |
 
+- **`id_local BIGINT`** en `habitos_registros`, `habitos_tareas_registros` y `habitos_versiones`: id de la fila en Room, para decidir entre dos del mismo día.
 - **FK:** `(usuario_id, habito_id)` → `habitos` en tareas, registros, versiones y pausas.
-- **CHECK:** valores válidos de `frecuencia`, `tipo_objetivo`, `tipo_medicion`, `criterio`; `dificultad BETWEEN 1 AND 5`; `fecha_fin IS NULL OR fecha_fin >= fecha_inicio`.
+- **CHECK:** valores válidos de `frecuencia`, `tipo_objetivo`, `tipo_medicion`, `criterio`; `dificultad BETWEEN 1 AND 5`. No hay CHECK de orden en las pausas: se migra lo que haya.
 - **Índices:** `habitos_registros (usuario_id, fecha)`; `(usuario_id, actualizado_en)` en cada tabla.
-- **Triggers:** `actualizado_en = now()`; e **ignorar actualizaciones antiguas** (si `NEW.cliente_en < OLD.cliente_en`, devolver `NULL`), para que un reintento tardío no pise un cambio posterior.
+- **Trigger:** `actualizado_en = now()`. Las actualizaciones antiguas las descarta la función `habitos_aplicar_cambios`, solo ejecutable por `service_role`.
 - **RLS:** `ENABLE ROW LEVEL SECURITY` y `REVOKE ALL … FROM anon, authenticated` en todas, como la 006. Sin políticas: solo entra la service role del Worker. No se usa Realtime.
 
 ---
@@ -152,34 +153,26 @@ Mismo estilo que el resto de `task-worker/src/index.js`: `requireAuth`, `resolve
 
 | Método y ruta | Quién | Uso |
 |---|---|---|
-| `POST /api/habitos/cambios` | Android | Lote de altas, cambios y bajas |
-| `GET /api/habitos/datos?desde=&pagina=` | Android (restaurar) y PWA | Instantánea, opcionalmente solo lo cambiado |
-| `GET /api/habitos/verificacion` | Android | Recuentos y sumas por hábito |
+| `GET /api/habitos/definiciones` | Android (restaurar) y PWA | Categorías, hábitos, tareas, versiones y pausas, completos |
+| `GET /api/habitos/registros?desde=&hasta=&tipo=&pagina=` | Android y PWA | Registros (`tipo=registros`) o de tareas (`tipo=tareas`), 500 por página, con `hayMas` |
+| `POST /api/habitos/cambios` | Android | Lote de altas, cambios y bajas; máximo 500 operaciones y 512 KB |
 
 ```http
 POST /api/habitos/cambios
 { "ops": [
   { "tabla": "habitos_registros", "accion": "upsert", "cliente_en": "2027-01-10T20:15:00Z",
-    "datos": { "habito_id": 7, "fecha": "2027-01-10", "valor_progreso": 1, "completado": true, "valor_decimal": 0 } },
+    "datos": { "habito_id": 7, "fecha": "2027-01-10", "valor_progreso": 1, "completado": true, "valor_decimal": 0, "id_local": 42 } },
   { "tabla": "habitos_registros", "accion": "delete", "cliente_en": "2027-01-10T20:16:00Z",
     "datos": { "habito_id": 7, "fecha": "2027-01-09" } }
 ] }
 
-200 → { "data": { "aplicadas": 2, "rechazadas": [] } }
-```
-
-```http
-GET /api/habitos/datos?desde=2027-01-01T00:00:00Z
-200 → { "data": { "categorias": [], "habitos": [{ "id": 7, "nombre": "Ejemplo", "frecuencia": "DIARIA" }],
-        "tareas": [], "registros": [], "tareas_registros": [], "versiones": [], "pausas": [] },
-        "cursor": "2027-01-10T20:16:02Z", "hayMas": false }
+200 → { "data": { "aplicadas": 2, "rechazadas": [ ] } }   // rechazadas: [{ "indice", "motivo" }]
 ```
 
 **Sin duplicados:**
-- Cada operación envía el **estado resultante**, nunca un incremento (la suma de Límite Máximo se hace en el móvil). Repetirla da el mismo resultado.
-- El Worker hace upsert sobre la clave primaria (`Prefer: resolution=merge-duplicates`; `supabaseRequest` necesitará admitir esa cabecera).
-- El borrado es lógico, para que un upsert antiguo no «resucite» una fila (lo frena `cliente_en`).
-- El lote se procesa en orden de dependencias y devuelve qué operaciones fallaron; el móvil solo quita de su cola las aplicadas.
+- Cada operación envía el **estado resultante**, nunca un incremento. Repetirla da el mismo resultado.
+- El Worker valida cada operación y llama una sola vez a la función SQL `habitos_aplicar_cambios`, que hace el upsert por clave e ignora los cambios más antiguos que lo guardado (`cliente_en`; a igualdad, gana el `id_local` más alto en registros y versiones). Es una sola petición a Supabase, por debajo del límite de 50 por invocación de Workers Free.
+- El borrado es lógico. Borrar algo que nunca llegó al servidor no crea ninguna fila.
 
 **Paginación obligatoria:** Supabase limita por defecto cada respuesta REST a 1000 filas y `supabaseRequest` no pagina. El histórico superará esa cifra con facilidad.
 
@@ -229,7 +222,7 @@ Diseño:
 3. Instalar la versión con la cola (actualización normal, **nunca** `uninstallDebug`).
 4. **Informe previo** en la app, sin modificar nada: recuento por tabla, días con más de una fila, huérfanos, hábitos sin versión inicial.
 5. Botón «Subir histórico»: anota en la cola todas las filas. Es repetible: las claves hacen que una segunda ejecución no añada nada.
-6. **Verificación** contra `GET /api/habitos/verificacion`:
+6. **Verificación** leyendo `definiciones` y todas las páginas de `registros`, y calculando en el móvil:
    - número de hábitos, categorías, tareas, pausas y versiones;
    - por hábito: nº de días registrados (ya deduplicados), nº completados, suma de `valor_progreso` y de `valor_decimal`, primera y última fecha;
    - muestra de 20 registros al azar campo a campo;
@@ -274,7 +267,7 @@ Gráficos en SVG propio (d3 ya está en el proyecto); sin librerías nuevas. Est
 
 | Fase | Contenido | Depende de | Aceptación |
 |---|---|---|---|
-| **H2** Base de datos y Worker | `013_habitos.sql`, tres endpoints, paginación | — | La migración se puede ejecutar dos veces; `anon` sin acceso; repetir un lote no cambia recuentos; un cambio antiguo no pisa uno nuevo; más de 1000 filas se descargan completas |
+| **H2** Base de datos y Worker (hecho, sin desplegar; ver 9) | `013_habitos.sql`, tres endpoints, paginación | — | La migración se puede ejecutar dos veces; `anon` sin acceso; repetir un lote no cambia recuentos; un cambio antiguo no pisa uno nuevo; más de 1000 filas se descargan completas |
 | **H3** Android | Room 34, triggers, cola, worker de envío, informe y subida | H2 desplegado y 013 aplicada | Actualiza sin perder datos (probado sobre una copia); marcar sin red se sube después; alertas funcionan en modo avión; verificación del punto 5 sin diferencias |
 | **H4** PWA | Ruta `/habitos`, módulo de cálculo, pantallas | H3 con histórico verificado | Porcentajes y rachas idénticos a Android en los casos compartidos y en datos reales; solo lectura; claro, oscuro y móvil |
 
@@ -295,8 +288,68 @@ Las correcciones de alertas (1.5) y de versionado (1.6) deberían ir en una iter
 
 ## 8. Preguntas abiertas
 
+*Resueltas en H2: «crítico» es un estado calculado y no se guarda; las versiones se migran tal cual; el día es la fecha local del móvil; Límite Máximo sin registro cuenta como cumplido; las alertas se corrigieron en A1.*
+
 1. **«Hábitos críticos»:** no existe ese campo. ¿Significa los que tienen alerta, los de dificultad alta, o hay que crear el campo?
 2. **Hábitos editados sin versión inicial:** su pasado se calcula hoy con la definición nueva. ¿Se migra tal cual (mismas cifras que ahora) o quieres corregir a mano las definiciones antiguas antes?
 3. **Errores de alertas (1.5):** ¿se corrigen en una iteración antes de la migración, o se dejan como están?
 4. **Límite Máximo sin registro:** hoy cuenta como cumplido. ¿Debe seguir así en el panel?
 5. **Al viajar:** Android corta el día según la zona del móvil. ¿Se fija Europe/Madrid también en la app, o se mantiene la zona del dispositivo?
+
+---
+
+## 9. Despliegue y prueba de H2
+
+Orden obligatorio: **SQL → Worker → prueba**.
+
+### 9.1 Aplicar el SQL
+1. En Supabase, comprobar que la URL del panel contiene `clpowitmhoibiuszetpg`.
+2. SQL Editor → pegar entero `server/migrations/013_habitos.sql` → Run.
+3. El resultado final deben ser 7 filas con `rls = true` y `anon_puede_leer = false`. Si hay error, no se ha aplicado nada.
+
+### 9.2 Desplegar el Worker (PowerShell, desde la raíz del repositorio)
+```powershell
+cd task-worker; npx wrangler deploy
+```
+```powershell
+npx wrangler deployments status
+```
+La versión que muestra `deploy` debe aparecer al `(100%)`.
+
+### 9.3 Probar con curl (PowerShell)
+El token queda en una variable de la sesión y no se muestra.
+```powershell
+$API = 'https://api.myafiappdomain.com'
+```
+```powershell
+$env:TOKEN = (Invoke-RestMethod "$API/auth/login" -Method Post -ContentType 'application/json' -Body (@{ username = (Read-Host 'Usuario'); password = (Read-Host 'Contraseña' -MaskInput) } | ConvertTo-Json)).token
+```
+Lectura (antes de H3, listas vacías):
+```powershell
+curl.exe -s "$API/api/habitos/definiciones" -H "Authorization: Bearer $env:TOKEN"
+```
+Lote de prueba: un hábito ficticio con id `999999999` y dos filas del mismo día.
+```powershell
+$h = @{ id=999999999; nombre='PRUEBA'; categoria_id=0; fecha_inicio='2027-01-01'; frecuencia='DIARIA'; tipo_objetivo='FRECUENCIA'; veces_por_dia=1; es_compuesto_por_tareas=$false; criterio_cumplimiento_tareas='TODAS'; objetivo_racha_semanas=4; recordatorios_activos=$false; alerta_activada=$false; icono='favorite'; color_hex='#FF0000'; activo=$true; pausado=$false; puede_superar_100=$false; tipo_medicion='BINARIO'; dificultad=3; ube_activo=$false; orden=0; archivado=$false }
+$r = { param($v, $n) @{ tabla='habitos_registros'; accion='upsert'; cliente_en='2027-01-01T10:00:00Z'; datos=@{ habito_id=999999999; fecha='2027-01-01'; valor_progreso=$v; completado=$true; valor_decimal=0; id_local=$n } } }
+@{ ops = @( @{ tabla='habitos'; accion='upsert'; cliente_en='2027-01-01T10:00:00Z'; datos=$h }, (& $r 1 1), (& $r 2 2) ) } | ConvertTo-Json -Depth 6 | Set-Content "$env:TEMP\lote.json"
+```
+Enviarlo **dos veces** (ambas deben responder `"aplicadas":3,"rechazadas":[]`):
+```powershell
+curl.exe -s -X POST "$API/api/habitos/cambios" -H "Authorization: Bearer $env:TOKEN" -H "Content-Type: application/json" --data-binary "@$env:TEMP\lote.json"
+```
+Comprobar que hay **un solo** registro, con `valor_progreso` 2:
+```powershell
+curl.exe -s "$API/api/habitos/registros?desde=2027-01-01&hasta=2027-01-01" -H "Authorization: Bearer $env:TOKEN"
+```
+Método no permitido (debe dar `405`):
+```powershell
+curl.exe -s -i -X DELETE "$API/api/habitos/registros" -H "Authorization: Bearer $env:TOKEN"
+```
+**Limpieza obligatoria antes de H3**, en el SQL Editor (borra solo la prueba y, en cascada, su registro):
+```sql
+DELETE FROM habitos WHERE usuario_id = 1 AND id = 999999999 AND nombre = 'PRUEBA';
+```
+```powershell
+Remove-Item Env:TOKEN; Remove-Item "$env:TEMP\lote.json"
+```

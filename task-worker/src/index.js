@@ -1,3 +1,4 @@
+import { handleHabitos } from './habitos.js'
 import bcrypt from 'bcryptjs'
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -2024,6 +2025,10 @@ async function dispatch(request, env, ctx) {
   }
 
   // Lugares
+  if (pathname.startsWith('/api/habitos/')) {
+    return handleHabitos(request, env, { json, requireAuth, resolveUser, supabaseRequest })
+  }
+
   if (pathname === '/api/lugares/buscar' && method === 'GET') return handleBuscarLugar(request, env)
   if (pathname === '/api/lugares') {
     if (method === 'GET')  return handleGetLugares(request, env)

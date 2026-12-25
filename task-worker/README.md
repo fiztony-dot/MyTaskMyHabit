@@ -50,6 +50,9 @@ El envío usa Cloudflare Email Sending mediante el binding `EMAIL` (`[[send_emai
 | Método | Ruta                          | Handler                  | Auth |
 |--------|-------------------------------|--------------------------|------|
 | GET    | `/health`                     | healthCheck              | No   |
+| GET    | `/api/habitos/definiciones`   | handleHabitos            | Sí   |
+| GET    | `/api/habitos/registros`      | handleHabitos            | Sí   |
+| POST   | `/api/habitos/cambios`        | handleHabitos            | Sí   |
 | POST   | `/auth/login`                 | handleLogin              | No   |
 | GET    | `/auth/me`                    | handleMe                 | Sí   |
 | POST   | `/webhooks/email`             | handleWebhookEmail       | Secret |
