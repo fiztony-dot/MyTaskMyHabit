@@ -8,6 +8,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import CambiarPassword from './pages/CambiarPassword'
 import MyTravel from './pages/MyTravel'
+import Habitos from './pages/Habitos'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function RootRedirect() {
@@ -15,6 +16,7 @@ function RootRedirect() {
   try {
     const app = localStorage.getItem('mtmh_app')
     if (app === 'travel') destino = '/travel'
+    if (app === 'habitos') destino = '/habitos'
   } catch {}
   return <Navigate to={destino} replace />
 }
@@ -57,6 +59,15 @@ function App() {
             element={
               <ProtectedRoute>
                 <MyTravel />
+              </ProtectedRoute>
+            }
+          />
+          {/* Hábitos — panel de solo lectura; el id abre el detalle */}
+          <Route
+            path="/habitos/:id?"
+            element={
+              <ProtectedRoute>
+                <Habitos />
               </ProtectedRoute>
             }
           />

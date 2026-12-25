@@ -409,3 +409,30 @@ ORDER BY r.actualizado_en DESC LIMIT 10;
 SELECT id, nombre, descripcion, eliminado_en, actualizado_en
 FROM habitos WHERE nombre LIKE 'ZZPRUEBA%' ORDER BY actualizado_en DESC;
 ```
+
+---
+
+## 12. H4: panel de la PWA
+
+Sustituye a las pantallas propuestas en la sección 6 (no hay `/habitos/anual`: el mapa de 12 meses está en el detalle). Cálculos en `web/src/lib/habitos/calculo.js`; pruebas en `web/tests/habitos.test.js`, con los casos de `HabitoAlertaEvaluadorTest`.
+
+### Reglas replicadas
+
+| Cifra | Origen en Android |
+|---|---|
+| Porcentaje y rachas | `obtenerDesgloseHistorico` y `calcularRachaDesdeLista`: periodos cerrados con algún día activo; redondeo de Kotlin (la mitad al par) |
+| % global | `datosCalculos`: peso `min(días de vida, 180) × dificultad`; en pausados decae a 0 en 180 días |
+| Periodo en curso | Tarjeta de la vista Hoy (definición actual) |
+| Crítico | `HabitoAlertaEvaluador`, sin la hora ni exigir que haya alerta; solo semanales y mensuales |
+
+Particularidades de Android que se mantienen:
+- El histórico semanal ignora `objetivo_porcentaje_dias`; la tarjeta y «crítico» sí lo usan.
+- En Límite Máximo diario el histórico no mira `dias_semana`.
+- `frecuencia`, `tipo_objetivo` y `tipo_medicion` son los actuales, no los de la versión.
+- Los archivados no aparecen.
+
+### Diferencias
+- Android solo muestra el histórico completo. Con un rango distinto de «Todo», porcentaje y rachas usan solo los periodos que llegan al rango (enteros).
+- El calendario y los gráficos son propios de la PWA. En hábitos semanales y mensuales, un día sin marcar se pinta como «no cumplido».
+- «Crítico» no depende de tener la alerta activada.
+- Los diarios nunca son críticos.

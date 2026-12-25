@@ -13,11 +13,12 @@ export default function Rail({ onMenuOpen }) {
   const { logout } = useAuth()
 
   const isTravel = location.pathname.startsWith('/travel')
-  const appActiva = isTravel ? 'travel' : 'task'
+  const esHabitos = location.pathname.startsWith('/habitos')
+  const appActiva = isTravel ? 'travel' : esHabitos ? 'habitos' : 'task'
 
   function switchApp(app) {
     try { localStorage.setItem('mtmh_app', app) } catch {}
-    navigate(app === 'task' ? '/tareas' : '/travel')
+    navigate({ task: '/tareas', travel: '/travel', habitos: '/habitos' }[app])
   }
 
   return (
@@ -44,6 +45,17 @@ export default function Rail({ onMenuOpen }) {
         >
           <span className="material-icons" aria-hidden="true">public</span>
           <span className="rail-app-label">Travel</span>
+        </button>
+
+        <button
+          className={`rail-app-btn${appActiva === 'habitos' ? ' activo' : ''}`}
+          onClick={() => switchApp('habitos')}
+          aria-label="MyHabit"
+          aria-current={appActiva === 'habitos' ? 'true' : undefined}
+          title="MyHabit — Hábitos"
+        >
+          <span className="material-icons" aria-hidden="true">repeat</span>
+          <span className="rail-app-label">Habit</span>
         </button>
       </div>
 
