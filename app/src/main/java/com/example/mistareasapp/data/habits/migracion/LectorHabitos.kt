@@ -5,9 +5,10 @@ import android.database.Cursor
 import com.example.mistareasapp.data.AppDatabase
 
 /** Lee las 7 tablas tal cual están, en una sola transacción. Solo hace SELECT. */
-fun leerHabitosLocales(context: Context): DatosLocales {
+fun leerHabitosLocales(context: Context, enTransaccion: Boolean = true): DatosLocales {
+    // Sin transacción no se retiene la base: la usa la sincronización para no frenar el marcado
     val db = AppDatabase.getDatabase(context).openHelper.writableDatabase
-    db.beginTransactionNonExclusive()
+    if (enTransaccion) db.beginTransactionNonExclusive()
     try {
         return TablaHabitos.entries.associate { tabla ->
             tabla.local to db.query("SELECT * FROM \"${tabla.local}\"").use { cursor ->
@@ -26,6 +27,6 @@ fun leerHabitosLocales(context: Context): DatosLocales {
             }
         }
     } finally {
-        db.endTransaction()
+        if (enTransaccion) db.endTransaction()
     }
 }

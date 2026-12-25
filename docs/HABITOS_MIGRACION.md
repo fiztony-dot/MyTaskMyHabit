@@ -365,7 +365,7 @@ Remove-Item Env:TOKEN; Remove-Item "$env:TEMP\lote.json"
 - Las filas de hábitos ya borrados (huérfanas) no se envían y se indican en la simulación.
 - La verificación compara recuentos y, por hábito, días, completados, sumas y fechas extremas.
 - La copia nueva se puede restaurar con la restauración de hábitos que ya existía.
-- Hasta H3b, lo que se borre o desmarque después de subir permanece en la nube y la verificación lo señala.
+- Los cambios posteriores a la subida los envía la sincronización (sección 11).
 
 **Totales en Supabase** (compararlos con «Comprobar sin subir»):
 
@@ -379,4 +379,33 @@ SELECT usuario_id, tabla, count(*) AS filas FROM (
   UNION ALL SELECT usuario_id, 'registros' FROM habitos_registros WHERE eliminado_en IS NULL
   UNION ALL SELECT usuario_id, 'registros_tareas' FROM habitos_tareas_registros WHERE eliminado_en IS NULL
 ) t GROUP BY usuario_id, tabla ORDER BY usuario_id, tabla;
+```
+
+---
+
+## 11. H3b: sincronización continua
+
+Sustituye a la cola con triggers de la sección 4 (no se toca el esquema de Room). Solo se activa en un móvil que ya ha hecho la subida inicial.
+
+**Detección.** Un `FileObserver` sobre `tareas_db` cubre todas las escrituras (ViewModel, importaciones, restauraciones, cascadas). Tras 2 s sin cambios se leen las 7 tablas con el mapeo de H3a y se compara la huella de cada fila con la última encolada. Lo nuevo o distinto es un guardado; lo que falta, un borrado. Una escritura que falla en Room no produce nada.
+
+**Cola** (`files/habitos_sincro.json`). Una operación por fila: tabla, clave del servidor, id de Room, guardar o borrar y `cliente_en` (hora de detección, segundos después de la acción). La clave es la del servidor y no solo el id de Room porque registros y versiones se identifican por día, y una fila borrada ya no se puede consultar.
+
+**Envío.** `EnvioHabitosWorker`, 5 s después del último cambio, al abrir la app y al volver la red. Envía la fila tal como está en ese momento. Cada lote confirmado sale de la cola. Las filas rechazadas se apartan con su motivo y solo se reintentan si cambian. Un 401 pausa el envío hasta que haya un token nuevo.
+
+**Reconciliación.** `ReconciliacionHabitosWorker`: una vez al activarse y después a diario (con red y sin batería baja). Lee todo el servidor y compara fila a fila, porque los recuentos de H3a no detectan una edición.
+
+**Borrados masivos.** Si desaparecen todos los hábitos o más de la mitad de las filas (y más de 50), no se borra nada en la nube hasta confirmarlo en «Copia y nube».
+
+**Comprobaciones en Supabase**
+
+```sql
+-- Últimos registros recibidos (desmarcar deja completado = false; «Eliminar registro» rellena eliminado_en)
+SELECT h.nombre, r.fecha, r.valor_progreso, r.completado, r.eliminado_en, r.actualizado_en
+FROM habitos_registros r JOIN habitos h ON h.usuario_id = r.usuario_id AND h.id = r.habito_id
+ORDER BY r.actualizado_en DESC LIMIT 10;
+
+-- Hábito de prueba (crear, editar, borrar)
+SELECT id, nombre, descripcion, eliminado_en, actualizado_en
+FROM habitos WHERE nombre LIKE 'ZZPRUEBA%' ORDER BY actualizado_en DESC;
 ```

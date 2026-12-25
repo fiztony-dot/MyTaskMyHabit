@@ -17,6 +17,7 @@ import com.example.mistareasapp.data.habits.migracion.lotes
 import com.example.mistareasapp.data.habits.migracion.operaciones
 import com.example.mistareasapp.data.habits.migracion.preparar
 import com.example.mistareasapp.data.habits.migracion.subir
+import com.example.mistareasapp.data.habits.sincro.SincroHabitos
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -41,6 +42,22 @@ class MigracionHabitosViewModel(app: Application) : AndroidViewModel(app) {
     val estado = _estado.asStateFlow()
     val ultimaSubida = EstadoMigracion.ultimaSubida(app)
     val ultimaVerificacion = EstadoMigracion.ultimaVerificacion(app)
+    val sincro = SincroHabitos.almacen(app).estado
+
+    fun sincronizarAhora() {
+        viewModelScope.launch(Dispatchers.IO) {
+            SincroHabitos.almacen(getApplication()).actualizar { it.copy(sesionCaducada = false, ultimoError = null) }
+            SincroHabitos.detectarCambios(getApplication())
+            SincroHabitos.programarEnvio(getApplication(), 0)
+        }
+    }
+
+    fun aplicarBorradosRetenidos() {
+        viewModelScope.launch(Dispatchers.IO) {
+            SincroHabitos.detectarCambios(getApplication(), permitirMasivo = true)
+            SincroHabitos.programarEnvio(getApplication(), 0)
+        }
+    }
 
     val copiaExportada: Boolean get() = copiaEnEstaSesion
 

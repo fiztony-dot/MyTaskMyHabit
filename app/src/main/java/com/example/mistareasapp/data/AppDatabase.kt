@@ -1,5 +1,6 @@
 package com.example.mistareasapp.data
 
+import com.example.mistareasapp.data.habits.sincro.SincroHabitos
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
@@ -699,6 +700,8 @@ abstract class AppDatabase : RoomDatabase() {
                     .setJournalMode(JournalMode.TRUNCATE)
                     .build()
                 INSTANCE = instance
+                // Sincronización de hábitos: vigila el fichero, sin tocar el esquema
+                SincroHabitos.iniciar(context.applicationContext)
                 instance
             }
         }

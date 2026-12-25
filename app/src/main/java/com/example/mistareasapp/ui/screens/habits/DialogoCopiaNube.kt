@@ -11,8 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.mistareasapp.data.habits.migracion.TablaHabitos
 import com.example.mistareasapp.viewmodel.Habits.MigracionHabitosViewModel
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun DialogoCopiaNube(onCerrar: () -> Unit, vm: MigracionHabitosViewModel = viewModel()) {
@@ -56,6 +60,8 @@ fun DialogoCopiaNube(onCerrar: () -> Unit, vm: MigracionHabitosViewModel = viewM
                 estado.informe.forEach { Text(it, fontSize = 13.sp) }
 
                 HorizontalDivider()
+                SeccionSincronizacion(vm, activa = ultimaSubida != null)
+                HorizontalDivider()
                 Text("Última subida: ${ultimaSubida ?: "nunca"}", fontSize = 11.sp)
                 Text("Última verificación: ${ultimaVerificacion ?: "nunca"}", fontSize = 11.sp)
             }
@@ -72,6 +78,60 @@ fun DialogoCopiaNube(onCerrar: () -> Unit, vm: MigracionHabitosViewModel = viewM
                 TextButton(onClick = { confirmarSubida = false; vm.subirALaNube() }) { Text("He guardado una copia") }
             },
             dismissButton = { TextButton(onClick = { confirmarSubida = false }) { Text("Cancelar") } }
+        )
+    }
+}
+
+@Composable
+private fun SeccionSincronizacion(vm: MigracionHabitosViewModel, activa: Boolean) {
+    val sincro by vm.sincro.collectAsState()
+    var confirmarBorrados by remember { mutableStateOf(false) }
+
+    Text("Sincronización automática", style = MaterialTheme.typography.titleSmall)
+    if (!activa) {
+        Text("Se activa después de la primera subida.", fontSize = 13.sp)
+        return
+    }
+    if (sincro.sesionCaducada) {
+        Text(
+            "Sesión caducada: cierra sesión y vuelve a entrar. Los cambios se guardan y se enviarán entonces.",
+            color = MaterialTheme.colorScheme.error, fontSize = 13.sp
+        )
+    }
+    Text("Operaciones pendientes: ${sincro.pendientes.size}", fontSize = 13.sp)
+    val ultima = sincro.ultimaCorrecta?.let {
+        Instant.parse(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))
+    }
+    Text("Última sincronización correcta: ${ultima ?: "todavía ninguna"}", fontSize = 13.sp)
+    sincro.ultimoError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+
+    if (sincro.rechazadas.isNotEmpty()) {
+        Text("Rechazadas: ${sincro.rechazadas.size}", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        sincro.rechazadas.values.take(10).forEach { r ->
+            val clave = r.operacion.clave.values.joinToString(" · ") { it.toString().trim('"') }
+            val tabla = TablaHabitos.valueOf(r.operacion.tabla).etiqueta
+            Text("• $tabla $clave: ${r.motivo}", fontSize = 12.sp)
+        }
+    }
+    if (sincro.borradosRetenidos > 0) {
+        Text(
+            "Han desaparecido del móvil ${sincro.borradosRetenidos} filas (¿restauración o importación?). " +
+                "No se han borrado de la nube.",
+            color = MaterialTheme.colorScheme.error, fontSize = 13.sp
+        )
+        TextButton(onClick = { confirmarBorrados = true }) { Text("Borrarlas también en la nube") }
+    }
+    OutlinedButton(onClick = vm::sincronizarAhora, modifier = Modifier.fillMaxWidth()) { Text("Sincronizar ahora") }
+
+    if (confirmarBorrados) {
+        AlertDialog(
+            onDismissRequest = { confirmarBorrados = false },
+            title = { Text("¿Borrar en la nube?") },
+            text = { Text("Se marcarán como borradas ${sincro.borradosRetenidos} filas en la nube.") },
+            confirmButton = {
+                TextButton(onClick = { confirmarBorrados = false; vm.aplicarBorradosRetenidos() }) { Text("Borrar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmarBorrados = false }) { Text("Cancelar") } }
         )
     }
 }
