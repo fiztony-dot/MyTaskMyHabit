@@ -353,3 +353,30 @@ DELETE FROM habitos WHERE usuario_id = 1 AND id = 999999999 AND nombre = 'PRUEBA
 ```powershell
 Remove-Item Env:TOKEN; Remove-Item "$env:TEMP\lote.json"
 ```
+
+---
+
+## 10. H3a: subida única desde Android
+
+**Uso:** Hábitos → menú → «Gestión de hábitos» → «Copia y nube».
+
+**Diferencias con el plan de la sección 5**
+- La subida envía las filas directamente; la cola llega en H3b.
+- Las filas de hábitos ya borrados (huérfanas) no se envían y se indican en la simulación.
+- La verificación compara recuentos y, por hábito, días, completados, sumas y fechas extremas.
+- La copia nueva se puede restaurar con la restauración de hábitos que ya existía.
+- Hasta H3b, lo que se borre o desmarque después de subir permanece en la nube y la verificación lo señala.
+
+**Totales en Supabase** (compararlos con «Comprobar sin subir»):
+
+```sql
+SELECT usuario_id, tabla, count(*) AS filas FROM (
+  SELECT usuario_id, 'categorias' AS tabla FROM habitos_categorias WHERE eliminado_en IS NULL
+  UNION ALL SELECT usuario_id, 'habitos' FROM habitos WHERE eliminado_en IS NULL
+  UNION ALL SELECT usuario_id, 'tareas' FROM habitos_tareas WHERE eliminado_en IS NULL
+  UNION ALL SELECT usuario_id, 'versiones' FROM habitos_versiones WHERE eliminado_en IS NULL
+  UNION ALL SELECT usuario_id, 'pausas' FROM habitos_pausas WHERE eliminado_en IS NULL
+  UNION ALL SELECT usuario_id, 'registros' FROM habitos_registros WHERE eliminado_en IS NULL
+  UNION ALL SELECT usuario_id, 'registros_tareas' FROM habitos_tareas_registros WHERE eliminado_en IS NULL
+) t GROUP BY usuario_id, tabla ORDER BY usuario_id, tabla;
+```

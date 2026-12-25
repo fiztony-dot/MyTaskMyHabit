@@ -39,6 +39,7 @@ fun PantallaMantenimientoHabitos(
     val habitos by viewModel.todosLosHabitos.collectAsState(initial = emptyList())
     val categorias by viewModel.categoriasHabitos.collectAsState(initial = emptyList())
     var habitoAEliminar by remember { mutableStateOf<Habito?>(null) }
+    var mostrarCopiaNube by remember { mutableStateOf(false) }
 
     // Agrupar hábitos por categoría respetando el orden definido (campo `orden` ASC, luego id ASC)
     val categoriasOrdenadas = categorias.sortedWith(compareBy({ it.orden }, { it.id }))
@@ -61,6 +62,9 @@ fun PantallaMantenimientoHabitos(
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                     }
+                },
+                actions = {
+                    TextButton(onClick = { mostrarCopiaNube = true }) { Text("Copia y nube") }
                 }
             )
         },
@@ -127,6 +131,8 @@ fun PantallaMantenimientoHabitos(
             }
         }
     }
+
+    if (mostrarCopiaNube) DialogoCopiaNube(onCerrar = { mostrarCopiaNube = false })
 
     habitoAEliminar?.let { habito ->
         AlertDialog(
