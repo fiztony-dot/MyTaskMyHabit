@@ -60,15 +60,20 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val categoriasHabitos: Flow<List<CategoriaHabito>> = habitoDao.obtenerCategorias()
 
-    private val _fechaSeleccionada = MutableStateFlow(LocalDate.now())
-    val fechaSeleccionada = _fechaSeleccionada.asStateFlow()
+    private val dia = DiaHabitos()
+    val fechaSeleccionada = dia.seleccionada
+    val hoy = dia.hoy
+    // Reemite al cambiar la fecha elegida y también al cambiar el día del sistema
+    private val fechaYDia = combine(dia.seleccionada, dia.hoy) { elegida, _ -> elegida }
+
+    fun refrescarHoy() = dia.refrescar()
 
     private val _refreshTrigger = MutableStateFlow(0L)
 
     // Progreso del día seleccionado (para la vista Flash)
     val habitosConProgreso: StateFlow<List<HabitoConProgreso>> = combine(
         habitosActivos,
-        _fechaSeleccionada,
+        fechaYDia,
         habitoDao.observarCambiosHistorial(),   // Room re-emite automáticamente al escribir en habitos_historial
         _textoBusqueda,
         _categoriaFiltro
@@ -132,7 +137,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     // Historial de toda la semana (para la vista Listado)
     val habitosConHistorialSemanal: StateFlow<List<HabitoConHistorialSemanal>> = combine(
         habitosActivos,
-        _fechaSeleccionada,
+        fechaYDia,
         habitoDao.observarCambiosHistorial(),
         _textoBusqueda,
         _categoriaFiltro
@@ -341,11 +346,13 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     // --- PROGRESO DIARIO ---
 
     fun cambiarFecha(nuevaFecha: LocalDate) {
-        _fechaSeleccionada.value = nuevaFecha
+        dia.cambiar(nuevaFecha)
     }
 
-    fun incrementarProgreso(habito: Habito, progresoActual: HabitoHistorial?) {
+    fun incrementarProgreso(habito: Habito) {
+        val hoyMarcado = dia.paraMarcar()
         viewModelScope.launch {
+            val progresoActual = habitoDao.obtenerProgresoDiario(habito.id, hoyMarcado)
             val nuevoValor = (progresoActual?.valorProgreso ?: 0) + 1
             val estaCompletado = nuevoValor >= habito.vecesPorDia
             val nuevoProgreso = progresoActual?.copy(
@@ -353,7 +360,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
                 completado = estaCompletado
             ) ?: HabitoHistorial(
                 habitoId = habito.id,
-                fecha = _fechaSeleccionada.value,
+                fecha = hoyMarcado,
                 valorProgreso = nuevoValor,
                 completado = estaCompletado
             )
@@ -362,17 +369,18 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         }
     }
 
-    fun toggleHabitoCompleto(habito: Habito, progresoActual: HabitoHistorial?) {
+    fun toggleHabitoCompleto(habito: Habito) {
+        val hoyMarcado = dia.paraMarcar()
         viewModelScope.launch {
             // Releer del DB para evitar estado desactualizado con pulsaciones rápidas
-            val progreso = habitoDao.obtenerProgresoDiario(habito.id, _fechaSeleccionada.value) ?: progresoActual
+            val progreso = habitoDao.obtenerProgresoDiario(habito.id, hoyMarcado)
             val yaEstabaCompletado = progreso?.completado ?: false
             val nuevoProgreso = progreso?.copy(
                 completado = !yaEstabaCompletado,
                 valorProgreso = if (!yaEstabaCompletado) habito.vecesPorDia else 0
             ) ?: HabitoHistorial(
                 habitoId = habito.id,
-                fecha = _fechaSeleccionada.value,
+                fecha = hoyMarcado,
                 valorProgreso = if (!yaEstabaCompletado) habito.vecesPorDia else 0,
                 completado = !yaEstabaCompletado
             )
@@ -383,15 +391,16 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
 
     fun registrarCumplimientoTareas(
         habito: Habito,
-        progresoActual: HabitoHistorial?,
         estadoTareas: Map<Long, Boolean>,
-        fecha: LocalDate = _fechaSeleccionada.value
+        fecha: LocalDate? = null
     ) {
+        val diaMarcado = fecha ?: dia.paraMarcar()
         viewModelScope.launch {
+            val progresoActual = habitoDao.obtenerProgresoDiario(habito.id, diaMarcado)
             // Guardar estado individual de cada tarea para esta fecha
-            habitoDao.eliminarTareasHistorialPorFecha(habito.id, fecha)
+            habitoDao.eliminarTareasHistorialPorFecha(habito.id, diaMarcado)
             val historialTareas = estadoTareas.map { (tareaId, completada) ->
-                TareaHabitoHistorial(tareaId = tareaId, habitoId = habito.id, fecha = fecha, completada = completada)
+                TareaHabitoHistorial(tareaId = tareaId, habitoId = habito.id, fecha = diaMarcado, completada = completada)
             }
             habitoDao.upsertTareasHistorial(historialTareas)
 
@@ -408,7 +417,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
                 completado = estaCompletado
             ) ?: HabitoHistorial(
                 habitoId = habito.id,
-                fecha = fecha,
+                fecha = diaMarcado,
                 valorProgreso = tareasCumplidasCount,
                 completado = estaCompletado
             )
@@ -420,8 +429,10 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     fun obtenerEstadoTareasPorFecha(habitoId: Long, fecha: LocalDate): kotlinx.coroutines.flow.Flow<List<TareaHabitoHistorial>> =
         habitoDao.obtenerTareasHistorialPorFechaFlow(habitoId, fecha)
 
-    fun registrarLimiteMaximo(habito: Habito, progresoActual: HabitoHistorial?, valorDecimal: Double, fecha: LocalDate = _fechaSeleccionada.value) {
+    fun registrarLimiteMaximo(habito: Habito, valorDecimal: Double, fecha: LocalDate? = null) {
+        val diaMarcado = fecha ?: dia.paraMarcar()
         viewModelScope.launch {
+            val progresoActual = habitoDao.obtenerProgresoDiario(habito.id, diaMarcado)
             val limiteMaximo = habito.limiteMaximo ?: 0.0
             val nuevoTotal = (progresoActual?.valorProgresoDecimal ?: 0.0) + valorDecimal
             val estaCompletado = nuevoTotal <= limiteMaximo
@@ -431,7 +442,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
                 completado = estaCompletado
             ) ?: HabitoHistorial(
                 habitoId = habito.id,
-                fecha = fecha,
+                fecha = diaMarcado,
                 valorProgreso = nuevoTotal.toInt(),
                 valorProgresoDecimal = nuevoTotal,
                 completado = estaCompletado
@@ -441,8 +452,10 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         }
     }
 
-    fun registrarCumplimientoCuantitativo(habito: Habito, progresoActual: HabitoHistorial?, cantidad: Int, fecha: LocalDate = _fechaSeleccionada.value) {
+    fun registrarCumplimientoCuantitativo(habito: Habito, cantidad: Int, fecha: LocalDate? = null) {
+        val diaMarcado = fecha ?: dia.paraMarcar()
         viewModelScope.launch {
+            val progresoActual = habitoDao.obtenerProgresoDiario(habito.id, diaMarcado)
             val objetivoFinal = habito.objetivoValor ?: habito.vecesPorDia
             val estaCompletado = cantidad >= objetivoFinal
             val nuevoProgreso = progresoActual?.copy(
@@ -450,7 +463,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
                 completado = estaCompletado
             ) ?: HabitoHistorial(
                 habitoId = habito.id,
-                fecha = fecha,
+                fecha = diaMarcado,
                 valorProgreso = cantidad,
                 completado = estaCompletado
             )
@@ -477,8 +490,10 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         }
     }
 
-    fun establecerTotalLimiteMaximo(habito: Habito, progresoActual: HabitoHistorial?, totalDecimal: Double, fecha: LocalDate = _fechaSeleccionada.value) {
+    fun establecerTotalLimiteMaximo(habito: Habito, totalDecimal: Double, fecha: LocalDate? = null) {
+        val diaMarcado = fecha ?: dia.paraMarcar()
         viewModelScope.launch {
+            val progresoActual = habitoDao.obtenerProgresoDiario(habito.id, diaMarcado)
             val limiteMaximo = habito.limiteMaximo ?: 0.0
             val estaCompletado = totalDecimal <= limiteMaximo
             val nuevoProgreso = progresoActual?.copy(
@@ -487,7 +502,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
                 completado = estaCompletado
             ) ?: HabitoHistorial(
                 habitoId = habito.id,
-                fecha = fecha,
+                fecha = diaMarcado,
                 valorProgresoDecimal = totalDecimal,
                 valorProgreso = totalDecimal.toInt(),
                 completado = estaCompletado
@@ -497,9 +512,10 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         }
     }
 
-    fun eliminarRegistroDia(historial: HabitoHistorial) {
+    fun eliminarRegistroDia(habitoId: Long, fecha: LocalDate? = null) {
+        val diaMarcado = fecha ?: dia.paraMarcar()
         viewModelScope.launch {
-            habitoDao.eliminarProgreso(historial)
+            habitoDao.obtenerProgresoDiario(habitoId, diaMarcado)?.let { habitoDao.eliminarProgreso(it) }
             _refreshTrigger.value = System.currentTimeMillis()
         }
     }
@@ -537,9 +553,9 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     // y sigue contribuyendo al % general con peso decreciente (llega a 0 a los 180 días de pausado).
     val datosCalculos: StateFlow<List<DatoCalculo>> = combine(
         todosLosHabitos,
-        habitoDao.observarCambiosHistorial()
-    ) { habitos, _ ->
-        val hoy = LocalDate.now()
+        habitoDao.observarCambiosHistorial(),
+        dia.hoy
+    ) { habitos, _, hoy ->
         habitos
             // Excluir hábitos sin ningún periodo histórico completado todavía (su único periodo está en curso)
             .filter { habito -> !habito.fechaInicio.isAfter(periodoHistoricoFin(habito.frecuencia)) }

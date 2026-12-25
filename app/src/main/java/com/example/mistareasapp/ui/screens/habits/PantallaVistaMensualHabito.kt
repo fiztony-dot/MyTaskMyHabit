@@ -1,5 +1,6 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import com.example.mistareasapp.ui.components.habits.ObservarCambioDeDia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,8 +55,11 @@ fun PantallaVistaMensualHabito(
 ) {
     val habito by viewModel.obtenerHabitoPorId(habitoId).collectAsState(initial = null)
     val categorias by viewModel.categoriasHabitos.collectAsState(initial = emptyList())
-    val hoy = LocalDate.now()
-    var mesSeleccionado by remember { mutableStateOf(YearMonth.now()) }
+    ObservarCambioDeDia(viewModel::refrescarHoy)
+    val hoy by viewModel.hoy.collectAsState()
+    // null: sigue al mes actual aunque cambie con la pantalla abierta
+    var mesElegido by remember { mutableStateOf<YearMonth?>(null) }
+    val mesSeleccionado = mesElegido ?: YearMonth.from(hoy)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exportandoPdf by remember { mutableStateOf(false) }
@@ -72,7 +76,7 @@ fun PantallaVistaMensualHabito(
     var pieMensual by remember { mutableStateOf<com.example.mistareasapp.viewmodel.Habits.HabitosViewModel.PieMensualData?>(null) }
 
     // Recalcular pie cuando cambian el hábito, el mes o el historial
-    LaunchedEffect(habito?.id, mesSeleccionado, historialMes.size) {
+    LaunchedEffect(habito?.id, mesSeleccionado, historialMes.size, hoy) {
         if (habito != null) {
             pieMensual = viewModel.calcularPieMensualVersionado(habito!!, mesSeleccionado, historialMes, hoy)
         }
@@ -162,7 +166,7 @@ fun PantallaVistaMensualHabito(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { mesSeleccionado = mesSeleccionado.minusMonths(1) }) {
+                IconButton(onClick = { mesElegido = mesSeleccionado.minusMonths(1).takeIf { it != YearMonth.from(hoy) } }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
                 }
                 Text(
@@ -172,8 +176,8 @@ fun PantallaVistaMensualHabito(
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(
-                    onClick = { mesSeleccionado = mesSeleccionado.plusMonths(1) },
-                    enabled = mesSeleccionado < YearMonth.now()
+                    onClick = { mesElegido = mesSeleccionado.plusMonths(1).takeIf { it != YearMonth.from(hoy) } },
+                    enabled = mesSeleccionado < YearMonth.from(hoy)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                 }

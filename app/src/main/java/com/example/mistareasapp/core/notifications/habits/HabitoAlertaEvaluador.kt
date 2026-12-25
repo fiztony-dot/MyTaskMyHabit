@@ -31,13 +31,12 @@ object HabitoAlertaEvaluador {
             ahora.toLocalTime().isBefore(habito.horaAlerta) ||
             habito.tipoObjetivo.name == "LIMITE_MAXIMO" ||
             habito.pausado ||
-            !habito.aplicaEn(ahora.toLocalDate())
+            !habito.aplicaEn(ahora.toLocalDate()) ||
+            progresoHoy?.completado == true
         ) return null
 
         return when (habito.frecuencia) {
-            FrecuenciaHabito.DIARIA -> if (progresoHoy?.completado != true) {
-                HabitoAlertaResultado(TipoAlertaHabito.DIARIA)
-            } else null
+            FrecuenciaHabito.DIARIA -> HabitoAlertaResultado(TipoAlertaHabito.DIARIA)
             FrecuenciaHabito.SEMANAL -> evaluarPeriodo(
                 habito, ahora.toLocalDate(), historial,
                 ahora.toLocalDate().with(java.time.DayOfWeek.MONDAY),
@@ -104,11 +103,22 @@ object HabitoAlertaEvaluador {
     private fun Habito.aplicaEn(fecha: LocalDate): Boolean =
         diasSemanaSet()?.contains(fecha.dayOfWeek) ?: true
 
-    fun estaEnVentanaDeQuinceMinutos(horaAlerta: LocalTime, ahora: LocalDateTime): Boolean {
-        val inicio = ahora.minusMinutes(15)
+    fun estaEnVentanaDeQuinceMinutos(horaAlerta: LocalTime, ahora: LocalDateTime): Boolean =
+        momentoPendiente(horaAlerta, ahora) != null
+
+    /**
+     * Día y hora de la alerta que toca evaluar en este ciclo, o null. Puede ser de ayer.
+     * Las alertas desde las 23:45 admiten una hora de retraso para no perderse al pasar
+     * la medianoche; los repetidos los evita [ControlAvisos].
+     */
+    fun momentoPendiente(horaAlerta: LocalTime, ahora: LocalDateTime): LocalDateTime? {
+        val margen = if (horaAlerta.isBefore(ALERTA_TARDIA)) 15L else 60L
+        val inicio = ahora.minusMinutes(margen)
         val hoy = ahora.toLocalDate()
         return sequenceOf(hoy, hoy.minusDays(1))
             .map { LocalDateTime.of(it, horaAlerta) }
-            .any { !it.isBefore(inicio) && !it.isAfter(ahora) }
+            .firstOrNull { !it.isBefore(inicio) && !it.isAfter(ahora) }
     }
+
+    private val ALERTA_TARDIA: LocalTime = LocalTime.of(23, 45)
 }

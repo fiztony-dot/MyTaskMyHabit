@@ -20,6 +20,7 @@ import java.util.Locale
 @Composable
 fun SelectorFechaConProgreso(
     fechaSeleccionada: LocalDate,
+    hoy: LocalDate,
     progresoGeneral: Float,
     onFechaAnterior: () -> Unit,
     onFechaSiguiente: () -> Unit,
@@ -53,7 +54,7 @@ fun SelectorFechaConProgreso(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    val semanaActual = LocalDate.now().get(WeekFields.of(Locale("es")).weekOfWeekBasedYear())
+                    val semanaActual = hoy.get(WeekFields.of(Locale("es")).weekOfWeekBasedYear())
                     val semana = lunes.get(WeekFields.of(Locale("es")).weekOfWeekBasedYear())
                     Text(
                         text = if (semana == semanaActual) "esta semana" else "semana $semana",
@@ -69,7 +70,7 @@ fun SelectorFechaConProgreso(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (fechaSeleccionada == LocalDate.now()) "hoy" else
+                        text = if (fechaSeleccionada == hoy) "hoy" else
                             fechaSeleccionada.format(DateTimeFormatter.ofPattern("EEEE", Locale("es"))),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

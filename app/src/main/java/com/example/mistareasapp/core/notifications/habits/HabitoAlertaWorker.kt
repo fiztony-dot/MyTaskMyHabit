@@ -21,11 +21,20 @@ class HabitoAlertaWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         runCatching {
             val ahora = LocalDateTime.now()
-            val hoy = ahora.toLocalDate()
+            val avisos = applicationContext.getSharedPreferences("habitos_avisos", Context.MODE_PRIVATE)
+            val control = ControlAvisos(
+                leer = { avisos.getString(it.toString(), null) },
+                guardar = { id, valor -> avisos.edit().putString(id.toString(), valor).apply() }
+            )
             val dao = AppDatabase.getDatabase(applicationContext).habitoDao()
             dao.obtenerHabitosConAlertaActiva().forEach { habito ->
                 val hora = habito.horaAlerta ?: return@forEach
-                if (!HabitoAlertaEvaluador.estaEnVentanaDeQuinceMinutos(hora, ahora)) return@forEach
+                val momento = HabitoAlertaEvaluador.momentoPendiente(hora, ahora) ?: return@forEach
+                if (control.yaAvisado(habito.id, momento)) return@forEach
+                // La alerta se evalúa contra el día al que pertenece, que puede ser ayer
+                val hoy = momento.toLocalDate()
+                val deAyer = hoy.isBefore(ahora.toLocalDate())
+                if (deAyer && habito.fechaInicio.isAfter(hoy)) return@forEach
 
                 // Load only the historial needed for the evaluation window,
                 // not the full history (which could be thousands of rows per habit).
@@ -46,17 +55,18 @@ class HabitoAlertaWorker(context: Context, params: WorkerParameters) : Coroutine
 
                 val resultado = HabitoAlertaEvaluador.evaluar(
                     habito,
-                    ahora,
-                    historial.lastOrNull { it.fecha == hoy },
+                    momento,
+                    historial.filter { it.fecha == hoy }.maxByOrNull { it.id },
                     historial
                 ) ?: return@forEach
-                mostrarNotificacion(habito.id, habito.nombre, resultado)
+                mostrarNotificacion(habito.id, habito.nombre, resultado, deAyer)
+                control.marcar(habito.id, momento)
             }
             Result.success()
         }.getOrElse { Result.retry() }
     }
 
-    private fun mostrarNotificacion(idHabito: Long, nombre: String, resultado: HabitoAlertaResultado) {
+    private fun mostrarNotificacion(idHabito: Long, nombre: String, resultado: HabitoAlertaResultado, deAyer: Boolean) {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -73,11 +83,7 @@ class HabitoAlertaWorker(context: Context, params: WorkerParameters) : Coroutine
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val texto = when (resultado.tipo) {
-            TipoAlertaHabito.DIARIA -> "Aún no has registrado $nombre hoy"
-            TipoAlertaHabito.SEMANAL -> "En riesgo: llevas ${resultado.cumplidos}/${resultado.objetivo} $nombre esta semana y quedan ${resultado.diasRestantes} días"
-            TipoAlertaHabito.MENSUAL -> "En riesgo: llevas ${resultado.cumplidos}/${resultado.objetivo} $nombre este mes y quedan ${resultado.diasRestantes} días"
-        }
+        val texto = textoAlerta(nombre, resultado, deAyer)
         manager.notify(idHabito.toInt(), NotificationCompat.Builder(applicationContext, CANAL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(nombre)

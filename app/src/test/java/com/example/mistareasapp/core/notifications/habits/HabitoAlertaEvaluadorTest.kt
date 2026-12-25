@@ -135,6 +135,75 @@ class HabitoAlertaEvaluadorTest {
         assertNull(evaluar(habito, LocalDateTime.of(2026, 9, 8, 18, 15)))
     }
 
+    // ── A2: alertas cerca de la medianoche ──────────────────────────────────
+
+    @Test
+    fun alertaTardiaSeEvaluaContraSuDiaAunqueElCicloCorraPasadaLaMedianoche() {
+        val hora = LocalTime.of(23, 50)
+        val habito = habito(FrecuenciaHabito.DIARIA).copy(horaAlerta = hora)
+        val momento = HabitoAlertaEvaluador.momentoPendiente(hora, LocalDateTime.of(2026, 9, 13, 0, 20))
+        assertEquals(LocalDateTime.of(2026, 9, 12, 23, 50), momento)
+        assertNotNull(evaluar(habito, momento!!))
+        assertNull(evaluar(habito, momento, listOf(historial(LocalDate.of(2026, 9, 12)))))
+    }
+
+    @Test
+    fun margenAmpliadoSoloDesdeLas2345() {
+        val dia = LocalDate.of(2026, 9, 12)
+        fun pendiente(hora: LocalTime, ahora: LocalDateTime) = HabitoAlertaEvaluador.momentoPendiente(hora, ahora)
+        assertNotNull(pendiente(LocalTime.of(23, 45), dia.plusDays(1).atTime(0, 45)))
+        assertNull(pendiente(LocalTime.of(23, 45), dia.plusDays(1).atTime(0, 46)))
+        assertNull(pendiente(LocalTime.of(23, 44), dia.plusDays(1).atTime(0, 0)))
+        assertNull(pendiente(LocalTime.of(18, 0), dia.atTime(18, 16)))
+        assertNull(pendiente(LocalTime.of(23, 50), dia.atTime(23, 49)))
+    }
+
+    @Test
+    fun cadaAlertaSeAvisaUnaSolaVez() {
+        val guardado = mutableMapOf<Long, String>()
+        val control = ControlAvisos(guardado::get) { id, valor -> guardado[id] = valor }
+        val hora = LocalTime.of(23, 50)
+        fun ciclo(ahora: LocalDateTime): Boolean {
+            val momento = HabitoAlertaEvaluador.momentoPendiente(hora, ahora) ?: return false
+            if (control.yaAvisado(1, momento)) return false
+            control.marcar(1, momento)
+            return true
+        }
+        val noche = LocalDate.of(2026, 9, 12)
+        assertEquals(true, ciclo(noche.atTime(23, 55)))
+        assertEquals(false, ciclo(noche.plusDays(1).atTime(0, 10)))
+        assertEquals(false, ciclo(noche.plusDays(1).atTime(0, 25)))
+        assertEquals(true, ciclo(noche.plusDays(1).atTime(23, 55)))
+    }
+
+    @Test
+    fun elAvisoEntregadoPasadaLaMedianocheHablaDeAyer() {
+        val diaria = HabitoAlertaResultado(TipoAlertaHabito.DIARIA)
+        assertEquals("Aún no has registrado Lectura hoy", textoAlerta("Lectura", diaria, deAyer = false))
+        assertEquals("Ayer no registraste Lectura", textoAlerta("Lectura", diaria, deAyer = true))
+    }
+
+    // ── A2: ya cumplido hoy ─────────────────────────────────────────────────
+
+    @Test
+    fun cumplidoHoyNoNotificaEnNingunaFrecuencia() {
+        FrecuenciaHabito.values().forEach { frecuencia ->
+            val habito = habito(frecuencia).copy(vecesPorDia = 7)
+            val finDeMes = LocalDateTime.of(2026, 9, 30, 18, 15)
+            assertNull(evaluar(habito, finDeMes, listOf(historial(finDeMes.toLocalDate()))))
+        }
+    }
+
+    @Test
+    fun sinMarcarHoyElUltimoDiaPosibleSigueAvisando() {
+        val habito = habito(FrecuenciaHabito.SEMANAL).copy(vecesPorDia = 3)
+        val dosHechos = listOf(historial(LocalDate.of(2026, 9, 7)), historial(LocalDate.of(2026, 9, 8)))
+        val domingo = LocalDateTime.of(2026, 9, 13, 18, 15)
+        assertEquals(1, evaluar(habito, domingo, dosHechos)?.diasRestantes)
+        val sinCompletar = HabitoHistorial(habitoId = 1, fecha = domingo.toLocalDate(), completado = false)
+        assertNotNull(evaluar(habito, domingo, dosHechos + sinCompletar))
+    }
+
     private fun evaluar(habito: Habito, momento: LocalDateTime, historial: List<HabitoHistorial> = emptyList()) =
         HabitoAlertaEvaluador.evaluar(
             habito, momento, historial.lastOrNull { it.fecha == momento.toLocalDate() }, historial

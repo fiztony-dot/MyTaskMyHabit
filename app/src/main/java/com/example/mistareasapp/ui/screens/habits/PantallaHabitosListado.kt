@@ -1,5 +1,6 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import com.example.mistareasapp.ui.components.habits.ObservarCambioDeDia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +58,8 @@ import java.util.Locale
 fun PantallaHabitosListado(viewModel: HabitosViewModel, navController: NavHostController, modifier: Modifier = Modifier) {
     val habitosSemana by viewModel.habitosConHistorialSemanal.collectAsState()
     val fechaSeleccionada by viewModel.fechaSeleccionada.collectAsState()
-    val hoy = LocalDate.now()
+    ObservarCambioDeDia(viewModel::refrescarHoy)
+    val hoy by viewModel.hoy.collectAsState()
     val categorias by viewModel.categoriasHabitos.collectAsState(initial = emptyList())
     val agrupar = viewModel.agruparPorCategoria
 
@@ -69,6 +71,7 @@ fun PantallaHabitosListado(viewModel: HabitosViewModel, navController: NavHostCo
         Spacer(modifier = Modifier.height(8.dp))
         SelectorFechaConProgreso(
             fechaSeleccionada = fechaSeleccionada,
+            hoy = hoy,
             progresoGeneral = progresoGeneral,
             onFechaAnterior = { viewModel.cambiarFecha(fechaSeleccionada.minusWeeks(1)) },
             onFechaSiguiente = { viewModel.cambiarFecha(fechaSeleccionada.plusWeeks(1)) },
@@ -408,7 +411,6 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
                     val limiteBase = habito.limiteMaximo ?: 0.0
                     // Para MENSUAL: usar acumulado del mes completo y límite proporcional
                     val (acumPeriodo, limitePeriodo) = if (esMensual) {
-                        val hoy = LocalDate.now()
                         val primerDiaMes = hoy.withDayOfMonth(1)
                         val diasTotalesMes = hoy.lengthOfMonth().toDouble()
                         val d1 = if (habito.fechaInicio.isAfter(primerDiaMes)) habito.fechaInicio else primerDiaMes
@@ -766,10 +768,10 @@ fun DialogoLimiteMaximoFecha(
                         onClick = {
                             if (modoEdicion) {
                                 // Reemplazar el total del día (permite cualquier valor ≥ 0)
-                                viewModel.establecerTotalLimiteMaximo(habito, historial, valorDecimal, fecha)
+                                viewModel.establecerTotalLimiteMaximo(habito, valorDecimal, fecha)
                             } else if (valorDecimal != 0.0) {
                                 // Sumar al acumulado del día
-                                viewModel.registrarLimiteMaximo(habito, historial, valorDecimal, fecha)
+                                viewModel.registrarLimiteMaximo(habito, valorDecimal, fecha)
                             }
                             onDismiss()
                         },
@@ -802,7 +804,7 @@ fun DialogoLimiteMaximoFecha(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.eliminarRegistroDia(historial)
+                        viewModel.eliminarRegistroDia(habito.id, fecha)
                         mostrarConfirmEliminar = false
                         onDismiss()
                     },

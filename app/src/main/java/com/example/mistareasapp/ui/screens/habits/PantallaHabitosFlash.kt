@@ -1,5 +1,6 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import com.example.mistareasapp.ui.components.habits.ObservarCambioDeDia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,6 +60,8 @@ fun PantallaHabitosFlash(
 ) {
     val fechaSeleccionada by viewModel.fechaSeleccionada.collectAsState()
     val habitosConProgreso by viewModel.habitosConProgreso.collectAsState()
+    ObservarCambioDeDia(viewModel::refrescarHoy)
+    val hoy by viewModel.hoy.collectAsState()
 
     // Barra general: media ponderada por min(diasEfectivos,180)×dificultad
     // Excluye hábitos sin ningún periodo histórico completado (su único periodo está en curso)
@@ -75,6 +78,7 @@ fun PantallaHabitosFlash(
         Spacer(modifier = Modifier.height(8.dp))
         SelectorFechaConProgreso(
             fechaSeleccionada = fechaSeleccionada,
+            hoy = hoy,
             progresoGeneral = progreso,
             onFechaAnterior = { viewModel.cambiarFecha(fechaSeleccionada.minusDays(1)) },
             onFechaSiguiente = { viewModel.cambiarFecha(fechaSeleccionada.plusDays(1)) }
@@ -156,7 +160,7 @@ fun HabitoFlashItem(item: HabitoConProgreso, viewModel: HabitosViewModel, navCon
     val completadosPeriodo = item.completadosPeriodo
 
     // Objetivo por % de días (solo para hábitos no diarios de frecuencia)
-    val hoyLocal = LocalDate.now()
+    val hoyLocal by viewModel.hoy.collectAsState()
     val diasEnPeriodo = when (habito.frecuencia) {
         FrecuenciaHabito.SEMANAL -> 7
         FrecuenciaHabito.MENSUAL -> hoyLocal.lengthOfMonth()
@@ -316,7 +320,7 @@ fun HabitoFlashItem(item: HabitoConProgreso, viewModel: HabitosViewModel, navCon
                                 esLimiteMaximo -> mostrarDialogoLimite = true
                                 esPorTareas -> mostrarDialogoTareas = true
                                 esCuantitativo -> mostrarDialogoCuantitativo = true
-                                else -> viewModel.toggleHabitoCompleto(habito, progreso)
+                                else -> viewModel.toggleHabitoCompleto(habito)
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -395,6 +399,7 @@ fun HabitoFlashItem(item: HabitoConProgreso, viewModel: HabitosViewModel, navCon
             habito = habito,
             progreso = progreso,
             fecha = fechaSeleccionada,
+            fechaGuardado = null,
             viewModel = viewModel,
             onDismiss = { mostrarDialogoTareas = false }
         )
@@ -404,6 +409,7 @@ fun HabitoFlashItem(item: HabitoConProgreso, viewModel: HabitosViewModel, navCon
             habito = habito,
             progreso = progreso,
             fecha = fechaSeleccionada,
+            fechaGuardado = null,
             viewModel = viewModel,
             onDismiss = { mostrarDialogoCuantitativo = false }
         )
@@ -461,6 +467,8 @@ fun DialogoTareasHabito(
     habito: com.example.mistareasapp.data.habits.Habito,
     progreso: com.example.mistareasapp.data.habits.HabitoHistorial?,
     fecha: java.time.LocalDate,
+    // null: se guarda en el día seleccionado en el momento de pulsar
+    fechaGuardado: java.time.LocalDate? = fecha,
     viewModel: HabitosViewModel,
     onDismiss: () -> Unit
 ) {
@@ -523,7 +531,7 @@ fun DialogoTareasHabito(
         },
         confirmButton = {
             TextButton(onClick = {
-                viewModel.registrarCumplimientoTareas(habito, progreso, estadoTareas, fecha)
+                viewModel.registrarCumplimientoTareas(habito, estadoTareas, fechaGuardado)
                 onDismiss()
             }) { Text("Guardar") }
         },
@@ -538,14 +546,16 @@ fun DialogoCuantitativo(
     habito: com.example.mistareasapp.data.habits.Habito,
     progreso: com.example.mistareasapp.data.habits.HabitoHistorial?,
     fecha: java.time.LocalDate,
+    // null: se guarda en el día seleccionado en el momento de pulsar
+    fechaGuardado: java.time.LocalDate? = fecha,
     viewModel: HabitosViewModel,
     onDismiss: () -> Unit
 ) {
     val objetivo = habito.objetivoValor ?: habito.vecesPorDia
     val unidad = habito.unidad ?: ""
-    var valor by remember { mutableStateOf(progreso?.valorProgreso ?: 0) }
+    var valor by remember(fecha) { mutableStateOf(progreso?.valorProgreso ?: 0) }
     // TextFieldValue con selección inicial de todo el texto para poder escribir sin borrar antes
-    var textoValor by remember {
+    var textoValor by remember(fecha) {
         val initText = if (valor == 0) "" else valor.toString()
         mutableStateOf(TextFieldValue(text = initText, selection = TextRange(0, initText.length)))
     }
@@ -723,7 +733,7 @@ fun DialogoCuantitativo(
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                     Button(
                         onClick = {
-                            viewModel.registrarCumplimientoCuantitativo(habito, progreso, valor, fecha)
+                            viewModel.registrarCumplimientoCuantitativo(habito, valor, fechaGuardado)
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f)
@@ -753,7 +763,7 @@ fun DialogoCuantitativo(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.eliminarRegistroDia(progreso)
+                        viewModel.eliminarRegistroDia(habito.id, fechaGuardado)
                         mostrarConfirmEliminar = false
                         onDismiss()
                     },
@@ -782,7 +792,7 @@ fun DialogoLimiteMaximo(
     val unidad = habito.unidad ?: ""
 
     var modoEdicion by remember { mutableStateOf(false) }
-    var textoValor by remember { mutableStateOf("") }
+    var textoValor by remember(fecha) { mutableStateOf("") }
     var mostrarUbe by remember { mutableStateOf(false) }
     var tipoBebida by remember { mutableStateOf(TipoBebidaUBE.CERVEZA_SIDRA) }
     var textoMl by remember { mutableStateOf("") }
@@ -970,9 +980,9 @@ fun DialogoLimiteMaximo(
                     Button(
                         onClick = {
                             if (modoEdicion) {
-                                viewModel.establecerTotalLimiteMaximo(habito, progreso.progreso, valorDecimal, fecha)
+                                viewModel.establecerTotalLimiteMaximo(habito, valorDecimal)
                             } else if (valorDecimal != 0.0) {
-                                viewModel.registrarLimiteMaximo(habito, progreso.progreso, valorDecimal, fecha)
+                                viewModel.registrarLimiteMaximo(habito, valorDecimal)
                             }
                             onDismiss()
                         },
@@ -1003,7 +1013,7 @@ fun DialogoLimiteMaximo(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.eliminarRegistroDia(progreso.progreso)
+                        viewModel.eliminarRegistroDia(habito.id)
                         mostrarConfirmEliminar = false
                         onDismiss()
                     },
