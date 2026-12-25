@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { cumplimientoTareas, evolucion } from '../../lib/habitos/calculo'
 import { formatear, inicioMes, maxF, rango, sumarDias, sumarMeses } from '../../lib/habitos/fechas'
 import { Barras, CalendarioMes, Leyenda, MapaAnual } from './Graficos'
-import { ESTADOS, numero, racha, tanto, textoObjetivo, textoPeriodo } from './comun'
+import { textoHoy, textoObjetivoCumplido, textoProgreso } from '../../lib/habitos/textos'
+import { numero, racha, tanto, textoObjetivo } from './comun'
 
 const corta = (f) => formatear(f, { day: 'numeric', month: 'numeric' })
 
@@ -32,7 +33,6 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
     valor: Math.round(g.valor * 100),
   }))
   const porCiento = (v) => `${v} %`
-  const estados = ['cumplido', 'noCumplido', ...(limite ? ['sinRegistroCumplido'] : ['pendiente']), 'pausa', 'fuera']
 
   return (
     <div className="hb-detalle">
@@ -43,7 +43,7 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
         <h2>{habito.nombre}</h2>
         {habito.descripcion && <p className="hb-nota">{habito.descripcion}</p>}
         <p>{textoObjetivo(habito)}</p>
-        <p className="hb-nota">Desde el {formatear(habito.fecha_inicio)} · hoy: {ESTADOS[dato.hoyEstado].toLowerCase()} · {textoPeriodo(dato)}</p>
+        <p className="hb-nota">Desde el {formatear(habito.fecha_inicio)} · {textoHoy(dato)} · {textoProgreso(dato)}{textoObjetivoCumplido(dato) && ` · ${textoObjetivoCumplido(dato)}`}</p>
         <div className="hb-cifras">
           <Cifra valor={tanto(dato.pct)} texto="cumplimiento" />
           <Cifra valor={racha(habito, dato.racha.actual)} texto="racha actual" />
@@ -51,6 +51,7 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
         </div>
       </header>
 
+      <div className="hb-dos">
       <section className="hb-tarjeta">
         <div className="hb-fila">
           <h3>Calendario</h3>
@@ -69,7 +70,7 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
             <CalendarioMes ctx={dato} mes={mes} />
           </>
         ) : <MapaAnual ctx={dato} desde={desde} />}
-        <Leyenda estados={estados} />
+        <Leyenda habito={habito} />
       </section>
 
       <section className="hb-tarjeta">
@@ -77,11 +78,12 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
         {habito.frecuencia !== 'MENSUAL' && <Barras titulo="Cumplimiento por semana" datos={barras('semana')} formato={porCiento} maximo={100} />}
         <Barras titulo="Cumplimiento por mes" datos={barras('mes')} formato={porCiento} maximo={100} />
       </section>
+      </div>
 
       {cuantitativo && (
         <section className="hb-tarjeta">
           <h3>Valores</h3>
-          <p>{textoPeriodo(dato)}</p>
+          <p>{textoProgreso(dato)}</p>
           <p className="hb-nota">Total del rango: {numero(totalRango)} {habito.unidad}</p>
           <Barras titulo={`Por día (${habito.unidad ?? 'cantidad'}), últimos 60 días como máximo`} datos={diasValores} objetivo={objetivoDiario} />
         </section>

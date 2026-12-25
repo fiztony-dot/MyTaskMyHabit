@@ -1,6 +1,7 @@
 import { diaSemana, formatear, lunes, rango, sumarDias, inicioMes, finMes, maxF } from '../../lib/habitos/fechas'
 import { estadoDia } from '../../lib/habitos/calculo'
-import { ESTADOS, numero } from './comun'
+import { etiquetaEstado, leyendaDe } from '../../lib/habitos/textos'
+import { numero } from './comun'
 
 /** Barras de una sola serie, con línea opcional de objetivo y tabla de datos. */
 export function Barras({ datos, objetivo, titulo, maximo, formato = numero }) {
@@ -56,7 +57,7 @@ function Celda({ ctx, fecha, conNumero }) {
   const registro = ctx.registros.get(fecha)
   const valor = ctx.habito.tipo_objetivo === 'CUANTITATIVO' ? registro?.valor_progreso
     : ctx.habito.tipo_objetivo === 'LIMITE_MAXIMO' ? registro?.valor_decimal : undefined
-  const texto = `${formatear(fecha)}: ${ESTADOS[estado]}${valor != null ? ` (${numero(valor)})` : ''}`
+  const texto = `${formatear(fecha)}: ${etiquetaEstado(ctx.habito, estado)}${valor != null ? ` (${numero(valor)})` : ''}`
   return (
     <span className={`hb-celda hb-${estado}`} title={texto} aria-label={texto} role="img">
       {conNumero ? +fecha.slice(8) : null}
@@ -88,10 +89,10 @@ export function MapaAnual({ ctx, desde }) {
   )
 }
 
-export function Leyenda({ estados }) {
+export function Leyenda({ habito }) {
   return (
     <ul className="hb-leyenda">
-      {estados.map((e) => <li key={e}><span className={`hb-celda hb-${e}`} />{ESTADOS[e]}</li>)}
+      {leyendaDe(habito).map((e) => <li key={e}><span className={`hb-celda hb-${e}`} />{etiquetaEstado(habito, e)}</li>)}
     </ul>
   )
 }

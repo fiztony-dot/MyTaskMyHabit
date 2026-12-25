@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as c from '../src/lib/habitos/calculo.js'
 import * as f from '../src/lib/habitos/fechas.js'
 import { ampliar, descargarTodo } from '../src/lib/habitos/carga.js'
+import * as t from '../src/lib/habitos/textos.js'
 
 const habito = (extra = {}) => ({
   id: 1, nombre: 'Lectura', fecha_inicio: '2026-09-01', frecuencia: 'DIARIA', tipo_objetivo: 'FRECUENCIA',
@@ -155,6 +156,60 @@ test('% general: peso por vida y dificultad; los pausados decaen', () => {
   const a = { habito: habito({ dificultad: 1 }), pct: 1, dias: 10 }
   const b = { habito: habito({ dificultad: 1, pausado: true, fecha_inicio_pausa: '2026-06-14' }), pct: 0, dias: 10 }
   assert.equal(c.porcentajeGeneral([a, b], '2026-09-12'), Math.fround(10 / 15))
+})
+
+// ── Estado de hoy ───────────────────────────────────────────────────────────
+
+const dato = (h, registros = [], hoy = '2026-09-12', extra = {}) => {
+  const x = ctx(h, registros, hoy, extra)
+  return { ...x, hoyEstado: c.estadoHoy(x), actual: c.periodoActual(x) }
+}
+const ingles = habito({ frecuencia: 'SEMANAL', tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 100, unidad: 'min' })
+
+test('semanal por cantidad con registro hoy y objetivo sin cumplir: hecho hoy', () => {
+  const d = dato(ingles, [cantidad('2026-09-10', 25), cantidad('2026-09-12', 15)])
+  assert.equal(d.hoyEstado, 'cumplido')
+  assert.equal(t.textoHoy(d), 'Hecho hoy · 15 min')
+  assert.equal(t.textoProgreso(d), '40/100 min esta semana')
+  assert.equal(t.textoObjetivoCumplido(d), null)
+  assert.deepEqual(c.semanaActual(d).map((x) => x.estado),
+    ['sinActividad', 'sinActividad', 'sinActividad', 'cumplido', 'sinActividad', 'cumplido', 'fuera'])
+})
+
+test('semanal por cantidad sin registro hoy', () => {
+  const d = dato(ingles, [cantidad('2026-09-10', 25), cantidad('2026-09-12', 0)])
+  assert.equal(d.hoyEstado, 'pendiente')
+  assert.equal(t.textoHoy(d), 'Sin registro hoy')
+})
+
+test('objetivo semanal ya cumplido: se indica aparte del estado de hoy', () => {
+  const d = dato(ingles, [cantidad('2026-09-10', 120)])
+  assert.equal(t.textoHoy(d), 'Sin registro hoy')
+  assert.equal(t.textoObjetivoCumplido(d), 'Objetivo semanal cumplido')
+})
+
+test('mensual por veces', () => {
+  const h = habito({ frecuencia: 'MENSUAL', veces_por_dia: 2 })
+  const d = dato(h, [hecho('2026-09-03'), hecho('2026-09-12')])
+  assert.equal(t.textoHoy(d), 'Hecho hoy')
+  assert.equal(t.textoProgreso(d), '2/2 días este mes')
+  assert.equal(t.textoObjetivoCumplido(d), 'Objetivo mensual cumplido')
+  assert.equal(c.estadoDia(d, '2026-09-02'), 'sinActividad')
+  assert.deepEqual(t.leyendaDe(h), ['cumplido', 'sinActividad', 'pendiente', 'pausa', 'fuera'])
+})
+
+test('diario sin cambios: pendiente hoy y rojo en los días pasados', () => {
+  const d = dato(habito())
+  assert.equal(t.textoHoy(d), 'Pendiente hoy')
+  assert.equal(c.estadoDia(d, '2026-09-11'), 'noCumplido')
+  assert.equal(t.textoObjetivoCumplido(d), null)
+})
+
+test('límite máximo y pausa', () => {
+  const h = habito({ tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 2, unidad: 'UBE' })
+  assert.equal(t.textoHoy(dato(h)), 'Cumplido sin registro')
+  assert.equal(t.textoHoy(dato(h, [hecho('2026-09-12', { valor_decimal: 3 })])), 'Límite superado · 3 UBE')
+  assert.equal(t.textoHoy(dato({ ...ingles, pausado: true }, [cantidad('2026-09-12', 15)])), 'En pausa')
 })
 
 // ── Carga ───────────────────────────────────────────────────────────────────

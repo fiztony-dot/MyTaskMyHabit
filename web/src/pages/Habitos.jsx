@@ -4,7 +4,8 @@ import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import SidebarHabitos from '../components/habitos/SidebarHabitos'
 import DetalleHabito, { Cifra } from '../components/habitos/DetalleHabito'
-import { ESTADOS, racha, tanto, textoPeriodo } from '../components/habitos/comun'
+import TarjetaHabito from '../components/habitos/TarjetaHabito'
+import { racha, tanto } from '../components/habitos/comun'
 import { porcentajeGeneral } from '../lib/habitos/calculo'
 import { formatear } from '../lib/habitos/fechas'
 import { useHabitos } from '../hooks/useHabitos'
@@ -21,6 +22,7 @@ export default function Habitos() {
   const [rangoSel, setRangoSel] = useState('12m')
   const [filtro, setFiltro] = useState('todos')
   const [categoria, setCategoria] = useState(null)
+  const [agrupar, setAgrupar] = useState(true)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { habitos, definiciones, registrosTareas, desde, hoy, cargando, error, actualizar } = useHabitos(rangoSel)
 
@@ -35,6 +37,14 @@ export default function Habitos() {
     }))
     .filter((c) => c.habitos.length > 0)
 
+  const bloques = agrupar ? grupos : visibles.length ? [{ id: 'todos', habitos: visibles }] : []
+  const chips = [
+    ['todos', 'Todos', habitos.length],
+    ['activos', 'Activos', habitos.filter((d) => !d.habito.pausado).length],
+    ['pausa', 'En pausa', habitos.filter((d) => d.habito.pausado).length],
+    ['criticos', 'Críticos', habitos.filter((d) => d.critico).length],
+  ]
+
   const seleccionado = id ? habitos.find((d) => String(d.habito.id) === id) : null
   const general = porcentajeGeneral(habitos, hoy)
   const mejor = habitos.filter((d) => !d.habito.pausado)
@@ -45,13 +55,9 @@ export default function Habitos() {
       rail={<Rail onMenuOpen={() => setSidebarOpen(true)} />}
       sidebarOpen={sidebarOpen}
       onCloseSidebar={() => setSidebarOpen(false)}
-      sidebar={
-        <SidebarHabitos
-          categorias={categorias} categoria={categoria} filtro={filtro} habitos={habitos} onLogout={logout}
-          onCategoria={(c) => { setCategoria(c); setSidebarOpen(false); navigate('/habitos') }}
-          onFiltro={(f) => { setFiltro(f); setSidebarOpen(false); navigate('/habitos') }}
-        />
-      }
+      // La columna solo queda como menú de la app en móvil (tema, contraseña, salir)
+      sidebarCollapsed
+      sidebar={<SidebarHabitos onLogout={logout} />}
     >
       <header className="hb-cabecera">
         <h1>Hábitos</h1>
@@ -87,11 +93,10 @@ export default function Habitos() {
 
         {!cargando && !error && habitos.length > 0 && !seleccionado && (
           <>
-            <p className="hb-nota">
-              Del {formatear(desde)} al {formatear(hoy)}. Cumplimiento y rachas cuentan periodos cerrados; con «Todo»
-              son las mismas cifras que en el móvil.
+            <p className="hb-rango">
+              Del {formatear(desde)} al {formatear(hoy)} · cumplimiento y rachas de periodos cerrados; con «Todo», como en el móvil.
             </p>
-            <div className="hb-cifras">
+            <div className="hb-resumen">
               <Cifra valor={habitos.filter((d) => !d.habito.pausado).length} texto="activos" />
               <Cifra valor={tanto(general)} texto="cumplimiento global" />
               <Cifra valor={mejor ? racha(mejor.habito, mejor.racha.actual) : '—'} texto="mejor racha actual" detalle={mejor?.habito.nombre} />
@@ -99,12 +104,32 @@ export default function Habitos() {
               <Cifra valor={habitos.filter((d) => d.habito.pausado).length} texto="en pausa" />
             </div>
 
-            {grupos.length === 0 && <p className="hb-estado">Ningún hábito cumple el filtro.</p>}
-            {grupos.map((g) => (
+            <div className="hb-filtros">
+              <div className="hb-segmentos" role="group" aria-label="Estado">
+                {chips.map(([clave, texto, n]) => (
+                  <button key={clave} aria-pressed={filtro === clave} onClick={() => setFiltro(clave)}>{texto} <small>{n}</small></button>
+                ))}
+              </div>
+              <div className="hb-segmentos" role="group" aria-label="Categoría">
+                <button aria-pressed={categoria == null} onClick={() => setCategoria(null)}>Todas las categorías</button>
+                {categorias.map((c) => (
+                  <button key={c.id} aria-pressed={categoria === c.id} onClick={() => setCategoria(c.id)}>
+                    {c.nombre} <small>{habitos.filter((d) => d.habito.categoria_id === c.id).length}</small>
+                  </button>
+                ))}
+              </div>
+              <label className="hb-agrupar">
+                <input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} />
+                Agrupar por categoría
+              </label>
+            </div>
+
+            {bloques.length === 0 && <p className="hb-estado">Ningún hábito cumple el filtro.</p>}
+            {bloques.map((g) => (
               <section key={g.id ?? 'sin'}>
-                <h2 className="hb-categoria">{g.nombre}</h2>
-                <ul className="hb-lista">
-                  {g.habitos.map((d) => <Fila key={d.habito.id} dato={d} onAbrir={() => navigate(`/habitos/${d.habito.id}`)} />)}
+                {g.nombre && <h2 className="hb-categoria">{g.nombre}</h2>}
+                <ul className="hb-cuadricula">
+                  {g.habitos.map((d) => <TarjetaHabito key={d.habito.id} dato={d} onAbrir={() => navigate(`/habitos/${d.habito.id}`)} />)}
                 </ul>
               </section>
             ))}
@@ -112,26 +137,5 @@ export default function Habitos() {
         )}
       </main>
     </AppLayout>
-  )
-}
-
-function Fila({ dato, onAbrir }) {
-  const { habito } = dato
-  return (
-    <li>
-      <button className={`hb-habito${dato.critico ? ' hb-habito--critico' : ''}`} onClick={onAbrir}>
-        <span className={`hb-celda hb-${dato.hoyEstado}`} title={ESTADOS[dato.hoyEstado]} />
-        <span className="hb-habito-texto">
-          <strong>{habito.nombre}</strong>
-          <span className="hb-nota">{ESTADOS[dato.hoyEstado]} · {textoPeriodo(dato)}</span>
-          <span className="hb-nota">Racha {racha(habito, dato.racha.actual)} · mejor {racha(habito, dato.racha.mejor)}</span>
-          <span className="hb-progreso"><span style={{ width: tanto(dato.pct).replace(' ', '') }} /></span>
-        </span>
-        <span className="hb-habito-fin">
-          <strong>{tanto(dato.pct)}</strong>
-          {dato.critico && <span className="hb-etiqueta"><span className="material-icons" aria-hidden="true">warning</span>Crítico</span>}
-        </span>
-      </button>
-    </li>
   )
 }

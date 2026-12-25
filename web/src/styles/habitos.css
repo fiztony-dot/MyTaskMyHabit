@@ -12,7 +12,6 @@
 .hb-icono:hover { background: var(--color-header-hover); }
 
 .hb-contenido { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-4); color: var(--color-text); }
-.hb-contenido > * { max-width: 920px; margin-left: auto; margin-right: auto; }
 .hb-nota { color: var(--color-text-muted); font-size: var(--text-sm); }
 .hb-estado { text-align: center; padding: var(--sp-6) var(--sp-4); color: var(--color-text-muted); }
 .hb-boton, .hb-volver, .hb-segmentos button, .hb-navegacion button {
@@ -26,25 +25,52 @@
 .hb-volver .material-icons { font-size: 18px; }
 .hb-contenido button:focus-visible, .hb-cabecera button:focus-visible { box-shadow: var(--focus-ring); outline: none; }
 
-.hb-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--sp-2); margin-top: var(--sp-3); margin-bottom: var(--sp-3); }
+.hb-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--sp-2); margin-top: var(--sp-3); }
 .hb-cifra, .hb-tarjeta, .hb-habito { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r-md); }
 .hb-cifra { display: flex; flex-direction: column; padding: var(--sp-3); min-width: 0; }
 .hb-cifra strong { font-size: var(--text-xl); font-weight: var(--fw-semibold); }
 .hb-cifra span { color: var(--color-text-muted); font-size: var(--text-sm); }
 .hb-cifra small { color: var(--color-text-muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Resumen en una fila delgada */
+.hb-rango { margin: 0 0 var(--sp-2); font-size: var(--text-xs); color: var(--color-text-muted); }
+.hb-resumen { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.hb-resumen .hb-cifra { flex: 1 1 150px; flex-direction: row; align-items: baseline; gap: var(--sp-2); padding: 6px var(--sp-3); }
+.hb-resumen .hb-cifra strong { font-size: var(--text-lg); white-space: nowrap; }
+.hb-resumen .hb-cifra span { white-space: nowrap; }
+.hb-resumen .hb-cifra small { min-width: 0; }
+
+.hb-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); }
+.hb-filtros small { opacity: 0.7; }
+.hb-agrupar { display: flex; align-items: center; gap: var(--sp-1); margin-left: auto; font-size: var(--text-sm); color: var(--color-text-muted); cursor: pointer; }
 .hb-tarjeta { padding: var(--sp-4); margin-top: var(--sp-3); }
 .hb-tarjeta h2, .hb-tarjeta h3 { margin: 0 0 var(--sp-2); font-size: var(--text-md); }
 .hb-tarjeta p { margin: var(--sp-1) 0; }
 .hb-tarjeta ul { padding-left: var(--sp-4); font-size: var(--text-sm); }
 .hb-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
 
-.hb-categoria { font-size: var(--text-sm); text-transform: uppercase; color: var(--color-text-muted); margin-top: var(--sp-4); margin-bottom: var(--sp-2); }
-.hb-lista { list-style: none; padding: 0; margin-top: 0; display: grid; gap: var(--sp-2); }
-.hb-habito { width: 100%; display: flex; gap: var(--sp-3); align-items: flex-start; text-align: left; padding: var(--sp-3); cursor: pointer; font-family: inherit; color: inherit; }
+.hb-categoria { font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-muted); margin: var(--sp-3) 0 var(--sp-1); }
+.hb-cuadricula { list-style: none; padding: 0; margin: var(--sp-2) 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+@media (min-width: 700px) { .hb-cuadricula { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .hb-cuadricula { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1600px) { .hb-cuadricula { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hb-cuadricula li { display: flex; min-width: 0; }
+.hb-habito { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: var(--sp-2) var(--sp-3); cursor: pointer; font-family: inherit; color: inherit; }
 .hb-habito:hover { background: var(--color-surface-2); }
 .hb-habito--critico { border-color: var(--section-hoy); border-width: 2px; }
-.hb-habito-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.hb-habito-fin { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); }
+.hb-linea { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.hb-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-pct { font-weight: var(--fw-semibold); }
+.hb-hoy { font-size: var(--text-sm); }
+.hb-logrado { font-size: var(--text-xs); background: var(--pill-ok-bg); color: var(--pill-ok-text); border-radius: var(--r-pill); padding: 1px 8px; }
+.hb-pie { justify-content: space-between; flex-wrap: wrap; font-size: var(--text-xs); color: var(--color-text-muted); }
+.hb-semana { display: flex; gap: 3px; }
+.hb-semana .hb-celda { width: 14px; height: 14px; }
+.hb-etiqueta--pausa { background: var(--pill-neutro-bg); color: var(--pill-neutro-text); }
+
+/* Detalle: calendario y evolución lado a lado si hay sitio */
+@media (min-width: 1100px) { .hb-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; } }
+
 .hb-etiqueta { display: inline-flex; align-items: center; gap: 2px; background: var(--pill-hoy-bg); color: var(--pill-hoy-text); border-radius: var(--r-pill); padding: 2px 8px; font-size: var(--text-xs); }
 .hb-etiqueta .material-icons { font-size: 14px; }
 .hb-progreso { display: block; height: 4px; margin-top: var(--sp-1); background: var(--color-primary-tint); border-radius: var(--r-pill); overflow: hidden; }
@@ -56,6 +82,7 @@
 .hb-noCumplido { background: radial-gradient(circle, var(--section-vencidas) 2px, var(--pill-vencida-bg) 3px); color: var(--pill-vencida-text); border-color: var(--section-vencidas); }
 .hb-sinRegistroCumplido { background: var(--pill-ok-bg); color: var(--pill-ok-text); border: 2px dotted var(--section-semana); }
 .hb-pendiente { border-color: var(--section-hoy); }
+.hb-sinActividad { background: var(--pill-neutro-bg); color: var(--pill-neutro-text); }
 .hb-pausa { background: repeating-linear-gradient(45deg, var(--color-border) 0 2px, transparent 2px 5px); color: var(--color-text-muted); }
 .hb-fuera { border: 1px dashed var(--color-border); color: var(--color-text-muted); }
 .hb-mes .hb-noCumplido { background: var(--pill-vencida-bg); border-style: double; border-width: 4px; }
@@ -82,3 +109,12 @@
 .hb-tabla th, .hb-tabla td { text-align: left; padding: var(--sp-1) 0; border-bottom: 1px solid var(--color-border-soft); font-weight: var(--fw-normal); }
 .hb-tabla td { text-align: right; color: var(--color-text-muted); }
 .hb-vacio-mini { color: var(--color-text-muted); font-size: var(--text-sm); }
+
+/* En móvil, tres cifras por fila con el texto debajo */
+@media (max-width: 699px) {
+  .hb-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hb-resumen .hb-cifra { flex-direction: column; align-items: flex-start; gap: 0; padding: 6px var(--sp-2); }
+  .hb-resumen .hb-cifra strong { font-size: var(--text-md); }
+  .hb-resumen .hb-cifra span { white-space: normal; font-size: var(--text-xs); }
+  .hb-resumen .hb-cifra small { max-width: 100%; }
+}

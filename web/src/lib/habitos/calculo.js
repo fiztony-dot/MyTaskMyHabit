@@ -227,21 +227,13 @@ export function esCritico({ habito, registros, hoy }) {
   return completados(lista) + restantes <= objetivo
 }
 
-export function estadoHoy({ habito, pausas, registros, hoy }) {
-  if (habito.pausado || estaPausada(pausas, hoy)) return 'pausa'
-  if (habito.fecha_inicio > hoy) return 'fuera'
-  const r = registros.get(hoy)
-  if (esLimite(habito)) {
-    if (!r) return 'sinRegistroCumplido'
-    const limite = habito.limite_maximo ?? 0
-    return r.valor_decimal <= limite ? 'cumplido' : 'noCumplido'
-  }
-  if (!aplicaEn(habito, hoy)) return 'fuera'
-  return r?.completado ? 'cumplido' : 'pendiente'
-}
-
-/** Estado de un día en el calendario. */
+/**
+ * Estado de un día: la única regla, que usan la tarjeta, la mini-semana, el calendario y el
+ * detalle. Dice si ese día hubo actividad; el objetivo de la semana o del mes va aparte
+ * (periodoActual).
+ */
 export function estadoDia({ habito, versiones, pausas, registros, hoy }, fecha) {
+  if (fecha === hoy && habito.pausado) return 'pausa'
   // Antes del inicio no se cuenta nada, tampoco el «cumplido sin registro»
   if (fecha < habito.fecha_inicio || fecha > hoy) return 'fuera'
   if (estaPausada(pausas, fecha)) return 'pausa'
@@ -253,16 +245,25 @@ export function estadoDia({ habito, versiones, pausas, registros, hoy }, fecha) 
     const pct = porcentajeLimite(r.valor_decimal, limite, v.tramos_limite ?? habito.tramos_limite)
     return pct >= 100 ? 'cumplido' : 'noCumplido'
   }
-  if (habito.frecuencia === 'DIARIA' && !aplicaEn(habito, fecha)) return 'fuera'
+  const diario = habito.frecuencia === 'DIARIA'
+  if (diario && !aplicaEn(habito, fecha)) return 'fuera'
   let hecho = !!r?.completado
   if (esCuantitativo(habito)) {
-    hecho = habito.frecuencia === 'DIARIA'
+    hecho = diario
       ? (r?.valor_progreso ?? 0) >= objetivoCantidad(versionPara(habito, versiones, fecha))
       : (r?.valor_progreso ?? 0) > 0
   }
   if (hecho) return 'cumplido'
-  return fecha === hoy ? 'pendiente' : 'noCumplido'
+  if (!aplicaEn(habito, fecha)) return 'fuera'
+  if (fecha === hoy) return 'pendiente'
+  return diario ? 'noCumplido' : 'sinActividad'
 }
+
+export const estadoHoy = (ctx) => estadoDia(ctx, ctx.hoy)
+
+/** De lunes a domingo de la semana en curso. */
+export const semanaActual = (ctx) =>
+  rango(lunes(ctx.hoy), sumarDias(lunes(ctx.hoy), 6)).map((fecha) => ({ fecha, estado: estadoDia(ctx, fecha) }))
 
 /** Media de los periodos por semana o por mes (según la fecha de inicio de cada periodo). */
 export function evolucion(periodos, por, cuantas = 12) {
