@@ -444,3 +444,34 @@ Lo calcula una sola función, `estadoDia` (`web/src/lib/habitos/calculo.js`), qu
 - El calendario y los gráficos son propios de la PWA.
 - «Crítico» no depende de tener la alerta activada.
 - Los diarios nunca son críticos.
+
+## 13. H5: pestaña «Estadísticas»
+
+Funciones puras en `web/src/lib/habitos/estadisticas.js`, sobre las reglas de la sección 12. El cumplimiento global es el mismo cálculo que en «Hoy». No hay rachas ni análisis por día de la semana.
+
+### Mapa de calor
+- Solo hábitos diarios (frecuencia actual), uno por cada día del rango. Cuenta `estadoDia`: cumplido (o «cumplido sin registro») sobre aplicables.
+- No son aplicables los días anteriores al alta, en pausa o fuera de `dias_semana` (en Límite Máximo diario, como en el histórico, `dias_semana` no se mira).
+- Niveles: 0 %, menos del 50 %, 50–74 %, 75–99 % y 100 %. Un día sin aplicables es neutro. Hoy se muestra como «en curso».
+
+### Categorías y ranking
+- Cada hábito aporta la media de sus periodos cerrados del mes (según la fecha de inicio del periodo). La categoría se pondera como el cumplimiento global (dificultad, antigüedad y decaimiento en pausa, con los pesos de hoy).
+- El ranking ordena por el porcentaje de la tarjeta. Sin periodos cerrados, al final y sin cifra.
+
+### Tendencia
+- Los últimos 30 días (hasta ayer) frente a los 90 anteriores. No depende del rango.
+- Un periodo pertenece al tramo en el que termina; se puntúa con `porcentaje`.
+- Sube o baja a partir de 5 puntos. Se excluye el hábito con menos de 14 días aplicables, o sin periodos cerrados, en alguno de los dos tramos.
+
+### Comparativas
+- Semana y mes en curso frente al anterior, solo días terminados (hasta ayer) y hasta el mismo día en ambos. El lunes o el día 1 no hay comparativa.
+- Diarios: media de sus días; cumplido si lo están todos los aplicables.
+- Semanales y mensuales: avance hasta ese día sobre el objetivo entero (`periodoActual`); cumplido si ya lo alcanzó. Los mensuales no entran en la comparativa semanal.
+- Semanales en la comparativa mensual: las semanas que empiezan dentro del tramo; cumplido si todas alcanzaron el objetivo.
+- El global de cada tramo se pondera como el cumplimiento global.
+
+### Pausas
+- Días del rango cubiertos por una pausa, pausas que lo tocan y, si sigue en pausa, desde cuándo.
+
+### Datos
+Al abrir la pestaña se asegura un histórico de 120 días (para la tendencia). Con el rango inicial de 12 meses ya está cargado.

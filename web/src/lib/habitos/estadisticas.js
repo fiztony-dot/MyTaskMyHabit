@@ -1,0 +1,205 @@
+// Cálculos de la pestaña «Estadísticas» (docs/HABITOS_MIGRACION.md, sección 13). Funciones puras sobre
+// lo que devuelve analizar(); las cifras salen de las reglas de calculo.js.
+import {
+  aplicaEn, enTantoPorCiento, estaPausada, estadoDia, evolucion, periodoActual, periodosCerrados,
+  porcentaje, porcentajeGeneral, porcentajeLimite,
+} from './calculo.js'
+import { diasEntre, inicioMes, lunes, maxF, minF, rango, sumarDias, sumarMeses, finMes } from './fechas.js'
+
+export const DIAS_TENDENCIA = 30
+export const DIAS_ANTERIORES = 90
+export const UMBRAL_TENDENCIA = 5
+export const MINIMO_DIAS = 14
+
+const diasAplicablesEn = ({ habito, pausas }, desde, hasta) =>
+  rango(maxF(desde, habito.fecha_inicio), hasta).filter((f) => !estaPausada(pausas, f) && aplicaEn(habito, f)).length
+
+// ── Mapa de calor ───────────────────────────────────────────────────────────
+
+const nivelDe = (hechos, total) => {
+  if (total === 0) return null
+  const p = hechos / total
+  if (p === 0) return 0
+  if (p < 0.5) return 1
+  if (p < 0.75) return 2
+  return p < 1 ? 3 : 4
+}
+
+/** Por cada día del rango, cuántos hábitos diarios aplicables se cumplieron. */
+export function mapaCalor(datos, desde, hoy) {
+  const diarios = datos.filter((d) => d.habito.frecuencia === 'DIARIA')
+  return rango(desde, hoy).map((fecha) => {
+    let hechos = 0
+    let total = 0
+    for (const d of diarios) {
+      const estado = estadoDia(d, fecha)
+      if (estado === 'pausa' || estado === 'fuera') continue
+      total += 1
+      if (estado === 'cumplido' || estado === 'sinRegistroCumplido') hechos += 1
+    }
+    return { fecha, hechos, total, nivel: nivelDe(hechos, total), enCurso: fecha === hoy }
+  })
+}
+
+// ── Categorías y ranking ────────────────────────────────────────────────────
+
+// porcentajeGeneral devuelve 0 tanto si todo va mal como si nada pesa: se distingue aquí
+const general = (lista, hoy) =>
+  porcentajeGeneral(lista.map((x) => ({ ...x, pct: 1 })), hoy) === 0 ? null : porcentajeGeneral(lista, hoy)
+
+/** Cumplimiento del rango y por mes de cada categoría, ponderado como el global. */
+export function porCategoria(datos, categorias, desde, hoy) {
+  const conocidas = new Set(categorias.map((c) => c.id))
+  return [...categorias, { id: null, nombre: 'Sin categoría' }]
+    .map((c) => {
+      const habitos = datos.filter((d) => (c.id == null
+        ? !conocidas.has(d.habito.categoria_id)
+        : d.habito.categoria_id === c.id))
+      const meses = new Map()
+      for (const d of habitos) {
+        for (const m of evolucion(d.periodos, 'mes', Infinity)) {
+          if (m.inicio < inicioMes(desde)) continue
+          if (!meses.has(m.inicio)) meses.set(m.inicio, [])
+          meses.get(m.inicio).push({ habito: d.habito, dias: d.dias, pct: m.valor })
+        }
+      }
+      return {
+        id: c.id,
+        nombre: c.nombre,
+        habitos: habitos.length,
+        pct: general(habitos, hoy),
+        meses: [...meses.keys()].sort()
+          .map((inicio) => ({ inicio, valor: general(meses.get(inicio), hoy), enCurso: inicio === inicioMes(hoy) }))
+          .filter((m) => m.valor != null),
+      }
+    })
+    .filter((c) => c.habitos > 0)
+}
+
+/** De mayor a menor cumplimiento; los que no tienen periodos cerrados, al final. */
+export function ranking(datos, categoria = null) {
+  return datos
+    .filter((d) => categoria == null || d.habito.categoria_id === categoria)
+    .map((d) => ({ id: d.habito.id, nombre: d.habito.nombre, pct: d.pct, sinDatos: d.periodos.length === 0 }))
+    .sort((a, b) => a.sinDatos - b.sinDatos || b.pct - a.pct || a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+// ── Tendencia ───────────────────────────────────────────────────────────────
+
+export function ventanasTendencia(hoy) {
+  const desde = sumarDias(hoy, -DIAS_TENDENCIA)
+  return {
+    reciente: [desde, sumarDias(hoy, -1)],
+    anterior: [sumarDias(desde, -DIAS_ANTERIORES), sumarDias(desde, -1)],
+  }
+}
+
+/** Últimos 30 días frente a los 90 anteriores. No depende del rango elegido. */
+export function tendencia(datos, hoy) {
+  const { reciente, anterior } = ventanasTendencia(hoy)
+  return datos.map((d) => {
+    const periodos = periodosCerrados(d, anterior[0])
+    // Un periodo pertenece al tramo en el que termina
+    const [ahora, antes] = [reciente, anterior].map(([a, b]) => ({
+      dias: diasAplicablesEn(d, a, b),
+      periodos: periodos.filter((p) => p.fin >= a && p.fin <= b),
+    }))
+    const base = { id: d.habito.id, nombre: d.habito.nombre }
+    if ([ahora, antes].some((t) => t.dias < MINIMO_DIAS || t.periodos.length === 0)) return { ...base, sentido: 'sinDatos' }
+    const pctAhora = enTantoPorCiento(porcentaje(d.habito, ahora.periodos))
+    const pctAntes = enTantoPorCiento(porcentaje(d.habito, antes.periodos))
+    const puntos = pctAhora - pctAntes
+    const sentido = puntos >= UMBRAL_TENDENCIA ? 'sube' : puntos <= -UMBRAL_TENDENCIA ? 'baja' : 'igual'
+    return { ...base, sentido, puntos, ahora: pctAhora, antes: pctAntes }
+  })
+}
+
+// ── Comparativa de periodos ─────────────────────────────────────────────────
+
+/** Avance hasta [hasta] del periodo que lo contiene, sobre el objetivo entero. */
+function avance(d, hasta) {
+  const { progreso, objetivo, cumplido } = periodoActual({ ...d, hoy: hasta })
+  const { habito } = d
+  let ratio
+  if (habito.tipo_objetivo === 'LIMITE_MAXIMO') ratio = porcentajeLimite(progreso, objetivo, habito.tramos_limite) / 100
+  else ratio = objetivo > 0 ? Math.min(progreso / objetivo, 1) : 0
+  return { ratio, cumplido }
+}
+
+/** { ratio, cumplido } de un hábito entre [a] y [b], o null si no entra en la comparativa. */
+function enTramo(d, tipo, a, b) {
+  const { habito } = d
+  if (diasAplicablesEn(d, a, b) === 0) return null
+  if (habito.frecuencia === 'DIARIA') {
+    const periodos = periodosCerrados({ ...d, hoy: sumarDias(b, 1) }, a).filter((p) => p.fin >= a && p.fin <= b)
+    if (periodos.length === 0) return null
+    return {
+      ratio: periodos.reduce((t, p) => t + Math.min(p.pct, 1), 0) / periodos.length,
+      cumplido: periodos.every((p) => p.cumplido),
+    }
+  }
+  if (habito.frecuencia === 'MENSUAL') return tipo === 'mes' ? avance(d, b) : null
+  if (tipo === 'semana') return avance(d, b)
+  // Semanales en la comparativa de mes: las semanas que empiezan en el tramo
+  const semanas = rango(a, b)
+    .filter((f) => f === lunes(f))
+    .map((f) => [f, minF(sumarDias(f, 6), b)])
+    .filter(([s, e]) => diasAplicablesEn(d, s, e) > 0)
+    .map(([, e]) => avance(d, e))
+  if (semanas.length === 0) return null
+  return {
+    ratio: semanas.reduce((t, s) => t + s.ratio, 0) / semanas.length,
+    cumplido: semanas.every((s) => s.cumplido),
+  }
+}
+
+/**
+ * Semana o mes en curso frente al anterior, solo con días terminados (hasta ayer) y hasta el
+ * mismo día en los dos. Devuelve null si el periodo en curso aún no tiene días terminados.
+ */
+export function comparativa(datos, hoy, tipo) {
+  const inicio = tipo === 'semana' ? lunes(hoy) : inicioMes(hoy)
+  const hasta = sumarDias(hoy, -1)
+  if (hasta < inicio) return null
+  const previo = tipo === 'semana' ? sumarDias(inicio, -7) : sumarMeses(inicio, -1)
+  const hastaPrevio = tipo === 'semana'
+    ? sumarDias(hasta, -7)
+    : minF(sumarDias(previo, diasEntre(inicio, hasta)), finMes(previo))
+
+  const resumen = (a, b) => {
+    const lista = datos.flatMap((d) => {
+      const r = enTramo(d, tipo, a, b)
+      return r ? [{ habito: d.habito, dias: d.dias, pct: r.ratio, cumplido: r.cumplido }] : []
+    })
+    return {
+      desde: a,
+      hasta: b,
+      pct: general(lista, hoy),
+      cumplidos: lista.filter((x) => x.cumplido).length,
+      total: lista.length,
+    }
+  }
+  return { actual: resumen(inicio, hasta), anterior: resumen(previo, hastaPrevio) }
+}
+
+// ── Pausas ──────────────────────────────────────────────────────────────────
+
+/** Hábitos con alguna pausa en el rango o en pausa ahora. */
+export function resumenPausas(datos, desde, hoy) {
+  return datos
+    .map(({ habito, pausas }) => {
+      const inicio = maxF(desde, habito.fecha_inicio)
+      const abierta = pausas.find((p) => p.fecha_fin == null)
+      return {
+        id: habito.id,
+        nombre: habito.nombre,
+        dias: rango(inicio, hoy).filter((f) => estaPausada(pausas, f)).length,
+        // Las pausas son [inicio, fin)
+        pausas: pausas.filter((p) => p.fecha_inicio <= hoy && (p.fecha_fin == null || p.fecha_fin > inicio)).length,
+        desdeCuando: habito.pausado ? abierta?.fecha_inicio ?? habito.fecha_inicio_pausa ?? null : null,
+        enPausa: !!habito.pausado,
+      }
+    })
+    .filter((x) => x.pausas > 0 || x.enPausa)
+    .sort((a, b) => b.dias - a.dias || a.nombre.localeCompare(b.nombre, 'es'))
+}

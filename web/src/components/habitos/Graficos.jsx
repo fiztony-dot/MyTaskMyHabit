@@ -16,7 +16,7 @@ export function Barras({ datos, objetivo, titulo, maximo, formato = numero }) {
   return (
     <figure className="hb-grafico">
       <figcaption>{titulo} · escala de 0 a {formato(max)}</figcaption>
-      <div className="hb-scroll-x">
+      <div className="hb-scroll-x" ref={(el) => { if (el) el.scrollLeft = el.scrollWidth }}>
         <svg width={ancho} height={alto + 18} role="img" aria-label={titulo}>
           <line className="hb-eje" x1="0" x2={ancho} y1={alto} y2={alto} />
           {datos.map((d, i) => {

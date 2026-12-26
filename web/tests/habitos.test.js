@@ -4,6 +4,7 @@ import * as c from '../src/lib/habitos/calculo.js'
 import * as f from '../src/lib/habitos/fechas.js'
 import { ampliar, descargarTodo } from '../src/lib/habitos/carga.js'
 import * as t from '../src/lib/habitos/textos.js'
+import * as e from '../src/lib/habitos/estadisticas.js'
 
 const habito = (extra = {}) => ({
   id: 1, nombre: 'Lectura', fecha_inicio: '2026-09-01', frecuencia: 'DIARIA', tipo_objetivo: 'FRECUENCIA',
@@ -243,4 +244,115 @@ test('segunda línea de la tarjeta: fuera en diarios, recuento en tareas', () =>
 test('texto de una casilla de la mini-semana', () => {
   const d = dato(ingles, [cantidad('2026-09-09', 5)])
   assert.match(t.textoDia(d, '2026-09-09', 'cumplido'), /9 sept? · Hecho · 5/)
+})
+
+// ── Estadísticas ────────────────────────────────────────────────────────────
+
+const dias = (desde, hasta) => f.rango(desde, hasta).map((d) => hecho(d))
+const completo = (h, registros = [], hoy = '2026-09-12', pausas = []) => {
+  const x = ctx(h, registros, hoy, { pausas })
+  const periodos = c.periodosCerrados(x)
+  return { ...x, periodos, pct: c.porcentaje(h, periodos), dias: c.diasVidaEfectivos(x) }
+}
+const pausa = (fecha_inicio, fecha_fin) => ({ fecha_inicio, fecha_fin })
+
+test('mapa de calor: alta a mitad del rango, pausas y sin hábitos semanales', () => {
+  const datos = [
+    completo(habito(), dias('2026-09-01', '2026-09-12'), '2026-09-12', [pausa('2026-09-03', '2026-09-04')]),
+    completo(habito({ id: 2, fecha_inicio: '2026-09-03' })),
+    completo(habito({ id: 3, frecuencia: 'SEMANAL' }), dias('2026-09-01', '2026-09-12')),
+  ]
+  const mapa = e.mapaCalor(datos, '2026-08-31', '2026-09-12')
+  const de = (fecha) => mapa.find((d) => d.fecha === fecha)
+  assert.deepEqual([de('2026-08-31').total, de('2026-08-31').nivel], [0, null])
+  assert.deepEqual([de('2026-09-02').hechos, de('2026-09-02').total, de('2026-09-02').nivel], [1, 1, 4])
+  assert.deepEqual([de('2026-09-03').hechos, de('2026-09-03').total, de('2026-09-03').nivel], [0, 1, 0])
+  assert.deepEqual([de('2026-09-04').hechos, de('2026-09-04').total, de('2026-09-04').nivel], [1, 2, 2])
+  assert.equal(de('2026-09-12').enCurso, true)
+})
+
+test('categorías: ponderadas como el global y por mes', () => {
+  const datos = [
+    completo(habito({ categoria_id: 7, dificultad: 4 }), dias('2026-09-01', '2026-09-11')),
+    completo(habito({ id: 2, categoria_id: 7, dificultad: 1 })),
+  ]
+  const [cat] = e.porCategoria(datos, [{ id: 7, nombre: 'Salud' }], '2026-09-01', '2026-09-12')
+  assert.equal(cat.pct, c.porcentajeGeneral(datos, '2026-09-12'))
+  assert.equal(cat.meses.length, 1)
+  assert.equal(Math.round(cat.meses[0].valor * 100), 80)
+  assert.equal(cat.meses[0].enCurso, true)
+})
+
+test('el global de Estadísticas coincide con el de Hoy para el mismo rango', () => {
+  const defs = {
+    categorias: [{ id: 7, nombre: 'Salud' }], versiones: [], pausas: [], tareas: [],
+    habitos: [1, 2, 3].map((id) => habito({
+      id, categoria_id: 7, dificultad: id, orden: id, frecuencia: ['DIARIA', 'SEMANAL', 'MENSUAL'][id - 1],
+      fecha_inicio: '2026-01-01',
+    })),
+  }
+  const registros = f.rango('2026-01-01', '2026-09-12').flatMap((d, i) => [1, 2, 3]
+    .filter((id) => i % (id + 1)).map((id) => ({ habito_id: id, fecha: d, completado: true })))
+  for (const desde of ['2026-08-14', '2026-06-15', '2026-01-01']) {
+    const datos = c.analizar(defs, registros, desde, '2026-09-12')
+    const [cat] = e.porCategoria(datos, defs.categorias, desde, '2026-09-12')
+    assert.equal(cat.pct, c.porcentajeGeneral(datos, '2026-09-12'))
+  }
+})
+
+test('ranking: orden, filtro y sin datos al final', () => {
+  const datos = [
+    completo(habito({ nombre: 'A', categoria_id: 1 })),
+    completo(habito({ id: 2, nombre: 'B', categoria_id: 2 }), dias('2026-09-01', '2026-09-11')),
+    completo(habito({ id: 3, nombre: 'C', categoria_id: 1, fecha_inicio: '2026-09-12' })),
+  ]
+  assert.deepEqual(e.ranking(datos).map((x) => x.nombre), ['B', 'A', 'C'])
+  assert.deepEqual(e.ranking(datos, 1).map((x) => [x.nombre, x.sinDatos]), [['A', false], ['C', true]])
+})
+
+test('tendencia: umbral de 5 puntos y datos insuficientes', () => {
+  const hoy = '2026-09-12'
+  const { reciente, anterior } = e.ventanasTendencia(hoy)
+  assert.deepEqual([reciente, anterior], [['2026-08-13', '2026-09-11'], ['2026-05-15', '2026-08-12']])
+  const de = (fallosRecientes, fallosAntes, extra = {}) => {
+    const h = habito({ fecha_inicio: '2026-05-01', ...extra })
+    const registros = [...dias(f.sumarDias(reciente[0], fallosRecientes), reciente[1]), ...dias(f.sumarDias(anterior[0], fallosAntes), anterior[1])]
+    return e.tendencia([completo(h, registros, hoy)], hoy)[0]
+  }
+  assert.deepEqual([de(0, 9).sentido, de(0, 9).puntos], ['sube', 10])
+  assert.equal(de(3, 0).sentido, 'baja')
+  assert.equal(de(1, 0).sentido, 'igual')
+  assert.equal(de(0, 0, { fecha_inicio: '2026-08-05' }).sentido, 'sinDatos')
+})
+
+test('comparativa semanal: periodo en curso hasta ayer y mismo día anterior', () => {
+  const hoy = '2026-09-10' // jueves
+  const datos = [
+    completo(habito(), [...dias('2026-08-31', '2026-09-02'), ...dias('2026-09-07', '2026-09-10')], hoy),
+    completo(habito({ id: 2, frecuencia: 'SEMANAL', veces_por_dia: 4 }), [...dias('2026-09-07', '2026-09-08'), ...dias('2026-09-03', '2026-09-06')], hoy),
+    completo(habito({ id: 3, frecuencia: 'MENSUAL' }), [], hoy),
+  ]
+  const { actual, anterior } = e.comparativa(datos, hoy, 'semana')
+  assert.deepEqual([actual.desde, actual.hasta, anterior.desde, anterior.hasta], ['2026-09-07', '2026-09-09', '2026-08-31', '2026-09-02'])
+  // El mensual no entra; la semana anterior solo cuenta hasta el miércoles
+  assert.deepEqual([actual.cumplidos, actual.total, anterior.cumplidos, anterior.total], [1, 2, 1, 2])
+  assert.equal(Math.round(actual.pct * 100), 80) // ponderado por antigüedad: 9 y 6 días
+  assert.equal(e.comparativa(datos, '2026-09-07', 'semana'), null)
+})
+
+test('comparativa mensual: mensuales por avance y meses de distinta longitud', () => {
+  const h = habito({ frecuencia: 'MENSUAL', veces_por_dia: 4, fecha_inicio: '2026-01-01' })
+  const datos = [completo(h, [...dias('2026-03-01', '2026-03-02'), ...dias('2026-02-01', '2026-02-04')], '2026-03-31')]
+  const { actual, anterior } = e.comparativa(datos, '2026-03-31', 'mes')
+  assert.deepEqual([actual.hasta, anterior.hasta], ['2026-03-30', '2026-02-28'])
+  assert.deepEqual([actual.pct, actual.cumplidos, anterior.pct, anterior.cumplidos], [0.5, 0, 1, 1])
+})
+
+test('pausas: días y número dentro del rango, y desde cuándo', () => {
+  const datos = [
+    completo(habito({ pausado: true }), [], '2026-09-12', [pausa('2026-09-02', '2026-09-04'), pausa('2026-09-10', null)]),
+    completo(habito({ id: 2 })),
+  ]
+  assert.deepEqual(e.resumenPausas(datos, '2026-09-03', '2026-09-12'),
+    [{ id: 1, nombre: 'Lectura', dias: 4, pausas: 2, desdeCuando: '2026-09-10', enPausa: true }])
 })

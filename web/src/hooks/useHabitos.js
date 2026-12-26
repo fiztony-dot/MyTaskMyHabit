@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { leerDefiniciones, leerRegistros } from '../api/habitos'
 import { ampliar } from '../lib/habitos/carga'
 import { analizar, inicioDescarga, inicioRango } from '../lib/habitos/calculo'
-import { hoyLocal, sumarDias } from '../lib/habitos/fechas'
+import { hoyLocal, minF, sumarDias } from '../lib/habitos/fechas'
 
 function mensaje(error) {
   if (!error.response) return 'Sin conexión. Comprueba la red y vuelve a intentarlo.'
@@ -10,7 +10,8 @@ function mensaje(error) {
   return 'No se pudieron leer los hábitos. Inténtalo más tarde.'
 }
 
-export function useHabitos(claveRango) {
+/** [minimoDias]: histórico que hace falta aunque el rango elegido sea más corto. */
+export function useHabitos(claveRango, minimoDias = 0) {
   const [definiciones, setDefiniciones] = useState(null)
   const [cargado, setCargado] = useState(null)
   const [error, setError] = useState('')
@@ -39,23 +40,25 @@ export function useHabitos(claveRango) {
     () => (definiciones ? inicioRango(claveRango, hoy, definiciones.habitos.filter((h) => !h.archivado)) : null),
     [definiciones, claveRango, hoy])
 
+  const desdeDatos = desde && inicioDescarga(minF(desde, sumarDias(hoy, -minimoDias)))
+
   useEffect(() => {
-    if (!desde) return
+    if (!desdeDatos) return
     let vigente = true
     setError('')
     cola.current = cola.current.then(async () => {
       try {
         acumulado.current = await ampliar(
-          leerRegistros, acumulado.current, inicioDescarga(desde), hoy, (f) => sumarDias(f, -1))
+          leerRegistros, acumulado.current, desdeDatos, hoy, (f) => sumarDias(f, -1))
         if (vigente) setCargado(acumulado.current)
       } catch (e) {
         if (vigente) setError(mensaje(e))
       }
     })
     return () => { vigente = false }
-  }, [desde, hoy, intento])
+  }, [desdeDatos, hoy, intento])
 
-  const listo = !!(definiciones && cargado && cargado.desde <= inicioDescarga(desde))
+  const listo = !!(definiciones && cargado && cargado.desde <= desdeDatos)
   const habitos = useMemo(
     () => (listo ? analizar(definiciones, cargado.registros, desde, hoy) : []),
     [listo, definiciones, cargado, desde, hoy])

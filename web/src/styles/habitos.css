@@ -119,3 +119,49 @@
   .hb-resumen .hb-cifra span { white-space: normal; font-size: var(--text-xs); }
   .hb-resumen .hb-cifra small { max-width: 100%; }
 }
+
+/* Pestaña Estadísticas */
+.hb-bloques { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--sp-3); align-items: start; }
+.hb-bloques > .hb-tarjeta { margin-top: 0; min-width: 0; }
+.hb-bloques h4 { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--text-sm); }
+.hb-ancho { grid-column: 1 / -1; }
+.hb-multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 var(--sp-4); }
+.hb-multiples > * { min-width: 0; }
+.hb-comparativas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 32px; }
+.hb-comparativa thead th { text-align: right; vertical-align: bottom; }
+.hb-comparativa small { display: block; font-size: var(--text-xs); color: var(--color-text-muted); }
+.hb-tabla thead th { color: var(--color-text-muted); font-size: var(--text-xs); }
+.hb-tabla thead th + th, .hb-tabla td + td { text-align: right; padding-left: var(--sp-2); }
+.hb-datos summary { font-size: var(--text-sm); color: var(--color-text-muted); cursor: pointer; margin-top: var(--sp-2); }
+.hb-datos-scroll { max-height: 280px; overflow-y: auto; }
+
+.hb-calor { display: grid; grid-template-rows: repeat(7, 13px); grid-auto-flow: column; grid-auto-columns: 13px; gap: 3px; width: max-content; padding: var(--sp-1) 0; }
+.hb-nivel { display: inline-block; width: 13px; height: 13px; flex-shrink: 0; border-radius: 3px; box-sizing: border-box; }
+.hb-nivel-nada { background: var(--pill-neutro-bg); }
+.hb-nivel-0 { background: var(--pill-vencida-bg); border: 1px solid var(--section-vencidas); }
+.hb-nivel-1 { background: color-mix(in srgb, var(--section-semana) 28%, var(--color-surface)); }
+.hb-nivel-2 { background: color-mix(in srgb, var(--section-semana) 50%, var(--color-surface)); }
+.hb-nivel-3 { background: color-mix(in srgb, var(--section-semana) 74%, var(--color-surface)); }
+.hb-nivel-4 { background: var(--section-semana); }
+
+.hb-select { font-family: inherit; font-size: var(--text-sm); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r-pill); padding: 4px 10px; }
+.hb-bloques .hb-ranking { list-style: none; padding: 0; }
+.hb-ranking li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 3.2em 1.2em; align-items: center; gap: var(--sp-2); padding: 3px 0; font-size: var(--text-sm); }
+.hb-ranking strong { text-align: right; }
+.hb-barra-h { width: 100%; height: 10px; }
+.hb-barra-fondo { fill: var(--color-primary-tint); }
+.hb-tendencia { text-align: center; }
+.hb-tendencia--sube { color: var(--pill-ok-text); }
+.hb-tendencia--baja { color: var(--pill-vencida-text); }
+.hb-tendencia--igual, .hb-tendencia--sinDatos { color: var(--color-text-muted); }
+.hb-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hb-ranking li > .hb-tendencia { position: relative; }
+.hb-cabecera .hb-pestanas { order: 0; }
+
+/* El mapa de calor hace scroll dentro de su tarjeta: el panel no debe ensancharse con él */
+.app-layout:has(.hb-contenido) .app-panel { min-width: 0; }
+
+@media (min-width: 1600px) {
+  .hb-calor { grid-template-rows: repeat(7, 19px); grid-auto-columns: 19px; }
+  .hb-calor .hb-nivel { width: 19px; height: 19px; }
+}
