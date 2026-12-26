@@ -1,5 +1,7 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import android.widget.Toast
+import com.example.mistareasapp.data.habits.puedeReanudar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +32,7 @@ fun PantallaPausados(
     viewModel: HabitosViewModel,
     navController: NavController
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val pausados by viewModel.habitosPausados.collectAsState()
     var habitoADespausar by remember { mutableStateOf<Habito?>(null) }
     var mostrarDatePicker by remember { mutableStateOf(false) }
@@ -160,7 +163,9 @@ fun PantallaPausados(
                     datePickerState.selectedDateMillis?.let { millis ->
                         val fecha = java.time.Instant.ofEpochMilli(millis)
                             .atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                        viewModel.despausarHabito(habitoADespausar!!, fecha)
+                        val habito = habitoADespausar!!
+                        if (puedeReanudar(habito.fechaInicioPausa, fecha)) viewModel.despausarHabito(habito, fecha)
+                        else Toast.makeText(context, "La reanudación no puede ser anterior al inicio de la pausa", Toast.LENGTH_LONG).show()
                     }
                     mostrarDatePicker = false
                     habitoADespausar = null

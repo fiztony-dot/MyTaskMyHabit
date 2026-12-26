@@ -1,5 +1,6 @@
 package com.example.mistareasapp.data.habits.sincro
 
+import com.example.mistareasapp.data.habits.CopiasHabitos
 import android.content.Context
 import android.os.FileObserver
 import android.util.Log
@@ -60,6 +61,7 @@ object SincroHabitos {
     /** Se puede llamar muchas veces: solo arranca una vez por proceso. */
     @Synchronized
     fun iniciar(context: Context) {
+        CopiasHabitos.iniciar(context)
         if (vigilante != null) return
         val cambios = Channel<String>(Channel.CONFLATED)
         // Se vigila el fichero y no la instancia de Room: así se ve cualquier escritura, también

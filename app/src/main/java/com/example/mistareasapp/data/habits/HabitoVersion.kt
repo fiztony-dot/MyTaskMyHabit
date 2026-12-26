@@ -10,8 +10,9 @@ import java.time.LocalDate
  * Histórico de definiciones de un hábito.
  * Cada registro representa la definición vigente desde [fechaInicio]
  * hasta el [fechaInicio] del siguiente registro (o la actualidad).
- * Se crea automáticamente: la primera entrada al crear el hábito,
- * y una nueva cada vez que cambia cualquier parámetro de definición.
+ * Al crear un hábito no se guarda ninguna: la primera vez que cambia un parámetro de definición
+ * se guardan la anterior (desde el alta) y la nueva; después, una por cada cambio.
+ * Ver [versionesAGuardar].
  */
 @Entity(
     tableName = "habitos_versiones",

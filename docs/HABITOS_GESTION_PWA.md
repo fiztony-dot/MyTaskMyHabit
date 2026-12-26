@@ -6,6 +6,8 @@ Fuera de alcance: marcar y desmarcar hábitos, registrar cantidades y crear o ed
 
 **Decidido por el usuario (26 dic 2026):** se aceptan los cambios «pendientes» (cola de órdenes) y desde la PWA los hábitos **solo se archivan, no se borran**. Las secciones 1 a 8 conservan el análisis completo; las fases (9) ya reflejan estas decisiones.
 
+**Fase 0 (H8) implementada en Android.** Las secciones 1 y 2 describen la app de antes de H8; el estado de cada defecto está en la sección 11.
+
 Rutas abreviadas:
 
 | Abreviatura | Ruta |
@@ -387,10 +389,62 @@ La 1 y la 2 están decididas; quedan de la 3 a la 8.
 
 ---
 
+## 11. Fase 0 (H8): estado de los defectos
+
+Solo Android, sin cambios de esquema (Room 33) ni de datos existentes: se corrige hacia adelante.
+
+| Defecto | Dónde | Efecto antes de H8 | Arreglo | Toca datos / esquema | Riesgo | Estado |
+|---|---|---|---|---|---|---|
+| Sin versión inicial (caso E) | `HVM`, edición | La primera edición reescribía el pasado | Se guarda la definición anterior desde el alta y después la nueva (`ReglasHabitos.versionesAGuardar`) | No / no | Bajo | **Corregido** |
+| `REPLACE` al insertar un hábito | `DAO insertarHabito` | Un id repetido borraba el histórico en cascada | `ABORT` | No / no | Bajo | **Corregido** |
+| Borrado sin transacción | `HVM eliminarHabito` | Un corte dejaba un estado a medias | `eliminarHabitoCompleto` en transacción, con copia previa | No / no | Bajo | **Corregido** |
+| Edición en escrituras sueltas | Pantalla de editar | Hábito, versión y tareas podían quedar a medias | `guardarEdicion` en transacción, con copia previa | No / no | Bajo | **Corregido** |
+| Borrar categoría sin confirmar | Categorías | Borrado de un toque | Diálogo de confirmación | No / no | Bajo | **Corregido** |
+| Categorías nuevas con `orden=0` | Categorías | Las flechas no las movían | Las nuevas van al final | No / no | Bajo | **Corregido** para las nuevas |
+| Categorías ya empatadas en `orden` | Datos | Las flechas no las mueven | Renumerarlas | **Sí** (datos) | Bajo | Pendiente de decisión |
+| Reanudar antes del inicio de la pausa | Listado y Pausados | Intervalo invertido | Se rechaza la fecha | No / no | Bajo | **Corregido** |
+| Borrar la pausa en curso | Listado | Quedaba pausado sin periodo | Se impide: primero reanudar | No / no | Bajo | **Corregido** |
+| Pausa con fecha futura | `HVM pausarHabito` | El hábito figura pausado ya | Cambia el modelo de pausa | No, pero cambia el comportamiento | Medio | Pendiente de decisión |
+| Editar no validaba unidad ni mínimo de tareas | Pantalla de editar | Se aceptaban valores que el alta rechaza | Las mismas validaciones que al crear | No / no | Bajo | **Corregido** |
+| Dos versiones en la misma fecha | `DAO obtenerVersiones` | Orden no garantizado | Desempate por `id` | No / no | Bajo | **Corregido** |
+| Los hábitos sin categoría no salían en «Gestión de hábitos» (visto en H8) | `UI/PantallaMantenimientoHabitos.kt` | No se podían editar, ordenar ni borrar desde ahí | El grupo «Sin categoría» incluye `categoriaId` 0 y huérfanos | No / no | Bajo | **Corregido** |
+| Hábitos antiguos con versiones pero sin la inicial (casos A y similares) | Datos | El tramo anterior a la primera versión usa esa | Rellenar versiones | **Sí** (datos) | Medio | Pendiente de decisión |
+| Frecuencia, tipo, medición y días salen del hábito actual | Cálculos | Cambiarlos reinterpreta el pasado | Leerlos de la versión | Cambia cifras ya calculadas | Alto | Pendiente de decisión |
+
+Corrección al análisis: la sección 2.6 dice que cada edición borra y recrea todas las tareas. No es así: solo se borran las que se quitan y se insertan las nuevas. El historial de una tarea quitada sigue apuntando a su id.
+
+### 11.1 Copias automáticas
+
+- **Cuándo:** antes de cambiar el objetivo o la fecha de alta, quitar tareas, pausar o reanudar con fecha pasada, borrar un periodo de pausa o un hábito, importar y restaurar. Si la copia falla no se hace el cambio; la excepción es restaurar la base entera, que es también la salida si la base está dañada.
+- **Qué:** las 7 tablas, en el mismo formato JSON que la copia de H3a. Se guardan las 30 últimas en la carpeta privada de la app (**se pierden al desinstalar**).
+- **Recuperar:** Gestión de hábitos → «Copia y nube» → «Copias automáticas» → «Restaurar» o «Guardar fuera».
+- Restaurar devuelve las 7 tablas a ese momento, también en la nube al sincronizar.
+
+### 11.2 Comprobación en el móvil
+
+1. Gestión de hábitos → «Copia y nube» → «Verificar sin subir»: debe decir «Verificación correcta».
+2. Crear `ZZPRUEBA2`, diario, 4 veces al día, con inicio hace una semana.
+3. Editarlo, cambiar a 1 vez y elegir como vigencia una fecha posterior al inicio (por ejemplo, hace tres días).
+4. En «Copia y nube» debe aparecer «Antes de editar un hábito».
+5. En la PWA, «Por hábito»: versiones de 4 (desde el inicio) y de 1 (desde la fecha elegida).
+6. En el SQL Editor de Supabase (solo lectura):
+
+```sql
+SELECT v.fecha_inicio, v.veces_por_dia, v.id_local, v.eliminado_en, v.actualizado_en
+FROM habitos h
+JOIN habitos_versiones v ON v.usuario_id = h.usuario_id AND v.habito_id = h.id
+WHERE h.nombre = 'ZZPRUEBA2'
+ORDER BY v.fecha_inicio;
+```
+
+Deben salir dos filas (4 y 1) con `eliminado_en` vacío.
+
+7. Borrar `ZZPRUEBA2`. Al repetir la consulta, las dos filas tienen `eliminado_en` con fecha.
+
 ## Anexo: dudas sin resolver
 
 - Qué usa `recordatoriosActivos` y `horaRecordatorio` (1.2).
-- Qué versión gana con dos en la misma fecha en Room (2.5).
+- ~~Qué versión gana con dos en la misma fecha en Room (2.5).~~ Resuelto en H8: la de `id` mayor.
 - Si hay hábitos por tareas en los datos actuales (2.6).
 - Qué campo cambió en las versiones con valor idéntico (2.4).
 - Configuración real y copias de Supabase en producción (7.3, 8.2).

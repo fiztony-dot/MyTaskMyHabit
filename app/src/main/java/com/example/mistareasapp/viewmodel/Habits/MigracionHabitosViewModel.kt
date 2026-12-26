@@ -1,5 +1,10 @@
 package com.example.mistareasapp.viewmodel.Habits
 
+import com.example.mistareasapp.data.AppDatabase
+import com.example.mistareasapp.data.habits.CopiaLocal
+import com.example.mistareasapp.data.habits.CopiasHabitos
+import com.example.mistareasapp.data.habits.HabitosBackup
+import com.example.mistareasapp.data.habits.listarCopias
 import android.app.Application
 import android.net.Uri
 import android.util.Log
@@ -60,6 +65,35 @@ class MigracionHabitosViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val copiaExportada: Boolean get() = copiaEnEstaSesion
+
+    private val _copias = MutableStateFlow(emptyList<CopiaLocal>())
+    val copias = _copias.asStateFlow()
+
+    fun cargarCopias() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _copias.value = listarCopias(CopiasHabitos.carpeta(getApplication()))
+        }
+    }
+
+    /** Saca una copia automática a donde elija el usuario. */
+    fun guardarFuera(copia: CopiaLocal, destino: Uri) = tarea("Guardando…") {
+        val resolver = getApplication<Application>().contentResolver
+        resolver.openOutputStream(destino, "wt")?.use { it.write(copia.fichero.readBytes()) }
+            ?: error("No se pudo abrir el fichero")
+        listOf("Copia guardada fuera de la app")
+    }
+
+    fun restaurar(copia: CopiaLocal) = tarea("Restaurando…") {
+        // Se lee antes de restaurar: la copia previa puede desalojar la más antigua
+        val contenido = copia.fichero.readText()
+        check(HabitosBackup.restaurar(getApplication(), contenido)) { "No es una copia de hábitos" }
+        // Las pantallas abiertas se vuelven a consultar sin reiniciar la app
+        AppDatabase.getDatabase(getApplication()).invalidationTracker.refreshVersionsAsync()
+        _copias.value = listarCopias(CopiasHabitos.carpeta(getApplication()))
+        val datos = leerHabitosLocales(getApplication())
+        listOf("✅ Copia restaurada. Antes se ha guardado otra con lo que había.") +
+            TablaHabitos.entries.map { "${it.etiqueta}: ${datos[it.local].orEmpty().size}" }
+    }
 
     fun exportar(destino: Uri) = tarea("Exportando…") {
         val datos = leerHabitosLocales(getApplication())

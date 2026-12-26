@@ -15,7 +15,8 @@ interface HabitoDao {
     @Query("SELECT * FROM habitos WHERE archivado = 1 ORDER BY nombre ASC")
     fun obtenerHabitosArchivados(): Flow<List<Habito>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // ABORT y nunca REPLACE: reemplazar borra la fila anterior y, en cascada, todo su histórico
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertarHabito(habito: Habito): Long
 
     @Delete
@@ -59,6 +60,9 @@ interface HabitoDao {
     @Query("SELECT * FROM habitos_categorias ORDER BY orden ASC, id ASC")
     fun obtenerCategorias(): Flow<List<CategoriaHabito>>
 
+    @Query("SELECT MAX(orden) FROM habitos_categorias")
+    suspend fun maximoOrdenCategoria(): Int?
+
     // --- GESTIÓN DE TAREAS ESPECÍFICAS ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarTareaHabito(tarea: TareaHabito)
@@ -87,7 +91,41 @@ interface HabitoDao {
         return habitoId
     }
 
-    // En HabitoDao.kt añade o actualiza:
+    /** Todo lo que cambia al guardar una edición, o nada. */
+    @Transaction
+    suspend fun guardarEdicion(
+        habito: Habito,
+        versiones: List<HabitoVersion>,
+        tareasEliminadas: List<TareaHabito>,
+        tareasNuevas: List<TareaHabito>
+    ) {
+        actualizarHabito(habito)
+        versiones.forEach { insertarVersion(it) }
+        tareasEliminadas.forEach { eliminarTareaHabito(it) }
+        tareasNuevas.forEach { insertarTareaHabito(it) }
+    }
+
+    @Transaction
+    suspend fun pausar(habito: Habito, pausa: HabitoPausa) {
+        actualizarHabito(habito)
+        insertarPausa(pausa)
+    }
+
+    @Transaction
+    suspend fun reanudar(habito: Habito, fechaFin: LocalDate) {
+        actualizarHabito(habito)
+        cerrarPausaActiva(habito.id, fechaFin)
+    }
+
+    @Transaction
+    suspend fun eliminarHabitoCompleto(habito: Habito) {
+        eliminarHistorialDeHabito(habito.id)
+        eliminarTareasHistorialDeHabito(habito.id)
+        eliminarVersionesDeHabito(habito.id)
+        eliminarPausasDeHabito(habito.id)
+        eliminarHabito(habito)
+    }
+
 
     @Query("SELECT * FROM habitos WHERE activo = 1 ORDER BY orden ASC, id ASC")
     fun obtenerHabitosActivos(): Flow<List<Habito>>
@@ -134,7 +172,7 @@ interface HabitoDao {
     suspend fun insertarVersion(version: HabitoVersion)
 
     /** Versiones de definición de un hábito, ordenadas cronológicamente (ASC). */
-    @Query("SELECT * FROM habitos_versiones WHERE habitoId = :habitoId ORDER BY fechaInicio ASC")
+    @Query("SELECT * FROM habitos_versiones WHERE habitoId = :habitoId ORDER BY fechaInicio ASC, id ASC")
     suspend fun obtenerVersiones(habitoId: Long): List<HabitoVersion>
 
     @Query("DELETE FROM habitos_versiones WHERE habitoId = :habitoId")

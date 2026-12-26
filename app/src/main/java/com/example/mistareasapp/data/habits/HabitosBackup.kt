@@ -48,37 +48,47 @@ object HabitosBackup {
         }
     }
 
+    /**
+     * Sustituye las 7 tablas por las de la copia, todo o nada. Antes guarda una copia de lo que hay.
+     * Devuelve false si el contenido no es una copia de hábitos.
+     */
+    fun restaurar(context: Context, contenido: String): Boolean {
+        val json = JSONObject(contenido)
+        if (json.optString("modulo") != "habitos" || !json.has("habitos") || !json.has("habitos_historial")) return false
+        CopiasHabitos.crear(context, MotivoCopia.RESTAURAR)
+
+        val db = AppDatabase.getDatabase(context).openHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            // Borrar en orden inverso (hijos antes que padres)
+            db.execSQL("DELETE FROM tareas_habito_historial")
+            db.execSQL("DELETE FROM habitos_historial")
+            db.execSQL("DELETE FROM habitos_pausas")
+            db.execSQL("DELETE FROM habitos_versiones")
+            db.execSQL("DELETE FROM habitos_tareas_especificas")
+            db.execSQL("DELETE FROM habitos")
+            db.execSQL("DELETE FROM habitos_categorias")
+
+            // Insertar en orden correcto
+            TABLAS.forEach { tabla ->
+                if (json.has(tabla)) cargarTabla(db, tabla, json.getJSONArray(tabla))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return true
+    }
+
     fun importar(context: Context, sourceUri: Uri) {
         try {
             val content = context.contentResolver.openInputStream(sourceUri)
                 ?.use { it.readBytes().toString(Charsets.UTF_8) }
                 ?: throw IllegalStateException("No se pudo leer el archivo")
 
-            val json = JSONObject(content)
-            if (json.optString("modulo") != "habitos") {
+            if (!restaurar(context, content)) {
                 Toast.makeText(context, "El archivo no corresponde a un backup de Hábitos", Toast.LENGTH_LONG).show()
                 return
-            }
-
-            val db = AppDatabase.getDatabase(context).openHelper.writableDatabase
-            db.beginTransaction()
-            try {
-                // Borrar en orden inverso (hijos antes que padres)
-                db.execSQL("DELETE FROM tareas_habito_historial")
-                db.execSQL("DELETE FROM habitos_historial")
-                db.execSQL("DELETE FROM habitos_pausas")
-                db.execSQL("DELETE FROM habitos_versiones")
-                db.execSQL("DELETE FROM habitos_tareas_especificas")
-                db.execSQL("DELETE FROM habitos")
-                db.execSQL("DELETE FROM habitos_categorias")
-
-                // Insertar en orden correcto
-                TABLAS.forEach { tabla ->
-                    if (json.has(tabla)) cargarTabla(db, tabla, json.getJSONArray(tabla))
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
             }
 
             AppDatabase.resetearInstancia()

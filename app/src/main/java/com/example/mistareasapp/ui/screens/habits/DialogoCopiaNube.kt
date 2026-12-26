@@ -1,5 +1,6 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import com.example.mistareasapp.data.habits.CopiaLocal
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -60,6 +61,8 @@ fun DialogoCopiaNube(onCerrar: () -> Unit, vm: MigracionHabitosViewModel = viewM
                 estado.informe.forEach { Text(it, fontSize = 13.sp) }
 
                 HorizontalDivider()
+                SeccionCopiasAutomaticas(vm, libre)
+                HorizontalDivider()
                 SeccionSincronizacion(vm, activa = ultimaSubida != null)
                 HorizontalDivider()
                 Text("Última subida: ${ultimaSubida ?: "nunca"}", fontSize = 11.sp)
@@ -78,6 +81,59 @@ fun DialogoCopiaNube(onCerrar: () -> Unit, vm: MigracionHabitosViewModel = viewM
                 TextButton(onClick = { confirmarSubida = false; vm.subirALaNube() }) { Text("He guardado una copia") }
             },
             dismissButton = { TextButton(onClick = { confirmarSubida = false }) { Text("Cancelar") } }
+        )
+    }
+}
+
+/** Las copias que la app hace sola antes de reescribir el histórico. */
+@Composable
+private fun SeccionCopiasAutomaticas(vm: MigracionHabitosViewModel, libre: Boolean) {
+    val copias by vm.copias.collectAsState()
+    var verTodas by remember { mutableStateOf(false) }
+    var aRestaurar by remember { mutableStateOf<CopiaLocal?>(null) }
+    var aGuardar by remember { mutableStateOf<CopiaLocal?>(null) }
+    val guardar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val copia = aGuardar
+        if (uri != null && copia != null) vm.guardarFuera(copia, uri)
+    }
+    LaunchedEffect(Unit) { vm.cargarCopias() }
+    val formato = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")
+
+    Text("Copias automáticas", style = MaterialTheme.typography.titleSmall)
+    if (copias.isEmpty()) {
+        Text("Todavía ninguna. Se hacen antes de editar el objetivo, cambiar pausas pasadas, borrar, restaurar o importar.", fontSize = 13.sp)
+        return
+    }
+    (if (verTodas) copias else copias.take(3)).forEach { copia ->
+        Text("${copia.creada.format(formato)} · ${copia.motivo.texto}", fontSize = 13.sp)
+        Row {
+            TextButton(onClick = { aRestaurar = copia }, enabled = libre) { Text("Restaurar") }
+            TextButton(
+                onClick = { aGuardar = copia; guardar.launch(copia.fichero.name) },
+                enabled = libre
+            ) { Text("Guardar fuera") }
+        }
+    }
+    if (copias.size > 3) {
+        TextButton(onClick = { verTodas = !verTodas }) {
+            Text(if (verTodas) "Ver menos" else "Ver las ${copias.size}")
+        }
+    }
+
+    aRestaurar?.let { copia ->
+        AlertDialog(
+            onDismissRequest = { aRestaurar = null },
+            title = { Text("¿Restaurar esta copia?") },
+            text = {
+                Text(
+                    "Los hábitos quedarán como el ${copia.creada.format(formato)}. Lo marcado o cambiado después se " +
+                        "pierde en el móvil y, al sincronizar, también en la nube. Antes se guarda una copia de lo que hay."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { aRestaurar = null; vm.restaurar(copia) }) { Text("Restaurar") }
+            },
+            dismissButton = { TextButton(onClick = { aRestaurar = null }) { Text("Cancelar") } }
         )
     }
 }

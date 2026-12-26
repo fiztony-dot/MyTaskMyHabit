@@ -1,5 +1,8 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import android.widget.Toast
+import com.example.mistareasapp.data.habits.puedeBorrarPausa
+import com.example.mistareasapp.data.habits.puedeReanudar
 import com.example.mistareasapp.ui.components.habits.ObservarCambioDeDia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,6 +113,7 @@ fun PantallaHabitosListado(viewModel: HabitosViewModel, navController: NavHostCo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel: HabitosViewModel, navController: NavHostController, categorias: List<com.example.mistareasapp.data.habits.CategoriaHabito> = emptyList()) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val habito = item.habito
     val colorHabito = Color(android.graphics.Color.parseColor(habito.colorHex))
     val esSemanal = habito.frecuencia == FrecuenciaHabito.SEMANAL
@@ -491,8 +495,9 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
                         val fecha = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        if (habito.pausado) viewModel.despausarHabito(habito, fecha)
-                        else viewModel.pausarHabito(habito, fecha)
+                        if (!habito.pausado) viewModel.pausarHabito(habito, fecha)
+                        else if (puedeReanudar(habito.fechaInicioPausa, fecha)) viewModel.despausarHabito(habito, fecha)
+                        else Toast.makeText(context, "La reanudación no puede ser anterior al inicio de la pausa", Toast.LENGTH_LONG).show()
                     }
                     mostrarPausaDialog = false
                 }) { Text(if (habito.pausado) "Reanudar" else "Pausar") }
@@ -533,7 +538,10 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
                                 Spacer(Modifier.width(6.dp))
                                 Text("$inicio → $fin", fontSize = 13.sp, modifier = Modifier.weight(1f))
                                 IconButton(
-                                    onClick = { pausaAEliminar = p },
+                                    onClick = {
+                                        if (puedeBorrarPausa(habito, p)) pausaAEliminar = p
+                                        else Toast.makeText(context, "Es la pausa en curso: reanuda el hábito antes de borrarla", Toast.LENGTH_LONG).show()
+                                    },
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(Icons.Default.Delete, null,
@@ -560,7 +568,7 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
             text = { Text("¿Eliminar el periodo ${p.fechaInicio.format(fmt)} → ${p.fechaFin?.format(fmt) ?: "activo"}?") },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.eliminarPausa(p.id)
+                    viewModel.eliminarPausa(habito, p)
                     pausaAEliminar = null
                 }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
             },

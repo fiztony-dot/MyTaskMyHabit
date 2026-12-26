@@ -107,6 +107,27 @@ fun EditarHabitoScreen(
     val tareasVisibles = tareasDB.filter { it !in tareasAEliminar }
     val totalTareas = tareasVisibles.size + tareasNuevas.size
 
+    var guardando by remember { mutableStateOf(false) }
+    fun guardarCambios(nuevo: Habito, vigencia: LocalDate?) {
+        if (guardando) return
+        guardando = true
+        viewModel.guardarEdicion(
+            anterior = habito,
+            nuevo = nuevo,
+            fechaVigencia = vigencia,
+            tareasEliminadas = tareasAEliminar.toList(),
+            tareasNuevas = tareasNuevas.map {
+                TareaHabito(habitoId = habitoId, nombre = it.nombre, descripcion = it.descripcion.ifBlank { null })
+            }
+        ) { guardado ->
+            guardando = guardado
+            if (guardado) {
+                Toast.makeText(context, "Hábito actualizado", Toast.LENGTH_SHORT).show()
+                onGuardar()
+            }
+        }
+    }
+
     val guardar = {
         when {
             nombre.isBlank() -> Toast.makeText(context, "El nombre del hábito es obligatorio", Toast.LENGTH_SHORT).show()
@@ -118,6 +139,11 @@ fun EditarHabitoScreen(
                 Toast.makeText(context, "El límite máximo debe ser mayor que 0", Toast.LENGTH_SHORT).show()
             esCompuestoPorTareas && totalTareas == 0 ->
                 Toast.makeText(context, "Añade al menos una tarea al hábito", Toast.LENGTH_SHORT).show()
+            !esCompuestoPorTareas && tipoObjetivo == TipoObjetivoHabito.CUANTITATIVO && unidadMedida.isBlank() ->
+                Toast.makeText(context, "Indica la unidad de medida", Toast.LENGTH_SHORT).show()
+            esCompuestoPorTareas && criterioCumplimiento == CriterioCumplimientoTareas.PARCIAL &&
+                (minimoTareasTexto.toIntOrNull() ?: 0) !in 1..totalTareas ->
+                Toast.makeText(context, "El mínimo de tareas debe estar entre 1 y $totalTareas", Toast.LENGTH_SHORT).show()
             else -> {
                 val minimoTareas = when {
                     !esCompuestoPorTareas -> null
@@ -173,13 +199,7 @@ fun EditarHabitoScreen(
                     habitoPendiente = habitoActualizado
                     mostrarDialogoFechaVigencia = true
                 } else {
-                    viewModel.actualizarHabito(habitoActualizado)
-                    tareasAEliminar.forEach { viewModel.eliminarTareaHabito(it) }
-                    tareasNuevas.forEach { draft ->
-                        viewModel.insertarTareaHabito(TareaHabito(habitoId = habitoId, nombre = draft.nombre, descripcion = draft.descripcion.ifBlank { null }))
-                    }
-                    Toast.makeText(context, "Hábito actualizado", Toast.LENGTH_SHORT).show()
-                    onGuardar()
+                    guardarCambios(habitoActualizado, null)
                 }
             }
         }
@@ -220,14 +240,7 @@ fun EditarHabitoScreen(
                         val fechaVigencia = vigenciaState.selectedDateMillis
                             ?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                             ?: hoy
-                        viewModel.actualizarHabito(pendiente)
-                        viewModel.guardarVersionSiCambio(habito, pendiente, fechaVigencia)
-                        tareasAEliminar.forEach { viewModel.eliminarTareaHabito(it) }
-                        tareasNuevas.forEach { draft ->
-                            viewModel.insertarTareaHabito(TareaHabito(habitoId = habitoId, nombre = draft.nombre, descripcion = draft.descripcion.ifBlank { null }))
-                        }
-                        Toast.makeText(context, "Hábito actualizado", Toast.LENGTH_SHORT).show()
-                        onGuardar()
+                        guardarCambios(pendiente, fechaVigencia)
                     }
                     mostrarDialogoFechaVigencia = false
                     habitoPendiente = null

@@ -1,5 +1,11 @@
 package com.example.mistareasapp.viewmodel.Habits
 
+import com.example.mistareasapp.data.habits.CopiasHabitos
+import com.example.mistareasapp.data.habits.MotivoCopia
+import com.example.mistareasapp.data.habits.puedeBorrarPausa
+import com.example.mistareasapp.data.habits.puedeReanudar
+import com.example.mistareasapp.data.habits.versionesAGuardar
+import com.example.mistareasapp.data.habits.vigenteEn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -205,30 +211,35 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         viewModelScope.launch { habitoDao.insertarHabitoConTareas(habito, tareas) }
     }
 
-    fun actualizarHabito(habito: Habito) {
-        viewModelScope.launch { habitoDao.actualizarHabito(habito) }
+    /**
+     * Guarda la edición entera en una transacción. Si reescribe el histórico (objetivo, fecha de
+     * alta o tareas quitadas) antes se hace una copia; sin copia no se guarda nada.
+     */
+    fun guardarEdicion(
+        anterior: Habito,
+        nuevo: Habito,
+        fechaVigencia: LocalDate?,
+        tareasEliminadas: List<TareaHabito>,
+        tareasNuevas: List<TareaHabito>,
+        alTerminar: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val reescribe = anterior.tieneDefinicionDistintaA(nuevo) ||
+                anterior.fechaInicio != nuevo.fechaInicio || tareasEliminadas.isNotEmpty()
+            if (reescribe && !CopiasHabitos.antesDe(MotivoCopia.EDITAR)) {
+                alTerminar(false)
+                return@launch
+            }
+            val versiones = versionesAGuardar(
+                anterior, nuevo, fechaVigencia ?: LocalDate.now(), habitoDao.obtenerVersiones(anterior.id))
+            habitoDao.guardarEdicion(nuevo, versiones, tareasEliminadas, tareasNuevas)
+            alTerminar(true)
+        }
     }
 
     fun eliminarHabito(habito: Habito) {
         viewModelScope.launch {
-            habitoDao.eliminarHistorialDeHabito(habito.id)
-            habitoDao.eliminarTareasHistorialDeHabito(habito.id)
-            habitoDao.eliminarVersionesDeHabito(habito.id)
-            habitoDao.eliminarPausasDeHabito(habito.id)
-            habitoDao.eliminarHabito(habito)
-        }
-    }
-
-    /**
-     * Si los parámetros de definición cambiaron entre [anterior] y [nuevo],
-     * inserta una nueva versión vigente desde hoy (o desde [nuevo.fechaModificacion]).
-     */
-    fun guardarVersionSiCambio(anterior: Habito, nuevo: Habito, fechaVigencia: LocalDate? = null) {
-        if (anterior.tieneDefinicionDistintaA(nuevo)) {
-            viewModelScope.launch {
-                val fecha = fechaVigencia ?: nuevo.fechaModificacion ?: LocalDate.now()
-                habitoDao.insertarVersion(nuevo.toVersion(fecha))
-            }
+            if (CopiasHabitos.antesDe(MotivoCopia.BORRAR)) habitoDao.eliminarHabitoCompleto(habito)
         }
     }
 
@@ -242,10 +253,17 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         return versiones.filter { !it.fechaInicio.isAfter(fecha) }.maxByOrNull { it.fechaInicio }
     }
 
+    // Una pausa con fecha pasada quita días ya evaluados: antes, copia
+    private suspend fun puedeCambiarPausa(fecha: LocalDate) =
+        !fecha.isBefore(LocalDate.now()) || CopiasHabitos.antesDe(MotivoCopia.PAUSA)
+
     fun pausarHabito(habito: Habito, fechaInicio: LocalDate) {
         viewModelScope.launch {
-            habitoDao.actualizarHabito(habito.copy(pausado = true, fechaInicioPausa = fechaInicio, fechaFinPausa = null))
-            habitoDao.insertarPausa(com.example.mistareasapp.data.habits.HabitoPausa(habitoId = habito.id, fechaInicio = fechaInicio, fechaFin = null))
+            if (!puedeCambiarPausa(fechaInicio)) return@launch
+            habitoDao.pausar(
+                habito.copy(pausado = true, fechaInicioPausa = fechaInicio, fechaFinPausa = null),
+                com.example.mistareasapp.data.habits.HabitoPausa(habitoId = habito.id, fechaInicio = fechaInicio, fechaFin = null)
+            )
         }
     }
 
@@ -263,9 +281,10 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     }
 
     fun despausarHabito(habito: Habito, fechaFin: LocalDate) {
+        if (!puedeReanudar(habito.fechaInicioPausa, fechaFin)) return
         viewModelScope.launch {
-            habitoDao.actualizarHabito(habito.copy(pausado = false, fechaFinPausa = fechaFin))
-            habitoDao.cerrarPausaActiva(habito.id, fechaFin)
+            if (!puedeCambiarPausa(fechaFin)) return@launch
+            habitoDao.reanudar(habito.copy(pausado = false, fechaFinPausa = fechaFin), fechaFin)
         }
     }
 
@@ -290,7 +309,11 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     // --- CRUD CATEGORÍAS ---
 
     fun insertarCategoriaHabito(categoria: CategoriaHabito) {
-        viewModelScope.launch { habitoDao.insertarCategoria(categoria) }
+        viewModelScope.launch {
+            // Al final de la lista: con el mismo orden que otra, las flechas no la moverían
+            val orden = (habitoDao.maximoOrdenCategoria() ?: -1) + 1
+            habitoDao.insertarCategoria(categoria.copy(orden = orden))
+        }
     }
 
     fun actualizarCategoriaHabito(categoria: CategoriaHabito) {
@@ -534,8 +557,11 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         viewModelScope.launch { habitoDao.insertarTareaHabito(tarea) }
     }
 
-    fun eliminarPausa(id: Long) {
-        viewModelScope.launch { habitoDao.eliminarPausaPorId(id) }
+    fun eliminarPausa(habito: Habito, pausa: com.example.mistareasapp.data.habits.HabitoPausa) {
+        if (!puedeBorrarPausa(habito, pausa)) return
+        viewModelScope.launch {
+            if (CopiasHabitos.antesDe(MotivoCopia.PAUSA)) habitoDao.eliminarPausaPorId(pausa.id)
+        }
     }
 
     // --- DATOS PARA PANTALLA CÁLCULOS ---
@@ -965,7 +991,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
             val historial = habitoDao.obtenerHistorialEntreFechas(habito.id, inicio, fin)
                 .groupBy { it.fecha }.values.map { it.maxByOrNull { e -> e.id }!! }
             val versiones = habitoDao.obtenerVersiones(habito.id).ifEmpty { listOf(habito.toVersion(inicio)) }
-            fun versionPara(fecha: LocalDate) = versiones.lastOrNull { !it.fechaInicio.isAfter(fecha) } ?: versiones.first()
+            fun versionPara(fecha: LocalDate) = versiones.vigenteEn(fecha)
 
             val sumaPctFinal: Double
             val periodosTotales: Int
@@ -1064,7 +1090,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
 
         // Versión vigente al inicio de un periodo atómico
         fun versionPara(fecha: LocalDate) =
-            versiones.lastOrNull { !it.fechaInicio.isAfter(fecha) } ?: versiones.first()
+            versiones.vigenteEn(fecha)
 
         return when (habito.frecuencia) {
 
@@ -1371,7 +1397,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         val pausas = habitoDao.obtenerPausas(habito.id)
         val historial = habitoDao.obtenerHistorialEntreFechas(habito.id, inicio, finHist)
         val versionesFinal = versiones.ifEmpty { listOf(habito.toVersion(inicio)) }
-        fun versionPara(fecha: LocalDate) = versionesFinal.lastOrNull { !it.fechaInicio.isAfter(fecha) } ?: versionesFinal.first()
+        fun versionPara(fecha: LocalDate) = versionesFinal.vigenteEn(fecha)
         val isCuant = habito.tipoObjetivo == TipoObjetivoHabito.CUANTITATIVO
 
         val meses = mutableListOf<YearMonth>()
@@ -1417,7 +1443,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         val historial = habitoDao.obtenerHistorialEntreFechas(habito.id, inicio, fin)
             .groupBy { it.fecha }.values.map { it.maxByOrNull { e -> e.id }!! }
         val versiones = habitoDao.obtenerVersiones(habito.id).ifEmpty { listOf(habito.toVersion(inicio)) }
-        fun versionPara(fecha: LocalDate) = versiones.lastOrNull { !it.fechaInicio.isAfter(fecha) } ?: versiones.first()
+        fun versionPara(fecha: LocalDate) = versiones.vigenteEn(fecha)
 
         val isCuant = habito.tipoObjetivo == TipoObjetivoHabito.CUANTITATIVO
         val esLimite = habito.tipoObjetivo == TipoObjetivoHabito.LIMITE_MAXIMO
@@ -1583,7 +1609,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         val versiones = habitoDao.obtenerVersiones(habito.id).ifEmpty { listOf(habito.toVersion(inicio)) }
 
         fun versionPara(fecha: LocalDate) =
-            versiones.lastOrNull { !it.fechaInicio.isAfter(fecha) } ?: versiones.first()
+            versiones.vigenteEn(fecha)
         fun esPausadoPeriodo(d1: LocalDate, d2: LocalDate): Boolean {
             var d = d1; while (!d.isAfter(d2)) { if (!esFechaPausada(pausas, d)) return false; d = d.plusDays(1) }; return true
         }

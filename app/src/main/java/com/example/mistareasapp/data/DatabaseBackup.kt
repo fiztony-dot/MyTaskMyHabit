@@ -6,6 +6,8 @@ import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import com.example.mistareasapp.core.backup.BackupAutoWorker
+import com.example.mistareasapp.data.habits.CopiasHabitos
+import com.example.mistareasapp.data.habits.MotivoCopia
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -43,6 +45,12 @@ object DatabaseBackup {
         "lista_lugares", "lista_categorias_producto", "lista_productos", "lista_items"
     )
 
+    // Aquí la copia no bloquea: restaurar la base entera es también la salida si la actual está dañada
+    private fun copiarHabitosAntes(context: Context) {
+        runCatching { CopiasHabitos.crear(context, MotivoCopia.RESTAURAR) }
+            .onFailure { Log.w(TAG, "Sin copia previa de hábitos: ${it.javaClass.simpleName}") }
+    }
+
     // ── Export/Import manual (SAF — compatibilidad existente) ─────────────────
 
     fun exportDatabase(context: Context, destinationUri: Uri) {
@@ -64,6 +72,7 @@ object DatabaseBackup {
 
     fun importDatabase(context: Context, sourceUri: Uri) {
         try {
+            copiarHabitosAntes(context)
             val db = AppDatabase.getDatabase(context)
             db.close()
             AppDatabase.resetearInstancia()
@@ -120,6 +129,7 @@ object DatabaseBackup {
             throw IllegalStateException("El backup '${backupFile.name}' no contiene tablas de usuario")
         }
 
+        copiarHabitosAntes(context)
         val db = AppDatabase.getDatabase(context)
         db.close()
         AppDatabase.resetearInstancia()
@@ -174,6 +184,7 @@ object DatabaseBackup {
 
         Log.d(TAG, "RESTORE PARCIAL — backup: ${backupFile.name}, módulo: $tablas")
 
+        if (tablas.any { it in TABLAS_HABITOS }) copiarHabitosAntes(context)
         val db = AppDatabase.getDatabase(context)
         db.close()
         AppDatabase.resetearInstancia()

@@ -43,6 +43,7 @@ fun PantallaGestionCategoriasHabitos(
     var categoriaEnEdicion by remember { mutableStateOf<CategoriaHabito?>(null) }
     var mostrarDialogoEmojis by remember { mutableStateOf(false) }
     var categoriaParaEditarIcono by remember { mutableStateOf<CategoriaHabito?>(null) }
+    var categoriaAEliminar by remember { mutableStateOf<CategoriaHabito?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -144,7 +145,7 @@ fun PantallaGestionCategoriasHabitos(
                                     ) {
                                         Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(20.dp))
                                     }
-                                    IconButton(onClick = { viewModel.eliminarCategoriaHabito(categoria) }) {
+                                    IconButton(onClick = { categoriaAEliminar = categoria }) {
                                         Icon(Icons.Default.Delete, null, tint = Color(0xFFCF6679))
                                     }
                                 }
@@ -154,6 +155,25 @@ fun PantallaGestionCategoriasHabitos(
                 }
             }
         }
+    }
+
+    categoriaAEliminar?.let { categoria ->
+        AlertDialog(
+            onDismissRequest = { categoriaAEliminar = null },
+            title = { Text("Eliminar categoría") },
+            text = { Text("¿Eliminar «${categoria.nombre}»? Sus hábitos no se borran: quedan sin categoría.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.eliminarCategoriaHabito(categoria)
+                    if (categoriaEnEdicion?.id == categoria.id) {
+                        categoriaEnEdicion = null
+                        nombreTexto = ""
+                    }
+                    categoriaAEliminar = null
+                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { categoriaAEliminar = null }) { Text("Cancelar") } }
+        )
     }
 
     if (mostrarDialogoEmojis) {

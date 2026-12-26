@@ -40,6 +40,9 @@ object HabitosImportacion {
                 listOf("habitos_historial", "historial", "registros", "data", "items"))
                 ?: return Resultado.Error("Formato inesperado en habitos_historial.json")
 
+            // La importación sustituye todos los hábitos: sin copia no se hace
+            CopiasHabitos.crear(context, MotivoCopia.IMPORTAR)
+
             val db = AppDatabase.getDatabase(context).openHelper.writableDatabase
             var habitosImportados   = 0
             var historialImportados = 0

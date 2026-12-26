@@ -50,8 +50,10 @@ fun PantallaMantenimientoHabitos(
             val lista = habitosPorCategoria[cat.id]
             if (!lista.isNullOrEmpty()) add(cat to lista)
         }
-        val sinCategoria = habitosPorCategoria[null]
-        if (!sinCategoria.isNullOrEmpty()) add(null to sinCategoria)
+        // Sin categoría es categoriaId = 0, o el de una categoría ya borrada
+        val conCategoria = categoriasOrdenadas.map { it.id }.toSet()
+        val sinCategoria = habitos.filter { it.categoriaId !in conCategoria }
+        if (sinCategoria.isNotEmpty()) add(null to sinCategoria)
     }
 
     Scaffold(
