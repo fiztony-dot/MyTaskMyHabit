@@ -3,6 +3,8 @@ package com.example.mistareasapp.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.example.mistareasapp.core.backup.BackupAutoWorker
@@ -44,6 +46,11 @@ object DatabaseBackup {
         "lista_lugares", "lista_categorias_producto", "lista_productos", "lista_items"
     )
 
+    // Exportar e importar se llaman desde un hilo de fondo: un Toast ahí cierra la app
+    private fun avisar(context: Context, texto: String, duracion: Int) {
+        Handler(Looper.getMainLooper()).post { Toast.makeText(context, texto, duracion).show() }
+    }
+
     // Aquí la copia no bloquea: restaurar la base entera es también la salida si la actual está dañada
     private fun copiarHabitosAntes(context: Context) {
         runCatching { CopiasHabitos.crear(context, MotivoCopia.RESTAURAR) }
@@ -62,10 +69,10 @@ object DatabaseBackup {
                 dbFile.inputStream().use { it.copyTo(output) }
             }
             Log.d(TAG, "Backup SAF guardado en ${destinationUri.path}")
-            Toast.makeText(context, "Backup realizado correctamente", Toast.LENGTH_SHORT).show()
+            avisar(context, "Backup realizado correctamente", Toast.LENGTH_SHORT)
         } catch (e: Exception) {
             Log.e(TAG, "Error en export SAF: ${e.message}")
-            Toast.makeText(context, "Error en backup: ${e.message}", Toast.LENGTH_SHORT).show()
+            avisar(context, "Error en backup: ${e.message}", Toast.LENGTH_SHORT)
         }
     }
 
@@ -81,10 +88,10 @@ object DatabaseBackup {
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 dbFile.outputStream().use { input.copyTo(it) }
             }
-            Toast.makeText(context, "Restauración completada. Por favor, cierra y reabre la app.", Toast.LENGTH_LONG).show()
+            avisar(context, "Restauración completada. Por favor, cierra y reabre la app.", Toast.LENGTH_LONG)
         } catch (e: Exception) {
             Log.e(TAG, "Error crítico en import SAF: ${e.message}")
-            Toast.makeText(context, "Error en restauración: ${e.message}", Toast.LENGTH_SHORT).show()
+            avisar(context, "Error en restauración: ${e.message}", Toast.LENGTH_SHORT)
         }
     }
 
