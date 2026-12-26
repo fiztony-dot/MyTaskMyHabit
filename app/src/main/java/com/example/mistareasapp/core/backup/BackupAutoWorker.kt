@@ -6,8 +6,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.mistareasapp.data.AppDatabase
 import java.io.File
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 class BackupAutoWorker(
     context: Context,
@@ -27,9 +25,7 @@ class BackupAutoWorker(
             AppDatabase.resetearInstancia()
 
             // Copiar con timestamp
-            val ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm"))
-            val dest = File(backupDir, "backup_$ts.db")
-            dbFile.copyTo(dest, overwrite = true)
+            val dest = copiarBaseSinSobrescribir(dbFile, backupDir)
             Log.d("BackupAuto", "Backup automático creado: ${dest.name}")
 
             // Conservar solo las 7 más recientes

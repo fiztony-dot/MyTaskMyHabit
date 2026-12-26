@@ -3,9 +3,12 @@ package com.example.mistareasapp.data.habits
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
+import com.example.mistareasapp.core.backup.reservarFichero
 import com.example.mistareasapp.data.habits.migracion.construirCopia
 import com.example.mistareasapp.data.habits.migracion.leerHabitosLocales
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -25,7 +28,7 @@ data class CopiaLocal(val fichero: File, val creada: LocalDateTime, val motivo: 
 
 const val MAXIMO_COPIAS = 30
 private val MARCA = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
-private val NOMBRE = Regex("habitos_(\\d{8}-\\d{6}-\\d{3})_([a-z]+)\\.json")
+private val NOMBRE = Regex("habitos_(\\d{8}-\\d{6}-\\d{3})_([a-z]+)(?:_(\\d+))?\\.json")
 
 fun nombreCopia(creada: LocalDateTime, motivo: MotivoCopia) =
     "habitos_${creada.format(MARCA)}_${motivo.name.lowercase()}.json"
@@ -33,11 +36,14 @@ fun nombreCopia(creada: LocalDateTime, motivo: MotivoCopia) =
 /** Las copias de la carpeta, la más reciente primero. */
 fun listarCopias(carpeta: File): List<CopiaLocal> = carpeta.listFiles().orEmpty()
     .mapNotNull { fichero ->
-        val (marca, motivo) = NOMBRE.matchEntire(fichero.name)?.destructured ?: return@mapNotNull null
+        val (marca, motivo, sufijo) = NOMBRE.matchEntire(fichero.name)?.destructured ?: return@mapNotNull null
         val tipo = MotivoCopia.entries.firstOrNull { it.name.lowercase() == motivo } ?: return@mapNotNull null
-        CopiaLocal(fichero, LocalDateTime.parse(marca, MARCA), tipo)
+        // Un fichero vacío es un nombre reservado que no llegó a escribirse
+        if (fichero.length() == 0L) return@mapNotNull null
+        CopiaLocal(fichero, LocalDateTime.parse(marca, MARCA), tipo) to (sufijo.toIntOrNull() ?: 1)
     }
-    .sortedByDescending { it.fichero.name }
+    .sortedWith(compareByDescending<Pair<CopiaLocal, Int>> { it.first.creada }.thenByDescending { it.second })
+    .map { it.first }
 
 /** Escribe la copia entera o nada, y deja solo las [maximo] más recientes. */
 fun guardarCopia(
@@ -48,10 +54,17 @@ fun guardarCopia(
     maximo: Int = MAXIMO_COPIAS
 ): File {
     check(carpeta.isDirectory || carpeta.mkdirs()) { "No se pudo crear la carpeta de copias" }
-    val destino = File(carpeta, nombreCopia(creada, motivo))
+    val destino = reservarFichero(carpeta, nombreCopia(creada, motivo).removeSuffix(".json"), "json")
     val temporal = File(carpeta, "${destino.name}.tmp")
-    temporal.writeText(contenido)
-    check(temporal.renameTo(destino)) { "No se pudo guardar la copia" }
+    try {
+        temporal.writeText(contenido)
+        // Solo se reemplaza el fichero vacío que se acaba de reservar
+        Files.move(temporal.toPath(), destino.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    } catch (e: Exception) {
+        temporal.delete()
+        destino.delete()
+        throw e
+    }
     listarCopias(carpeta).drop(maximo).forEach { it.fichero.delete() }
     return destino
 }

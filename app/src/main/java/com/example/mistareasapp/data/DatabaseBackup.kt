@@ -6,11 +6,10 @@ import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import com.example.mistareasapp.core.backup.BackupAutoWorker
+import com.example.mistareasapp.core.backup.copiarBaseSinSobrescribir
 import com.example.mistareasapp.data.habits.CopiasHabitos
 import com.example.mistareasapp.data.habits.MotivoCopia
 import java.io.File
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 object DatabaseBackup {
     private const val TAG = "DatabaseBackup"
@@ -98,9 +97,7 @@ object DatabaseBackup {
             AppDatabase.resetearInstancia()
             val dbFile = context.getDatabasePath(DB_NAME)
             val backupDir = BackupAutoWorker.getBackupDir(context).also { it.mkdirs() }
-            val ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm"))
-            val dest = File(backupDir, "backup_$ts.db")
-            dbFile.copyTo(dest, overwrite = true)
+            val dest = copiarBaseSinSobrescribir(dbFile, backupDir)
             Log.d(TAG, "Backup de seguridad creado: ${dest.name} (${dest.length()} bytes)")
             dest
         } catch (e: Exception) {
