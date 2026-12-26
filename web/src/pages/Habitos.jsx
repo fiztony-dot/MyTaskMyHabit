@@ -129,7 +129,7 @@ export default function Habitos() {
               <section key={g.id ?? 'sin'}>
                 {g.nombre && <h2 className="hb-categoria">{g.nombre}</h2>}
                 <ul className="hb-cuadricula">
-                  {g.habitos.map((d) => <TarjetaHabito key={d.habito.id} dato={d} onAbrir={() => navigate(`/habitos/${d.habito.id}`)} />)}
+                  {g.habitos.map((d) => <TarjetaHabito totalTareas={definiciones.tareas.filter((t) => t.habito_id === d.habito.id).length} key={d.habito.id} dato={d} onAbrir={() => navigate(`/habitos/${d.habito.id}`)} />)}
                 </ul>
               </section>
             ))}

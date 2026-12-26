@@ -231,3 +231,16 @@ test('sigue la paginación y al ampliar solo pide lo que falta', async () => {
   assert.ok(peticiones.every((q) => q.desde === '2026-01-01' && q.hasta === '2026-05-31'))
   assert.equal(segundo.registros.length, 2014)
 })
+
+test('segunda línea de la tarjeta: fuera en diarios, recuento en tareas', () => {
+  assert.equal(t.lineaTarjeta(dato(habito())), null)
+  assert.equal(t.lineaTarjeta(dato(ingles, [cantidad('2026-09-12', 15)])), t.textoProgreso(dato(ingles, [cantidad('2026-09-12', 15)])))
+  const d = dato(habito({ es_compuesto_por_tareas: true }), [hecho('2026-09-12', { completado: false, valor_progreso: 1 })])
+  assert.equal(t.textoHoy(d), 'Parcial hoy')
+  assert.equal(t.lineaTarjeta(d, 3), '1 de 3 tareas hoy')
+})
+
+test('texto de una casilla de la mini-semana', () => {
+  const d = dato(ingles, [cantidad('2026-09-09', 5)])
+  assert.match(t.textoDia(d, '2026-09-09', 'cumplido'), /9 sept? · Hecho · 5/)
+})

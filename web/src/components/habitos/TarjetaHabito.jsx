@@ -1,11 +1,12 @@
 import { semanaActual } from '../../lib/habitos/calculo'
-import { etiquetaEstado, textoHoy, textoObjetivoCumplido, textoProgreso } from '../../lib/habitos/textos'
-import { formatear } from '../../lib/habitos/fechas'
+import { diaSemana } from '../../lib/habitos/fechas'
+import { lineaTarjeta, textoDia, textoHoy, textoObjetivoCumplido } from '../../lib/habitos/textos'
 import { racha, tanto } from './comun'
 
-export default function TarjetaHabito({ dato, onAbrir }) {
+export default function TarjetaHabito({ dato, totalTareas, onAbrir }) {
   const { habito, actual, critico, hoyEstado } = dato
   const logrado = textoObjetivoCumplido(dato)
+  const linea = lineaTarjeta(dato, totalTareas)
   const avance = actual.objetivo > 0 ? Math.min(actual.progreso / actual.objetivo, 1) : 0
 
   return (
@@ -22,14 +23,19 @@ export default function TarjetaHabito({ dato, onAbrir }) {
           <span className="hb-hoy">{textoHoy(dato)}</span>
           {logrado && <span className="hb-logrado">{logrado}</span>}
         </span>
-        <span className="hb-nota">{textoProgreso(dato)}</span>
+        {linea && <span className="hb-nota">{linea}</span>}
         <span className="hb-progreso"><span style={{ width: `${avance * 100}%` }} /></span>
         <span className="hb-linea hb-pie">
           <span>Racha {racha(habito, dato.racha.actual)} · mejor {dato.racha.mejor}</span>
           <span className="hb-semana">
             {semanaActual(dato).map(({ fecha, estado }) => {
-              const texto = `${formatear(fecha, { weekday: 'short', day: 'numeric' })}: ${etiquetaEstado(habito, estado)}`
-              return <span key={fecha} className={`hb-celda hb-${estado}`} role="img" aria-label={texto} title={texto} />
+              const texto = textoDia(dato, fecha, estado)
+              return (
+                <span key={fecha} className="hb-dia" role="img" aria-label={texto} title={texto}>
+                  <span className={`hb-celda hb-${estado}`} />
+                  <span aria-hidden="true">{'LMXJVSD'[diaSemana(fecha) - 1]}</span>
+                </span>
+              )
             })}
           </span>
         </span>

@@ -1,5 +1,7 @@
 // Textos de la tarjeta, el calendario y el detalle. Puros, para poder probarlos.
 
+import { formatear } from './fechas.js'
+
 export const numero = (n) => Number(n).toLocaleString('es-ES', { maximumFractionDigits: 2 })
 
 export const esPeriodico = (h) => h.frecuencia !== 'DIARIA' && h.tipo_objetivo !== 'LIMITE_MAXIMO'
@@ -40,11 +42,35 @@ export function textoHoy({ habito, registros, hoy, hoyEstado }) {
     const valor = `${numero(r.valor_decimal)}${unidad(habito)}`
     return hoyEstado === 'cumplido' ? `Dentro del límite · ${valor}` : `Límite superado · ${valor}`
   }
+  const parcial = hoyEstado === 'pendiente' && habito.es_compuesto_por_tareas && r?.valor_progreso > 0
+  if (parcial) return 'Parcial hoy'
   if (!esPeriodico(habito)) return ETIQUETAS[hoyEstado]
   if (hoyEstado === 'cumplido') {
     return habito.tipo_objetivo === 'CUANTITATIVO' ? `Hecho hoy · ${numero(r.valor_progreso)}${unidad(habito)}` : 'Hecho hoy'
   }
-  return habito.es_compuesto_por_tareas && r?.valor_progreso > 0 ? 'Parcial hoy' : 'Sin registro hoy'
+  return 'Sin registro hoy'
+}
+
+/**
+ * Segunda línea de la tarjeta, o null. Los diarios no la llevan (repetiría el estado),
+ * salvo los de tareas, que muestran cuántas van hoy.
+ */
+export function lineaTarjeta(dato, totalTareas = 0) {
+  const { habito, registros, hoy } = dato
+  const tareas = habito.es_compuesto_por_tareas && totalTareas > 0
+    ? `${numero(registros.get(hoy)?.valor_progreso ?? 0)} de ${totalTareas} tareas hoy` : null
+  if (habito.frecuencia === 'DIARIA') return tareas
+  return tareas ? `${textoProgreso(dato)} · ${tareas}` : textoProgreso(dato)
+}
+
+/** «mié, 23 dic · Hecho · 5 Minutos», para cada casilla de la mini-semana. */
+export function textoDia({ habito, registros }, fecha, estado) {
+  const r = registros.get(fecha)
+  const valor = habito.tipo_objetivo === 'CUANTITATIVO' ? r?.valor_progreso
+    : habito.tipo_objetivo === 'LIMITE_MAXIMO' ? r?.valor_decimal : null
+  const partes = [formatear(fecha, { weekday: 'short', day: 'numeric', month: 'short' }), etiquetaEstado(habito, estado)]
+  if (valor != null) partes.push(`${numero(valor)}${unidad(habito)}`)
+  return partes.join(' · ')
 }
 
 /** «Objetivo semanal cumplido», o null. */

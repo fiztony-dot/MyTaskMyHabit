@@ -431,8 +431,16 @@ Particularidades de Android que se mantienen:
 - `frecuencia`, `tipo_objetivo` y `tipo_medicion` son los actuales, no los de la versión.
 - Los archivados no aparecen.
 
+### Estado de un día
+Lo calcula una sola función, `estadoDia` (`web/src/lib/habitos/calculo.js`), que usan la tarjeta, la mini-semana, el calendario y el detalle.
+
+- En semanales y mensuales, un día sin registro se pinta en gris («sin actividad»). El rojo («no cumplido») se reserva para los diarios.
+- Excepción: un día que supera un límite máximo sigue en rojo, sea cual sea la frecuencia.
+- El estado de hoy depende del registro de hoy; el objetivo de la semana o del mes se indica aparte.
+- «Parcial hoy» es el texto de un hábito por tareas con parte de ellas hechas hoy.
+
 ### Diferencias
 - Android solo muestra el histórico completo. Con un rango distinto de «Todo», porcentaje y rachas usan solo los periodos que llegan al rango (enteros).
-- El calendario y los gráficos son propios de la PWA. En hábitos semanales y mensuales, un día sin marcar se pinta como «no cumplido».
+- El calendario y los gráficos son propios de la PWA.
 - «Crítico» no depende de tener la alerta activada.
 - Los diarios nunca son críticos.
