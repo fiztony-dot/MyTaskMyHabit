@@ -9,15 +9,15 @@ const ARRIBA = 8
  * Barras de una sola serie con eje vertical (0, mitad y máximo) y, si se pide, línea de objetivo.
  * [datos]: { clave, etiqueta, corta, valor, detalle? }. Con [mensual], [clave] es el mes.
  */
-export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, cabecera, color }) {
+export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, cabecera, color, compacta }) {
   const [ref, ancho] = useAncho()
   if (datos.length === 0) return <p className="hb-vacio-mini">{titulo}: sin periodos cerrados en este rango.</p>
 
   const max = maximo ?? (Math.max(objetivo ?? 0, ...datos.map((d) => d.valor)) || 1)
   const marcas = [0, max / 2, max]
   const anchoEje = Math.max(...marcas.map((m) => formato(m).length)) * 6 + 6
-  const paso = Math.min(Math.max(Math.floor((ancho - anchoEje - 4) / datos.length), 16), 48)
-  const anchoBarra = Math.max(paso - 8, 8)
+  const paso = Math.min(Math.max(Math.floor((ancho - anchoEje - 4) / datos.length), compacta && ancho >= 360 ? 9 : 16), 48)
+  const anchoBarra = Math.max(paso - 8, Math.min(8, paso - 3))
   const total = datos.length * paso
   const y = (v) => ALTO - (v / max) * (ALTO - ARRIBA)
   const cada = Math.ceil(44 / paso)

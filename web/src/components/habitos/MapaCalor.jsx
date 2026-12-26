@@ -9,16 +9,18 @@ const ENTRE_MESES = 6
 
 /**
  * Mapa de calor por meses: semanas en columnas, de lunes a domingo. Las celdas se reparten el
- * ancho; si no caben, se desplaza y empieza por lo más reciente.
+ * ancho o, con [maxCelda], son cuadradas de 12 px a ese tamaño. Si no caben, se desplaza y
+ * empieza por lo más reciente.
  */
-export default function MapaCalor({ fechas, clase, texto, titulo }) {
+export default function MapaCalor({ fechas, clase, texto, titulo, maxCelda }) {
   const [ref, ancho] = useAncho()
   const scroll = useRef(null)
   const bloques = bloquesMeses(fechas)
   const columnas = bloques.reduce((t, b) => t + b.columnas, 0)
   const huecos = Math.max(bloques.length - 1, 0) * ENTRE_MESES
-  const celda = Math.max((ancho - huecos) / Math.max(columnas, 1) - HUECO, 10)
-  const alto = Math.min(Math.max(celda, 11), 22)
+  const reparto = (ancho - huecos) / Math.max(columnas, 1) - HUECO
+  const celda = maxCelda ? Math.min(Math.max(Math.floor(reparto), 12), maxCelda) : Math.max(reparto, 10)
+  const alto = maxCelda ? celda : Math.min(Math.max(celda, 11), 22)
   const x = (b, i, col) => (b.inicio + col) * (celda + HUECO) + i * ENTRE_MESES
   const total = columnas * (celda + HUECO) + huecos
   const altura = CABECERA + 7 * (alto + HUECO)

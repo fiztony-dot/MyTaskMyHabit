@@ -122,9 +122,11 @@ function Mapa({ d, desde, hoy }) {
   const leyenda = [...leyendaDe(d.habito).filter((e) => e !== 'pendiente'), 'enCurso']
   return (
     <section className="hb-tarjeta">
-      <h3>Mapa de calor</h3>
-      <p className="hb-nota">Cada celda es un día; el color dice cómo fue ese día.</p>
-      <MapaCalor fechas={fechas} titulo={`Mapa de calor de ${d.habito.nombre}`} texto={texto} clase={(f) => `hb-m-${porFecha.get(f).estado}`} />
+      <div className="hb-titulo-linea">
+        <h3>Mapa de calor</h3>
+        <p className="hb-nota">Cada celda es un día; el color dice cómo fue ese día.</p>
+      </div>
+      <MapaCalor maxCelda={20} fechas={fechas} titulo={`Mapa de calor de ${d.habito.nombre}`} texto={texto} clase={(f) => `hb-m-${porFecha.get(f).estado}`} />
       <LeyendaMapa clases={leyenda.map((e) => [`hb-m-${e}`, etiquetaEstado(d.habito, e)])} />
       <VerDatos cabeceras={['Día', 'Estado', 'Valor']}
         filas={[...dias].reverse().map((x) => [x.fecha, formatear(x.fecha), etiquetaEstado(d.habito, x.estado), x.valor == null ? '—' : numero(x.valor)])} />
@@ -135,7 +137,9 @@ function Mapa({ d, desde, hoy }) {
 function Historial({ d, hoy }) {
   const { sinInicial, versiones, pausas } = historialDeHabito(d, hoy)
   return (
-    <section className="hb-tarjeta">
+    <section className="hb-tarjeta hb-historial">
+      {/* Con foco para poder desplazar la lista con el teclado */}
+      <div className="hb-historial-scroll" tabIndex={0} role="region" aria-label="Historial de objetivos y pausas">
       <h3>Historial de objetivos y pausas</h3>
       <div className="hb-comparativas">
         <div>
@@ -166,11 +170,12 @@ function Historial({ d, hoy }) {
           )}
         </div>
       </div>
+      </div>
     </section>
   )
 }
 
-function Panel({ d, categoria, desde, hoy }) {
+function Panel({ d, desde, hoy }) {
   const { habito } = d
   const tipo = periodoDeHabito(habito)
   const cifras = useMemo(() => cifrasDeHabito(d, desde, hoy), [d, desde, hoy])
@@ -190,38 +195,30 @@ function Panel({ d, categoria, desde, hoy }) {
         detalle: `${numero(p.progreso)} de ${numero(p.objetivo)}${unidad}`,
       }))
   }, [d, desde, habito, tipo])
-  const estado = habito.pausado ? 'En pausa' : d.critico ? 'Crítico hoy' : 'Activo'
 
   return (
     <>
-      <header className="hb-tarjeta hb-ficha">
-        <div>
-          <h2>{habito.nombre}</h2>
-          <p>{categoria} · {textoObjetivo(habito)}</p>
-          <p className="hb-nota">
-            <span className={`hb-etiqueta${d.critico ? '' : habito.pausado ? ' hb-etiqueta--neutra' : ' hb-etiqueta--ok'}`}>{estado}</span> Desde el {formatear(habito.fecha_inicio)}
-          </p>
-        </div>
-        <p className="hb-grande"><strong>{tanto(d.pct)}</strong><span>cumplimiento en el rango</span></p>
-      </header>
-
-      <section className="hb-tarjeta">
-        <h3>Cifras</h3>
-        <p className="hb-nota">Las cifras por periodo cuentan {NOMBRE[tipo][1]} {tipo === 'mes' ? 'cerrados' : 'cerradas'} del rango.</p>
+      <section className="hb-tira">
+        <h3 className="hb-oculto">Cifras</h3>
         <Cifras d={d} c={cifras} />
+        <p className="hb-nota">Las cifras por periodo cuentan {NOMBRE[tipo][1]} {tipo === 'mes' ? 'cerrados' : 'cerradas'} del rango.</p>
       </section>
 
-      <section className="hb-tarjeta">
-        <h3>Comparativa y tendencia</h3>
-        <div className="hb-comparativas">
-          <Comparativa d={d} datos={comparativa} />
-          <Tendencia t={tendencia} />
-        </div>
-        <Barras titulo={`Cumplimiento por ${NOMBRE[tipo][0]}`} datos={barras} mensual={tipo === 'mes'} maximo={100} formato={(v) => `${v} %`} />
-      </section>
+      <div className="hb-central">
+        <section className="hb-tarjeta">
+          <h3>Comparativa y tendencia</h3>
+          <div className="hb-dos-col">
+            <Comparativa d={d} datos={comparativa} />
+            <div>
+              <Tendencia t={tendencia} />
+              <Barras compacta titulo={`Cumplimiento por ${NOMBRE[tipo][0]}`} datos={barras} mensual={tipo === 'mes'} maximo={100} formato={(v) => `${v} %`} />
+            </div>
+          </div>
+        </section>
+        <Historial d={d} hoy={hoy} />
+      </div>
 
       <Mapa d={d} desde={desde} hoy={hoy} />
-      <Historial d={d} hoy={hoy} />
     </>
   )
 }
@@ -229,24 +226,34 @@ function Panel({ d, categoria, desde, hoy }) {
 /** Desplegable por categorías y el panel del hábito elegido. */
 export default function PorHabito({ grupos, elegido, onElegir, desde, hoy }) {
   const grupo = grupos.find((g) => g.habitos.some((d) => d === elegido))
+  const d = elegido
+  const { habito } = d
+  const estado = habito.pausado ? 'En pausa' : d.critico ? 'Crítico hoy' : 'Activo'
   return (
-    <>
-      <div className="hb-fila hb-elegir">
+    <div className="hb-ph">
+      {/* La franja no lleva key: así el desplegable conserva el foco al cambiar de hábito */}
+      <header className="hb-tarjeta hb-franja">
         <label>
           Hábito{' '}
-          <select className="hb-select" value={elegido.habito.id} onChange={(e) => onElegir(e.target.value)}>
+          <select className="hb-select" value={habito.id} onChange={(e) => onElegir(e.target.value)}>
             {grupos.map((g) => (
               <optgroup key={g.id ?? 'sin'} label={g.nombre}>
-                {g.habitos.map((d) => <option key={d.habito.id} value={d.habito.id}>{d.habito.nombre}{d.habito.pausado ? ' (en pausa)' : ''}</option>)}
+                {g.habitos.map((x) => <option key={x.habito.id} value={x.habito.id}>{x.habito.nombre}{x.habito.pausado ? ' (en pausa)' : ''}</option>)}
               </optgroup>
             ))}
           </select>
         </label>
-        <span className="hb-rango">
-          Del {formatear(desde)} al {formatear(hoy)}{periodoDeHabito(elegido.habito) === 'mes' && mesesParciales(desde, hoy) && ' · los meses de los extremos son parciales'}
-        </span>
-      </div>
-      <Panel key={elegido.habito.id} d={elegido} categoria={grupo?.nombre ?? 'Sin categoría'} desde={desde} hoy={hoy} />
-    </>
+        <h2 className="hb-oculto">{habito.nombre}</h2>
+        <p>{grupo?.nombre ?? 'Sin categoría'} · {textoObjetivo(habito)}</p>
+        <p className="hb-nota">
+          <span className={`hb-etiqueta${d.critico ? '' : habito.pausado ? ' hb-etiqueta--neutra' : ' hb-etiqueta--ok'}`}>{estado}</span> Desde el {formatear(habito.fecha_inicio)}
+        </p>
+        <p className="hb-rango">
+          Del {formatear(desde)} al {formatear(hoy)}{periodoDeHabito(habito) === 'mes' && mesesParciales(desde, hoy) && ' · los meses de los extremos son parciales'}
+        </p>
+        <p className="hb-grande"><strong>{tanto(d.pct)}</strong><span>cumplimiento en el rango</span></p>
+      </header>
+      <Panel key={habito.id} d={d} desde={desde} hoy={hoy} />
+    </div>
   )
 }
