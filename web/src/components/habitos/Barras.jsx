@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { etiquetasDiarias, etiquetasMensuales } from '../../lib/habitos/ejes'
 import { numero } from './comun'
 import { useAncho } from './useAncho'
@@ -10,9 +11,15 @@ const ARRIBA = 8
  * Barras de una sola serie con eje vertical (0, mitad y máximo) y, si se pide, línea de objetivo.
  * [datos]: { clave, etiqueta, corta, valor, detalle? }. Con [mensual], [clave] es el mes;
  * con [diaria], el día, y la tabla solo se construye al desplegarla.
+ * Con [navegable], cada barra se recorre con el teclado y su [texto] se lee debajo; un [valor] null
+ * deja el hueco vacío. [sinTabla] para cuando la tabla va aparte.
  */
-export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, diaria, cabecera, color, compacta }) {
+export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, diaria, cabecera, color, compacta, navegable, sinTabla }) {
   const [ref, ancho] = useAncho()
+  const [activa, setActiva] = useState(null)
+  const [parada, setParada] = useState(null)
+  // Fija, para que leer una barra no devuelva el desplazamiento al final
+  const alFinal = useCallback((el) => { if (el) el.scrollLeft = el.scrollWidth }, [ancho, datos.length])
   if (datos.length === 0) return <p className="hb-vacio-mini">{titulo}: sin periodos cerrados en este rango.</p>
 
   const max = maximo ?? (Math.max(objetivo ?? 0, ...datos.map((d) => d.valor)) || 1)
@@ -32,6 +39,16 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
   const meses = mensual ? etiquetasMensuales(datos.map((d) => d.clave), paso)
     : diaria ? etiquetasDiarias(datos.map((d) => d.clave)) : null
 
+  // Una sola parada de tabulador por gráfica: las flechas pasan de una barra a otra
+  const conDato = datos.findLastIndex((d) => d.valor != null)
+  const enTabulador = Math.min(parada ?? (conDato < 0 ? datos.length - 1 : conDato), datos.length - 1)
+  const teclas = (e, i) => {
+    const destino = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: datos.length - 1 }[e.key]
+    if (destino === undefined || destino < 0 || destino >= datos.length) return
+    e.preventDefault()
+    e.currentTarget.closest('svg').querySelectorAll('.hb-foco')[destino].focus()
+  }
+
   return (
     <figure className="hb-grafico">
       <figcaption>{cabecera ?? titulo}</figcaption>
@@ -39,8 +56,8 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
         <svg width={anchoEje} height={ALTO + 28} aria-hidden="true">
           {marcas.map((m) => <text key={m} className="hb-eje-texto" x={anchoEje - 4} y={y(m) + 3} textAnchor="end">{formato(m)}</text>)}
         </svg>
-        <div className="hb-scroll-x" ref={(el) => { if (el) el.scrollLeft = el.scrollWidth }}>
-          <svg width={total} height={ALTO + 28} role="img" aria-label={titulo}>
+        <div className="hb-scroll-x" ref={navegable ? alFinal : (el) => { if (el) el.scrollLeft = el.scrollWidth }}>
+          <svg width={total} height={ALTO + 28} role={navegable ? 'group' : 'img'} aria-label={titulo}>
             {marcas.map((m) => <line key={m} className={m === 0 ? 'hb-eje' : 'hb-guia'} x1="0" x2={total} y1={y(m)} y2={y(m)} />)}
             {datos.map((d, i) => {
               const h = ALTO - y(d.valor)
@@ -52,12 +69,24 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
                 : centro > total - 20 ? { x: total, textAnchor: 'end' } : { x: centro, textAnchor: 'middle' }
               return (
                 <g key={d.clave}>
+                  {/* Con navegable, un 0 % deja una marca: no es lo mismo que un mes sin dato */}
+                  {navegable && d.valor === 0 && <rect className="hb-barra" style={color ? { fill: color } : undefined} x={x} y={ALTO - 2} width={anchoBarra} height="2" />}
                   {h > 0 && (
                     <path className="hb-barra" style={color ? { fill: color } : undefined}
                       d={`M${x},${ALTO}V${y(d.valor) + r}q0,${-r} ${r},${-r}h${anchoBarra - 2 * r}q${r},0 ${r},${r}V${ALTO}Z`} />
                   )}
-                  <rect x={i * paso} y="0" width={paso} height={ALTO} fill="transparent">
-                    <title>{`${d.etiqueta}: ${formato(d.valor)}`}</title>
+                  <rect x={i * paso} y="0" width={paso} height={ALTO} fill="transparent" {...(navegable && {
+                    className: 'hb-foco',
+                    tabIndex: i === enTabulador ? 0 : -1,
+                    role: 'img',
+                    'aria-label': d.texto,
+                    onFocus: () => { setActiva(d.clave); setParada(i) },
+                    onBlur: () => setActiva(null),
+                    onMouseEnter: () => setActiva(d.clave),
+                    onMouseLeave: () => setActiva(null),
+                    onKeyDown: (e) => teclas(e, i),
+                  })}>
+                    <title>{d.texto ?? `${d.etiqueta}: ${formato(d.valor)}`}</title>
                   </rect>
                   {meses ? (
                     <>
@@ -78,7 +107,8 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
         </div>
       </div>
       {objetivo != null && <p className="hb-nota">Línea discontinua: objetivo {formato(objetivo)}</p>}
-      {diaria ? (
+      {navegable && <p className="hb-lectura" aria-hidden="true">{datos.find((d) => d.clave === activa)?.texto}</p>}
+      {sinTabla ? null : diaria ? (
         <VerDatos cabeceras={['Día', 'Valor']} filas={[...datos].reverse().map((d) => [d.clave, d.etiqueta, formato(d.valor)])} />
       ) : (
       <details>

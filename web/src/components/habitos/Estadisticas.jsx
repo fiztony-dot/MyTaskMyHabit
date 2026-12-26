@@ -10,6 +10,7 @@ import { mesesParciales } from '../../lib/habitos/porHabito'
 import Barras from './Barras'
 import EnlaceHabito from './EnlaceHabito'
 import MapaCalor, { LeyendaMapa } from './MapaCalor'
+import PanelPorHabito from './PanelPorHabito'
 import VerDatos from './VerDatos'
 import { tanto } from './comun'
 
@@ -215,7 +216,7 @@ function Pausas({ lista, rango }) {
 }
 
 /** Se monta solo con la pestaña abierta, así que nada de esto se calcula antes. */
-export default function Estadisticas({ habitos, categorias, colores, desde, hoy, rango, categoriaRanking, onCategoriaRanking }) {
+export default function Estadisticas({ habitos, categorias, colores, desde, hoy, rango, categoriaRanking, onCategoriaRanking, orden, onOrden }) {
   const global = useMemo(() => porcentajeGeneral(habitos, hoy), [habitos, hoy])
   const dias = useMemo(() => mapaCalor(habitos, desde, hoy), [habitos, desde, hoy])
   const grupos = useMemo(() => porCategoria(habitos, categorias, desde, hoy), [habitos, categorias, desde, hoy])
@@ -249,6 +250,8 @@ export default function Estadisticas({ habitos, categorias, colores, desde, hoy,
           <Pausas lista={pausas} rango={rango} />
         </div>
         <Categorias lista={grupos} colores={colores} parciales={mesesParciales(desde, hoy)} />
+        <PanelPorHabito habitos={habitos} categorias={categorias} colores={colores} desde={desde} hoy={hoy} rango={rango}
+          parciales={mesesParciales(desde, hoy)} orden={orden} onOrden={onOrden} />
         <Mapa dias={dias} />
       </div>
     </>

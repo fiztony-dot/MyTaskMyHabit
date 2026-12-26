@@ -203,3 +203,52 @@ export function resumenPausas(datos, desde, hoy) {
     .filter((x) => x.pausas > 0 || x.enPausa)
     .sort((a, b) => b.dias - a.dias || a.nombre.localeCompare(b.nombre, 'es'))
 }
+
+// ── Cumplimiento mensual por hábito ─────────────────────────────────────────
+
+/**
+ * Cumplimiento del rango y de cada mes de cada hábito: los mismos periodos y la misma media mensual
+ * que el panel por categoría. Un mes sin periodos cerrados (antes del alta o en pausa) queda en null.
+ */
+export function mensualPorHabito(datos, desde, hoy) {
+  const meses = []
+  for (let m = inicioMes(desde); m <= hoy; m = sumarMeses(m, 1)) meses.push(m)
+  return datos.map((d) => {
+    const valores = new Map(evolucion(d.periodos, 'mes', Infinity).map((g) => [g.inicio, g.valor]))
+    return {
+      id: d.habito.id,
+      nombre: d.habito.nombre,
+      frecuencia: d.habito.frecuencia,
+      categoriaId: d.habito.categoria_id,
+      pausado: !!d.habito.pausado,
+      pct: d.pct,
+      sinDatos: d.periodos.length === 0,
+      meses: meses.map((inicio) => {
+        const periodos = d.periodos.filter((p) => inicioMes(p.inicio) === inicio)
+        return {
+          inicio,
+          valor: valores.get(inicio) ?? null,
+          cumplidos: periodos.filter((p) => p.cumplido).length,
+          total: periodos.length,
+          enCurso: inicio === inicioMes(hoy),
+        }
+      }),
+    }
+  })
+}
+
+/**
+ * Las tarjetas en grupos: uno por categoría con hábitos o, con «peor», uno solo de menor a mayor
+ * cumplimiento. Los empates conservan el orden de llegada.
+ */
+export function ordenarPorHabito(lista, categorias, orden) {
+  if (orden === 'peor') return [{ id: 'peor', nombre: null, habitos: [...lista].sort((a, b) => a.pct - b.pct) }]
+  const conocidas = new Set(categorias.map((c) => c.id))
+  return [...categorias, { id: null, nombre: 'Sin categoría' }]
+    .map((c) => ({
+      id: c.id,
+      nombre: c.nombre,
+      habitos: lista.filter((h) => (c.id == null ? !conocidas.has(h.categoriaId) : h.categoriaId === c.id)),
+    }))
+    .filter((c) => c.habitos.length > 0)
+}

@@ -36,6 +36,7 @@ export default function Habitos() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // Aquí y no en la pestaña: así sigue puesto al volver atrás
   const [categoriaRanking, setCategoriaRanking] = useState(null)
+  const [ordenHabitos, setOrdenHabitos] = useState('categoria')
   const contenido = useRef(null)
   const posiciones = useRef(new Map())
   const { habitos, definiciones, registrosTareas, desde, hoy, cargando, error, actualizar } = useHabitos(
@@ -156,7 +157,8 @@ export default function Habitos() {
 
         {!cargando && !error && habitos.length > 0 && pestana === 'estadisticas' && (
           <Estadisticas habitos={habitos} categorias={categorias} colores={colores} desde={desde} hoy={hoy} rango={rangoSel}
-            categoriaRanking={categoriaRanking} onCategoriaRanking={setCategoriaRanking} />
+            categoriaRanking={categoriaRanking} onCategoriaRanking={setCategoriaRanking}
+            orden={ordenHabitos} onOrden={setOrdenHabitos} />
         )}
 
         {!cargando && !error && habitos.length > 0 && pestana === 'habito' && elegido && (

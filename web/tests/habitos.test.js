@@ -570,3 +570,74 @@ test('etiquetas diarias: día en cada barra y mes donde empieza', () => {
   const lejos = x.etiquetasDiarias(f.rango('2026-08-30', '2026-09-20')).map((e) => e.abajo)
   assert.match(lejos.at(-1), /^sep.* 26$/)
 })
+
+// ── Cumplimiento mensual por hábito ─────────────────────────────────────────
+
+const HOY_MH = '2026-09-12'
+const DESDE_MH = '2026-03-01'
+const datosMensuales = () => {
+  const registros = (desde) => f.rango(desde, HOY_MH).filter((_, i) => i % 3 !== 0).map((d) => hecho(d, { valor_decimal: 1 }))
+  const de = (id, categoria_id, extra, desde = DESDE_MH, pausas = []) => analizado(
+    habito({ id, nombre: `H${id}`, categoria_id, orden: id, fecha_inicio: desde, ...extra }),
+    registros(desde), DESDE_MH, HOY_MH, { pausas: pausas.map((p) => ({ ...p, habito_id: id })) })
+  return [
+    de(1, 1, {}),
+    de(2, 1, { frecuencia: 'SEMANAL', veces_por_dia: 4 }, '2026-06-18'),
+    de(3, 2, { frecuencia: 'MENSUAL', veces_por_dia: 25 }),
+    de(4, 2, { tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 0.5 }),
+    de(5, 9, { pausado: true }, DESDE_MH, [{ fecha_inicio: '2026-05-01', fecha_fin: '2026-06-01' }, { fecha_inicio: '2026-09-01', fecha_fin: null }]),
+  ]
+}
+
+test('mensual por hábito: cada mes coincide con el cálculo existente y con la categoría de un solo hábito', () => {
+  const datos = datosMensuales()
+  const { length } = datos
+  const lista = e.mensualPorHabito(datos, DESDE_MH, HOY_MH)
+  assert.equal(lista.length, length)
+  lista.forEach((h, i) => {
+    const d = datos[i]
+    const esperado = new Map(c.evolucion(d.periodos, 'mes', Infinity).map((g) => [g.inicio, g.valor]))
+    assert.equal(h.meses.length, 7)
+    for (const m of h.meses) assert.equal(m.valor, esperado.get(m.inicio) ?? null)
+    const [categoria] = e.porCategoria([d], [{ id: d.habito.categoria_id, nombre: 'x' }], DESDE_MH, HOY_MH)
+    const conDato = h.meses.filter((m) => m.valor != null)
+    // Un hábito en pausa pesa menos, pero solo sigue siendo su propio porcentaje
+    conDato.forEach((m) => assert.ok(Math.abs(categoria.meses.find((x) => x.inicio === m.inicio).valor - m.valor) < 1e-6))
+    assert.equal(categoria.meses.length, conDato.length)
+  })
+})
+
+test('mensual por hábito: el porcentaje del rango es el de «Por hábito»', () => {
+  const datos = datosMensuales()
+  e.mensualPorHabito(datos, DESDE_MH, HOY_MH).forEach((h, i) => assert.equal(h.pct, datos[i].pct))
+})
+
+test('mensual por hábito: antes del alta y en pausa queda vacío; límite, semanal y mensual', () => {
+  const lista = e.mensualPorHabito(datosMensuales(), DESDE_MH, HOY_MH)
+  const mes = (id, inicio) => lista.find((h) => h.id === id).meses.find((m) => m.inicio === inicio)
+  assert.equal(mes(2, '2026-05-01').valor, null)
+  assert.notEqual(mes(2, '2026-06-01').valor, null)
+  assert.equal(mes(5, '2026-05-01').valor, null)
+  assert.equal(mes(5, '2026-05-01').total, 0)
+  // Límite: 1 en los días con registro supera el 0,5; los días sin registro cumplen
+  const limite = mes(4, '2026-04-01')
+  assert.deepEqual([limite.cumplidos, limite.total], [10, 30])
+  const semanal = mes(2, '2026-07-01')
+  assert.deepEqual([semanal.total, semanal.cumplidos <= semanal.total], [4, true])
+  assert.equal(mes(3, '2026-04-01').total, 1)
+  assert.equal(mes(3, '2026-09-01').valor, null)
+})
+
+test('mensual por hábito: orden por categoría y «peor primero» estable, sin faltas ni repetidos', () => {
+  const categorias = [{ id: 1, nombre: 'Uno' }, { id: 2, nombre: 'Dos' }]
+  const lista = e.mensualPorHabito(datosMensuales(), DESDE_MH, HOY_MH)
+  const ids = (grupos) => grupos.flatMap((g) => g.habitos.map((h) => h.id))
+  const porCategoria = e.ordenarPorHabito(lista, categorias, 'categoria')
+  assert.deepEqual(porCategoria.map((g) => g.nombre), ['Uno', 'Dos', 'Sin categoría'])
+  assert.deepEqual(ids(porCategoria), [1, 2, 3, 4, 5])
+  const empatados = [0.5, 0.2, 0.5, 0.2].map((pct, i) => ({ id: i + 1, pct }))
+  assert.deepEqual(ids(e.ordenarPorHabito(empatados, categorias, 'peor')), [2, 4, 1, 3])
+  const peor = e.ordenarPorHabito(lista, categorias, 'peor')
+  assert.deepEqual(ids(peor).sort(), [1, 2, 3, 4, 5])
+  assert.ok(peor[0].habitos.every((h, i, l) => i === 0 || l[i - 1].pct <= h.pct))
+})
