@@ -1,9 +1,10 @@
+import { Link } from 'react-router-dom'
 import { semanaActual } from '../../lib/habitos/calculo'
 import { diaSemana } from '../../lib/habitos/fechas'
 import { lineaTarjeta, textoDia, textoHoy, textoObjetivoCumplido } from '../../lib/habitos/textos'
 import { racha, tanto } from './comun'
 
-export default function TarjetaHabito({ dato, totalTareas, onAbrir }) {
+export default function TarjetaHabito({ dato, totalTareas, enlace }) {
   const { habito, actual, critico, hoyEstado } = dato
   const logrado = textoObjetivoCumplido(dato)
   const linea = lineaTarjeta(dato, totalTareas)
@@ -11,9 +12,10 @@ export default function TarjetaHabito({ dato, totalTareas, onAbrir }) {
 
   return (
     <li>
-      <button className={`hb-habito${critico ? ' hb-habito--critico' : ''}`} onClick={onAbrir}>
+      <Link className={`hb-habito${critico ? ' hb-habito--critico' : ''}`} to={enlace}>
         <span className="hb-linea">
           <span className={`hb-celda hb-${hoyEstado}`} aria-hidden="true" />
+          <span className="hb-oculto">Ver estadísticas de </span>
           <strong className="hb-nombre" title={habito.nombre}>{habito.nombre}</strong>
           {critico && <span className="hb-etiqueta"><span className="material-icons" aria-hidden="true">warning</span>Crítico</span>}
           {habito.pausado && <span className="hb-etiqueta hb-etiqueta--pausa">En pausa</span>}
@@ -39,7 +41,7 @@ export default function TarjetaHabito({ dato, totalTareas, onAbrir }) {
             })}
           </span>
         </span>
-      </button>
+      </Link>
     </li>
   )
 }

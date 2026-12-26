@@ -496,3 +496,30 @@ test('aviso de extremos parciales', () => {
   assert.equal(nota(['2026-08-31'], 'semana'), null)
 })
 
+
+// Enlaces a la pestaña de un hábito (H6d)
+import * as u from '../src/lib/habitos/enlaces.js'
+
+test('la dirección de un hábito conserva el rango', () => {
+  assert.equal(u.urlHabito(7, '90d'), '/habitos?pestana=habito&habito=7&rango=90d')
+  assert.equal(u.urlHabito(7, 'todo'), '/habitos?pestana=habito&habito=7&rango=todo')
+  assert.equal(u.urlHabito(7, '12m'), '/habitos?pestana=habito&habito=7')
+  assert.equal(u.urlPanel({ pestana: 'hoy' }), '/habitos')
+  assert.equal(u.urlPanel({ pestana: 'estadisticas', habito: 7, rango: '30d' }), '/habitos?pestana=estadisticas&habito=7&rango=30d')
+})
+
+test('el hábito y el rango se leen de la dirección', () => {
+  const lista = [{ habito: { id: 1 } }, { habito: { id: 7 } }]
+  const params = new URLSearchParams(u.urlHabito(7, '30d').split('?')[1])
+  assert.deepEqual(u.habitoDeDireccion(params.get('habito'), lista, lista[0]), { elegido: lista[1], noExiste: false })
+  assert.equal(u.leerRango(params), '30d')
+  assert.equal(u.leerRango(new URLSearchParams('rango=ayer')), '12m')
+})
+
+test('un hábito que no existe selecciona el primero y lo señala', () => {
+  const lista = [{ habito: { id: 1 } }, { habito: { id: 7 } }]
+  assert.deepEqual(u.habitoDeDireccion('999', lista, lista[0]), { elegido: lista[0], noExiste: true })
+  assert.deepEqual(u.habitoDeDireccion(null, lista, lista[0]), { elegido: lista[0], noExiste: false })
+  // Sin hábitos cargados todavía no hay nada que avisar
+  assert.deepEqual(u.habitoDeDireccion('7', [], undefined), { elegido: undefined, noExiste: false })
+})

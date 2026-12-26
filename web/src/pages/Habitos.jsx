@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import SidebarHabitos from '../components/habitos/SidebarHabitos'
-import DetalleHabito, { Cifra } from '../components/habitos/DetalleHabito'
+import Cifra from '../components/habitos/Cifra'
+import EnlaceHabito from '../components/habitos/EnlaceHabito'
 import TarjetaHabito from '../components/habitos/TarjetaHabito'
 import Estadisticas from '../components/habitos/Estadisticas'
 import PorHabito from '../components/habitos/PorHabito'
 import { racha, tanto } from '../components/habitos/comun'
 import { porcentajeGeneral } from '../lib/habitos/calculo'
+import { RANGOS, habitoDeDireccion, leerRango, urlHabito, urlPanel } from '../lib/habitos/enlaces'
 import { formatear } from '../lib/habitos/fechas'
 import { DIAS_ANTERIORES, DIAS_TENDENCIA } from '../lib/habitos/estadisticas'
 import { useHabitos } from '../hooks/useHabitos'
 import { useAuth } from '../hooks/useAuth'
 import '../styles/habitos.css'
 
-const RANGOS = [['30d', '30 días'], ['90d', '90 días'], ['12m', '12 meses'], ['todo', 'Todo']]
 const PESTANAS = [['hoy', 'Hoy'], ['estadisticas', 'Estadísticas'], ['habito', 'Por hábito']]
 const FILTROS = { todos: () => true, activos: (d) => !d.habito.pausado, pausa: (d) => d.habito.pausado, criticos: (d) => d.critico }
 
@@ -23,15 +24,21 @@ export default function Habitos() {
   const { logout } = useAuth()
   const navigate = useNavigate()
   const { id } = useParams()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const location = useLocation()
+  const tipoNavegacion = useNavigationType()
   const pestana = PESTANAS.find(([clave]) => clave === params.get('pestana'))?.[0] ?? 'hoy'
   const idElegido = params.get('habito')
-  const [rangoSel, setRangoSel] = useState('12m')
+  const [rangoSel, setRangoSel] = useState(() => leerRango(params))
   const [filtro, setFiltro] = useState('todos')
   const [categoria, setCategoria] = useState(null)
   const [agrupar, setAgrupar] = useState(true)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { habitos, definiciones, registrosTareas, desde, hoy, cargando, error, actualizar } = useHabitos(
+  // Aquí y no en la pestaña: así sigue puesto al volver atrás
+  const [categoriaRanking, setCategoriaRanking] = useState(null)
+  const contenido = useRef(null)
+  const posiciones = useRef(new Map())
+  const { habitos, definiciones, desde, hoy, cargando, error, actualizar } = useHabitos(
     rangoSel, pestana === 'hoy' ? 0 : DIAS_TENDENCIA + DIAS_ANTERIORES)
 
   const categorias = useMemo(
@@ -55,19 +62,47 @@ export default function Habitos() {
         : d.habito.categoria_id === c.id)),
     }))
     .filter((c) => c.habitos.length > 0)
-  const elegido = habitos.find((d) => String(d.habito.id) === idElegido) ?? todosPorCategoria[0]?.habitos[0]
+  const { elegido, noExiste } = habitoDeDireccion(idElegido, habitos, todosPorCategoria[0]?.habitos[0])
   // El color sigue a la categoría, no a su posición en ningún ranking
   const colores = useMemo(
     () => new Map([...categorias.map((c, i) => [c.id, `var(--hb-cat-${(i % 8) + 1})`]), [null, 'var(--section-resto)']]), [categorias])
-  const irAPestana = (clave, habito = idElegido) => setParams({
-    ...(clave === 'hoy' ? {} : { pestana: clave }), ...(habito ? { habito: String(habito) } : {}),
-  })
-  // La dirección siempre dice qué hábito se está viendo
+  // Se apunta al pulsar, antes de cambiar de página, y al desplazarse (para «adelante» y «atrás»)
+  const guardarPosicion = () => {
+    if (contenido.current) posiciones.current.set(location.key, contenido.current.scrollTop)
+  }
+  const irAPestana = (clave, habito = idElegido) => {
+    guardarPosicion()
+    navigate(urlPanel({ pestana: clave, habito, rango: rangoSel }))
+  }
+  // La dirección siempre dice qué hábito y qué rango se están viendo
   useEffect(() => {
-    if (pestana === 'habito' && elegido && String(elegido.habito.id) !== idElegido) {
-      setParams({ pestana, habito: String(elegido.habito.id) }, { replace: true })
+    // Las direcciones del detalle antiguo (/habitos/5) llevan a la pestaña del hábito
+    if (id) {
+      navigate(urlHabito(id, rangoSel), { replace: true })
+      return
     }
-  }, [pestana, elegido, idElegido, setParams])
+    const corregir = pestana === 'habito' && elegido && String(elegido.habito.id) !== idElegido
+    if (!corregir && leerRango(params) === rangoSel) return
+    navigate(urlPanel({ pestana, habito: corregir ? elegido.habito.id : idElegido, rango: rangoSel }), {
+      replace: true, state: corregir && noExiste ? { aviso: true } : location.state,
+    })
+  }, [id, pestana, elegido, idElegido, noExiste, rangoSel, params, location.state, navigate])
+
+  // El contenido se desplaza dentro del panel, así que el navegador no recuerda la posición:
+  // una entrada nueva empieza arriba y «volver» regresa a donde se estaba
+  useLayoutEffect(() => {
+    const caja = contenido.current
+    if (!caja) return
+    if (tipoNavegacion === 'REPLACE') {
+      posiciones.current.set(location.key, caja.scrollTop)
+      return
+    }
+    const destino = tipoNavegacion === 'POP' ? posiciones.current.get(location.key) ?? 0 : 0
+    caja.scrollTop = destino
+    // Otra vez tras pintar, por si alguna gráfica aún no tenía su alto
+    const cuadro = requestAnimationFrame(() => { caja.scrollTop = destino })
+    return () => cancelAnimationFrame(cuadro)
+  }, [location.key, tipoNavegacion])
 
   const bloques = agrupar ? grupos : visibles.length ? [{ id: 'todos', habitos: visibles }] : []
   const chips = [
@@ -77,7 +112,6 @@ export default function Habitos() {
     ['criticos', 'Críticos', habitos.filter((d) => d.critico).length],
   ]
 
-  const seleccionado = id ? habitos.find((d) => String(d.habito.id) === id) : null
   const general = porcentajeGeneral(habitos, hoy)
   const mejor = habitos.filter((d) => !d.habito.pausado)
     .reduce((m, d) => (d.racha.actual > (m?.racha.actual ?? 0) ? d : m), null)
@@ -93,13 +127,11 @@ export default function Habitos() {
     >
       <header className="hb-cabecera">
         <h1>Hábitos</h1>
-        {!id && (
-          <nav className="hb-pestanas" role="tablist" aria-label="Vista">
-            {PESTANAS.map(([clave, texto]) => (
-              <button key={clave} role="tab" aria-selected={pestana === clave} onClick={() => irAPestana(clave)}>{texto}</button>
-            ))}
-          </nav>
-        )}
+        <nav className="hb-pestanas" role="tablist" aria-label="Vista">
+          {PESTANAS.map(([clave, texto]) => (
+            <button key={clave} role="tab" aria-selected={pestana === clave} onClick={() => irAPestana(clave)}>{texto}</button>
+          ))}
+        </nav>
         <div className="hb-rangos" role="group" aria-label="Rango de fechas">
           {RANGOS.map(([clave, texto]) => (
             <button key={clave} aria-pressed={rangoSel === clave} onClick={() => setRangoSel(clave)}>{texto}</button>
@@ -110,7 +142,7 @@ export default function Habitos() {
         </button>
       </header>
 
-      <main className="hb-contenido">
+      <main className="hb-contenido" ref={contenido} onScroll={guardarPosicion} onClickCapture={guardarPosicion}>
         {error && (
           <div className="hb-estado" role="alert">
             <p>{error}</p>
@@ -122,25 +154,22 @@ export default function Habitos() {
           <p className="hb-estado">Todavía no hay hábitos. Aparecerán cuando el móvil los sincronice.</p>
         )}
 
-        {!cargando && !error && habitos.length > 0 && seleccionado && (
-          <DetalleHabito
-            key={seleccionado.habito.id} dato={seleccionado} desde={desde} registrosTareas={registrosTareas}
-            tareas={definiciones.tareas.filter((t) => t.habito_id === seleccionado.habito.id)}
-            onVolver={() => navigate('/habitos')}
-            onEstadisticas={() => navigate(`/habitos?pestana=habito&habito=${seleccionado.habito.id}`)}
-          />
+        {!cargando && !error && habitos.length > 0 && pestana === 'estadisticas' && (
+          <Estadisticas habitos={habitos} categorias={categorias} colores={colores} desde={desde} hoy={hoy} rango={rangoSel}
+            categoriaRanking={categoriaRanking} onCategoriaRanking={setCategoriaRanking} />
         )}
 
-        {!cargando && !error && habitos.length > 0 && !seleccionado && pestana === 'estadisticas' && (
-          <Estadisticas habitos={habitos} categorias={categorias} colores={colores} desde={desde} hoy={hoy} />
+        {!cargando && !error && habitos.length > 0 && pestana === 'habito' && elegido && (
+          <>
+            {location.state?.aviso && (
+              <p className="hb-aviso" role="status">El hábito de la dirección no existe; se muestra «{elegido.habito.nombre}».</p>
+            )}
+            <PorHabito grupos={todosPorCategoria} elegido={elegido} desde={desde} hoy={hoy}
+              onElegir={(h) => irAPestana('habito', h)} />
+          </>
         )}
 
-        {!cargando && !error && habitos.length > 0 && !seleccionado && pestana === 'habito' && elegido && (
-          <PorHabito grupos={todosPorCategoria} elegido={elegido} desde={desde} hoy={hoy}
-            onElegir={(h) => irAPestana('habito', h)} />
-        )}
-
-        {!cargando && !error && habitos.length > 0 && !seleccionado && pestana === 'hoy' && (
+        {!cargando && !error && habitos.length > 0 && pestana === 'hoy' && (
           <>
             <p className="hb-rango">
               Del {formatear(desde)} al {formatear(hoy)} · cumplimiento y rachas de periodos cerrados; con «Todo», como en el móvil.
@@ -148,7 +177,7 @@ export default function Habitos() {
             <div className="hb-resumen">
               <Cifra valor={habitos.filter((d) => !d.habito.pausado).length} texto="activos" />
               <Cifra valor={tanto(general)} texto="cumplimiento global" />
-              <Cifra valor={mejor ? racha(mejor.habito, mejor.racha.actual) : '—'} texto="mejor racha actual" detalle={mejor?.habito.nombre} />
+              <Cifra valor={mejor ? racha(mejor.habito, mejor.racha.actual) : '—'} texto="mejor racha actual" detalle={mejor && <EnlaceHabito id={mejor.habito.id} nombre={mejor.habito.nombre} rango={rangoSel} />} />
               <Cifra valor={habitos.filter((d) => d.critico).length} texto="críticos hoy" />
               <Cifra valor={habitos.filter((d) => d.habito.pausado).length} texto="en pausa" />
             </div>
@@ -178,7 +207,7 @@ export default function Habitos() {
               <section key={g.id ?? 'sin'}>
                 {g.nombre && <h2 className="hb-categoria">{g.nombre}</h2>}
                 <ul className="hb-cuadricula">
-                  {g.habitos.map((d) => <TarjetaHabito totalTareas={definiciones.tareas.filter((t) => t.habito_id === d.habito.id).length} key={d.habito.id} dato={d} onAbrir={() => navigate(`/habitos/${d.habito.id}`)} />)}
+                  {g.habitos.map((d) => <TarjetaHabito totalTareas={definiciones.tareas.filter((t) => t.habito_id === d.habito.id).length} key={d.habito.id} dato={d} enlace={urlHabito(d.habito.id, rangoSel)} />)}
                 </ul>
               </section>
             ))}

@@ -19,15 +19,13 @@
 .hb-contenido { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-4); color: var(--color-text); }
 .hb-nota { color: var(--color-text-muted); font-size: var(--text-sm); }
 .hb-estado { text-align: center; padding: var(--sp-6) var(--sp-4); color: var(--color-text-muted); }
-.hb-boton, .hb-volver, .hb-segmentos button, .hb-navegacion button {
+.hb-boton, .hb-segmentos button {
   font-family: inherit; font-size: var(--text-sm); cursor: pointer;
   border: 1px solid var(--color-border); border-radius: var(--r-pill);
   background: transparent; color: var(--color-text); padding: 6px 12px;
 }
 .hb-segmentos { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
 .hb-segmentos button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-on-primary); }
-.hb-volver { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.hb-volver .material-icons { font-size: 18px; }
 .hb-contenido button:focus-visible, .hb-cabecera button:focus-visible { box-shadow: var(--focus-ring); outline: none; }
 
 .hb-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--sp-2); margin-top: var(--sp-3); }
@@ -43,7 +41,8 @@
 .hb-resumen .hb-cifra { flex: 1 1 150px; flex-direction: row; align-items: baseline; gap: var(--sp-2); padding: 6px var(--sp-3); }
 .hb-resumen .hb-cifra strong { font-size: var(--text-lg); white-space: nowrap; }
 .hb-resumen .hb-cifra span { white-space: nowrap; }
-.hb-resumen .hb-cifra small { min-width: 0; }
+.hb-resumen .hb-cifra small { min-width: 7ch; }
+.hb-resumen .hb-cifra:has(small) { flex-wrap: wrap; row-gap: 0; }
 
 .hb-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); }
 .hb-filtros small { opacity: 0.7; }
@@ -74,9 +73,6 @@
 .hb-dia { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 9px; line-height: 1; }
 .hb-etiqueta--pausa { background: var(--pill-neutro-bg); color: var(--pill-neutro-text); }
 
-/* Detalle: calendario y evolución lado a lado si hay sitio */
-@media (min-width: 1100px) { .hb-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; } }
-
 .hb-etiqueta { display: inline-flex; align-items: center; gap: 2px; background: var(--pill-hoy-bg); color: var(--pill-hoy-text); border-radius: var(--r-pill); padding: 2px 8px; font-size: var(--text-xs); }
 .hb-etiqueta .material-icons { font-size: 14px; }
 .hb-progreso { display: block; height: 4px; margin-top: var(--sp-1); background: var(--color-primary-tint); border-radius: var(--r-pill); overflow: hidden; }
@@ -91,15 +87,7 @@
 .hb-sinActividad { background: var(--pill-neutro-bg); color: var(--pill-neutro-text); }
 .hb-pausa { background: repeating-linear-gradient(45deg, var(--color-border) 0 2px, transparent 2px 5px); color: var(--color-text-muted); }
 .hb-fuera { border: 1px dashed var(--color-border); color: var(--color-text-muted); }
-.hb-mes .hb-noCumplido { background: var(--pill-vencida-bg); border-style: double; border-width: 4px; }
 
-.hb-mes { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-1); max-width: 360px; }
-.hb-mes .hb-celda { width: 100%; height: auto; aspect-ratio: 1; border-radius: var(--r-sm); }
-.hb-mes-cabecera { text-align: center; font-size: var(--text-xs); color: var(--color-text-muted); }
-.hb-navegacion { max-width: 360px; margin: var(--sp-2) 0; }
-.hb-navegacion button:disabled { opacity: 0.35; cursor: default; }
-.hb-anual { display: grid; grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 2px; width: max-content; padding: var(--sp-1) 0; }
-.hb-anual .hb-celda { width: 12px; height: 12px; border-radius: 3px; border-width: 1px; }
 .hb-leyenda { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin: var(--sp-3) 0 0; }
 .hb-tarjeta .hb-leyenda { padding-left: 0; }
 .hb-leyenda li { display: flex; align-items: center; gap: var(--sp-1); color: var(--color-text-muted); }
@@ -144,10 +132,9 @@
 .hb-datos summary { font-size: var(--text-sm); color: var(--color-text-muted); cursor: pointer; margin-top: var(--sp-2); }
 .hb-datos-scroll { max-height: 280px; overflow-y: auto; }
 
-
 .hb-select { font-family: inherit; font-size: var(--text-sm); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r-pill); padding: 4px 10px; }
 .hb-bloques .hb-ranking { list-style: none; padding: 0; }
-.hb-ranking li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 3.2em 1.2em; align-items: center; gap: var(--sp-2); padding: 3px 0; font-size: var(--text-sm); }
+.hb-ranking li > a { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 3.2em 1.2em; align-items: center; gap: var(--sp-2); padding: 3px 0; font-size: var(--text-sm); }
 .hb-ranking strong { text-align: right; }
 .hb-barra-h { width: 100%; height: 10px; }
 .hb-barra-fondo { fill: var(--color-primary-tint); }
@@ -156,7 +143,7 @@
 .hb-tendencia--baja { color: var(--pill-vencida-text); }
 .hb-tendencia--igual, .hb-tendencia--sinDatos { color: var(--color-text-muted); }
 .hb-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.hb-ranking li > .hb-tendencia { position: relative; }
+.hb-ranking li > a > .hb-tendencia { position: relative; }
 
 /* El mapa de calor hace scroll dentro de su tarjeta: el panel no debe ensancharse con él */
 .app-layout:has(.hb-contenido) .app-panel { min-width: 0; }
@@ -251,3 +238,13 @@
 /* Estadísticas: las tres tarjetas de la fila, a la misma altura */
 .hb-tres { align-items: stretch; }
 
+/* Enlaces a la pestaña de un hábito. El contorno va por dentro: varias cajas recortan lo que sobresale */
+.hb-enlace { color: inherit; text-decoration: none; cursor: pointer; }
+.hb-enlace:hover { text-decoration: underline; }
+.hb-habito { position: relative; text-decoration: none; }
+.hb-habito:hover .hb-nombre, .hb-fila-enlace:hover .hb-nombre { text-decoration: underline; }
+.hb-fila-enlace { position: relative; color: inherit; text-decoration: none; border-radius: var(--r-sm); }
+.hb-fila-enlace:hover { background: var(--color-surface-2); }
+.hb-enlace:focus-visible, .hb-fila-enlace:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.hb-habito:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+.hb-aviso { margin: 0 0 var(--sp-2); font-size: var(--text-sm); color: var(--pill-hoy-text); background: var(--pill-hoy-bg); border-radius: var(--r-sm); padding: 6px var(--sp-3); }

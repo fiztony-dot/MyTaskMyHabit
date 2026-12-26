@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { porcentajeGeneral } from '../../lib/habitos/calculo'
 import {
   MINIMO_DIAS, UMBRAL_TENDENCIA, comparativa, mapaCalor, porCategoria, ranking, resumenPausas, tendencia, ventanasTendencia,
 } from '../../lib/habitos/estadisticas'
+import { urlHabito } from '../../lib/habitos/enlaces'
 import { formatear } from '../../lib/habitos/fechas'
 import { mesesParciales } from '../../lib/habitos/porHabito'
 import Barras from './Barras'
+import EnlaceHabito from './EnlaceHabito'
 import MapaCalor, { LeyendaMapa } from './MapaCalor'
 import VerDatos from './VerDatos'
 import { tanto } from './comun'
@@ -63,8 +66,7 @@ function Categorias({ lista, colores, parciales }) {
 const FLECHAS = { sube: '▲', baja: '▼', igual: '=', sinDatos: '—' }
 const textoTendencia = (t) => (t.sentido === 'sinDatos' ? 'Sin datos suficientes' : `${conSigno(t.puntos)} puntos`)
 
-function Ranking({ datos, categorias, tendencias, colores }) {
-  const [categoria, setCategoria] = useState(null)
+function Ranking({ datos, categorias, tendencias, colores, rango, categoria, setCategoria }) {
   const filas = ranking(datos, categoria)
   const porId = new Map(tendencias.map((t) => [t.id, t]))
   return (
@@ -88,8 +90,10 @@ function Ranking({ datos, categorias, tendencias, colores }) {
           const color = colores.get(d.habito.categoria_id) ?? colores.get(null)
           return (
             <li key={f.id}>
+              <Link className="hb-fila-enlace" to={urlHabito(f.id, rango)}>
+              <span className="hb-oculto">Ver estadísticas de </span>
               <span className="hb-nombre" title={f.nombre}>{f.nombre}</span>
-              <svg className="hb-barra-h" role="img" aria-label={`${f.nombre}: ${f.sinDatos ? 'sin periodos cerrados' : tanto(f.pct)}`}>
+              <svg className="hb-barra-h" aria-hidden="true">
                 <rect className="hb-barra-fondo" width="100%" height="100%" rx="4" />
                 {!f.sinDatos && <rect className="hb-barra" style={{ fill: color }} width={`${f.pct * 100}%`} height="100%" rx="4" />}
               </svg>
@@ -98,17 +102,25 @@ function Ranking({ datos, categorias, tendencias, colores }) {
                 <span aria-hidden="true">{FLECHAS[t.sentido]}</span>
                 <span className="hb-oculto">{textoTendencia(t)}</span>
               </span>
+              </Link>
             </li>
           )
         })}
       </ol>
       <VerDatos cabeceras={['Hábito', 'Cumplimiento', 'Tendencia']}
-        filas={filas.map((f) => [f.id, f.nombre, f.sinDatos ? '—' : tanto(f.pct), textoTendencia(porId.get(f.id))])} />
+        filas={filas.map((f) => [f.id, <EnlaceHabito id={f.id} nombre={f.nombre} rango={rango} />, f.sinDatos ? '—' : tanto(f.pct), textoTendencia(porId.get(f.id))])} />
     </section>
   )
 }
 
-function Tendencia({ tendencias, hoy }) {
+/** Nombres separados por comas, cada uno con su enlace. */
+function Nombres({ lista, rango }) {
+  return lista.map((t, i) => (
+    <Fragment key={t.id}>{i > 0 && ', '}<EnlaceHabito id={t.id} nombre={t.nombre} rango={rango} /></Fragment>
+  ))
+}
+
+function Tendencia({ tendencias, hoy, rango }) {
   const { reciente, anterior } = ventanasTendencia(hoy)
   const de = (sentido) => tendencias.filter((t) => t.sentido === sentido)
   const lista = (titulo, sentido, orden) => (
@@ -117,7 +129,7 @@ function Tendencia({ tendencias, hoy }) {
       {de(sentido).length === 0 ? <p className="hb-nota">Ninguno.</p> : (
         <ul>
           {de(sentido).sort(orden).map((t) => (
-            <li key={t.id}>{t.nombre}: <strong>{conSigno(t.puntos)} puntos</strong> <span className="hb-nota">({t.antes} % → {t.ahora} %)</span></li>
+            <li key={t.id}><EnlaceHabito id={t.id} nombre={t.nombre} rango={rango} />: <strong>{conSigno(t.puntos)} puntos</strong> <span className="hb-nota">({t.antes} % → {t.ahora} %)</span></li>
           ))}
         </ul>
       )}
@@ -132,10 +144,10 @@ function Tendencia({ tendencias, hoy }) {
       </p>
       {lista('Suben', 'sube', (a, b) => b.puntos - a.puntos)}
       {lista('Bajan', 'baja', (a, b) => a.puntos - b.puntos)}
-      <p className="hb-nota">Sin cambios (menos de {UMBRAL_TENDENCIA} puntos): {de('igual').map((t) => t.nombre).join(', ') || 'ninguno'}.</p>
+      <p className="hb-nota">Sin cambios (menos de {UMBRAL_TENDENCIA} puntos): {de('igual').length ? <Nombres lista={de('igual')} rango={rango} /> : 'ninguno'}.</p>
       {sinDatos.length > 0 && (
         <p className="hb-nota">
-          Fuera de la comparación por tener menos de {MINIMO_DIAS} días aplicables o ningún periodo cerrado en algún tramo: {sinDatos.map((t) => t.nombre).join(', ')}.
+          Fuera de la comparación por tener menos de {MINIMO_DIAS} días aplicables o ningún periodo cerrado en algún tramo: <Nombres lista={sinDatos} rango={rango} />.
         </p>
       )}
     </section>
@@ -179,7 +191,7 @@ function Comparativa({ titulo, datos, vacio }) {
   )
 }
 
-function Pausas({ lista }) {
+function Pausas({ lista, rango }) {
   return (
     <section className="hb-tarjeta">
       <h3>Pausas</h3>
@@ -189,7 +201,7 @@ function Pausas({ lista }) {
           <tbody>
             {lista.map((p) => (
               <tr key={p.id}>
-                <th scope="row">{p.nombre}</th>
+                <th scope="row"><EnlaceHabito id={p.id} nombre={p.nombre} rango={rango} /></th>
                 <td>{p.dias}</td>
                 <td>{p.pausas}</td>
                 <td>{p.enPausa ? (p.desdeCuando ? formatear(p.desdeCuando) : 'Sí') : '—'}</td>
@@ -203,7 +215,7 @@ function Pausas({ lista }) {
 }
 
 /** Se monta solo con la pestaña abierta, así que nada de esto se calcula antes. */
-export default function Estadisticas({ habitos, categorias, colores, desde, hoy }) {
+export default function Estadisticas({ habitos, categorias, colores, desde, hoy, rango, categoriaRanking, onCategoriaRanking }) {
   const global = useMemo(() => porcentajeGeneral(habitos, hoy), [habitos, hoy])
   const dias = useMemo(() => mapaCalor(habitos, desde, hoy), [habitos, desde, hoy])
   const grupos = useMemo(() => porCategoria(habitos, categorias, desde, hoy), [habitos, categorias, desde, hoy])
@@ -231,9 +243,10 @@ export default function Estadisticas({ habitos, categorias, colores, desde, hoy 
           </div>
         </section>
         <div className="hb-tres">
-          <Ranking datos={habitos} categorias={categorias} tendencias={tendencias} colores={colores} />
-          <Tendencia tendencias={tendencias} hoy={hoy} />
-          <Pausas lista={pausas} />
+          <Ranking datos={habitos} categorias={categorias} tendencias={tendencias} colores={colores} rango={rango}
+            categoria={categoriaRanking} setCategoria={onCategoriaRanking} />
+          <Tendencia tendencias={tendencias} hoy={hoy} rango={rango} />
+          <Pausas lista={pausas} rango={rango} />
         </div>
         <Categorias lista={grupos} colores={colores} parciales={mesesParciales(desde, hoy)} />
         <Mapa dias={dias} />

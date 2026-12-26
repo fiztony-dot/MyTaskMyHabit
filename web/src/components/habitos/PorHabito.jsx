@@ -8,7 +8,7 @@ import {
 } from '../../lib/habitos/porHabito'
 import { etiquetaEstado, leyendaDe, textoDia } from '../../lib/habitos/textos'
 import Barras from './Barras'
-import { Cifra } from './DetalleHabito'
+import Cifra from './Cifra'
 import MapaCalor, { LeyendaMapa } from './MapaCalor'
 import VerDatos from './VerDatos'
 import { numero, tanto, textoObjetivo } from './comun'

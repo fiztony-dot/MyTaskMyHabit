@@ -62,7 +62,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-          {/* Hábitos — panel de solo lectura; el id abre el detalle */}
+          {/* Hábitos — panel de solo lectura; /habitos/5 (dirección antigua) lleva a la pestaña del hábito */}
           <Route
             path="/habitos/:id?"
             element={
