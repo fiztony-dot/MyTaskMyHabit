@@ -4,6 +4,8 @@ Estado: **solo análisis**. No se ha cambiado código, SQL, Worker, Android ni P
 
 Fuera de alcance: marcar y desmarcar hábitos, registrar cantidades y crear o editar las tareas de un hábito.
 
+**Decidido por el usuario (26 dic 2026):** se aceptan los cambios «pendientes» (cola de órdenes) y desde la PWA los hábitos **solo se archivan, no se borran**. Las secciones 1 a 8 conservan el análisis completo; las fases (9) ya reflejan estas decisiones.
+
 Rutas abreviadas:
 
 | Abreviatura | Ruta |
@@ -252,7 +254,7 @@ No compara relojes. Cambios en campos distintos se combinan solos.
 | Los dos cambian el objetivo | Gana el móvil; la orden queda rechazada y se puede repetir |
 | Móvil sin red | Las órdenes esperan; al volver, se aplican en orden |
 | Orden sobre un hábito borrado en el móvil | Rechazada. Nunca se recrea |
-| Borrado desde la PWA con registros marcados en el móvil que la PWA no había visto | La orden lleva cuántos registros había y la última fecha; si no coinciden, **se rechaza** y se pide confirmar otra vez |
+| Archivar un hábito que en el móvil ya no está pausado | Rechazada: solo se archivan hábitos pausados, como en Android |
 | Pausar un hábito ya pausado, o reanudar uno activo | Sin efecto; se marca aplicada |
 | Reanudar con fecha anterior al inicio de la pausa | Rechazada (hoy Android lo permite) |
 | Borrar categoría con hábitos | Los hábitos pasan a «Sin categoría» (0) |
@@ -327,6 +329,8 @@ No he podido comprobar la configuración real de Supabase en producción: lo ant
 
 ### 8.1 Borrado
 
+**Descartado para la PWA:** no habrá orden de borrar hábitos. El Worker no debe aceptarla. Lo que sigue queda como referencia por si se reconsidera; el borrado en transacción conviene arreglarlo igualmente en Android.
+
 | Medida | Cómo |
 |---|---|
 | Ofrecer «Archivar» primero | Ya existe y no pierde datos |
@@ -359,20 +363,21 @@ La copia diaria automática se guarda en la carpeta de la app (7 ficheros) y se 
 | 1. Cola en el servidor | Tabla y rutas, sin nadie que las use | SQL, Worker | Tests de Node (como `task-worker/test/habitos.test.mjs`); usuario de prueba | Bajo | Retirar rutas y `DROP TABLE` |
 | 2. El móvil aplica órdenes | Bajada, aplicación y resultado. La PWA aún no escribe; las órdenes de prueba se crean a mano | Android | Emulador con copia de los datos: cada tipo, repetido, sin red, con conflicto | **Alto**: primera escritura remota en Room | Interruptor que la apaga. **Lo ya aplicado no se revierte solo** |
 | 3. Formularios no destructivos | Categorías, crear hábito, nombre y datos sin efecto en cálculos | PWA | Contra usuario de prueba y luego real | Bajo-medio | Ocultar los formularios; corregir a mano en el móvil |
-| 4. Pausar y reanudar | | PWA | Comparar % antes y después | Medio | Borrar el periodo de pausa en el móvil |
+| 4. Pausar, reanudar, archivar y desarchivar | Archivar solo hábitos pausados | PWA | Comparar % antes y después | Medio | Desarchivar; borrar el periodo de pausa en el móvil |
 | 5. Cambiar el objetivo | Con vista previa de periodos afectados | PWA | Casos de 2.4 sobre una copia | **Alto** | Parcial: otra versión encima; para quitar una, restaurar copia |
-| 6. Borrar | Con las medidas de 8.1 | PWA, Android | Borrar y restaurar un hábito de prueba | **Muy alto** | Solo con la foto previa, la copia o SQL sobre las filas marcadas |
 
-**No se puede deshacer con un botón:** un borrado aplicado en el móvil, una primera edición de un hábito sin versión inicial (si no se hace la fase 0) y las versiones ya añadidas (no hay pantalla para quitarlas). Restaurar una copia completa pierde lo marcado después de hacerla.
+**No se puede deshacer con un botón:** una primera edición de un hábito sin versión inicial (si no se hace la fase 0) y las versiones ya añadidas (no hay pantalla para quitarlas). Restaurar una copia completa pierde lo marcado después de hacerla.
 
 ---
 
 ## 10. Preguntas abiertas
 
+La 1 y la 2 están decididas; quedan de la 3 a la 8.
+
 | # | Pregunta | Recomendación |
 |---|---|---|
-| 1 | ¿Aceptas que un cambio hecho en la PWA quede «pendiente» hasta que el móvil lo aplique (normalmente minutos; más si está sin red)? | Sí: cola de órdenes. La alternativa es bastante más cara y arriesgada |
-| 2 | ¿«Borrar» desde la PWA debe borrar de verdad? | Empezar solo con «Archivar». Borrar definitivo en la fase 6, con nombre, espera y foto previa |
+| 1 | ¿Cambios «pendientes» hasta que el móvil los aplique? | **Decidido: sí** (cola de órdenes) |
+| 2 | ¿«Borrar» desde la PWA debe borrar de verdad? | **Decidido: solo archivar.** No hay borrado de hábitos desde la PWA |
 | 3 | ¿Guardamos el objetivo anterior al editar un hábito sin versión inicial? Cambia el comportamiento actual de Android | Sí, en la fase 0 |
 | 4 | ¿Se puede cambiar la frecuencia o el tipo de un hábito con histórico? | No desde la PWA; ofrecer archivar y crear otro |
 | 5 | ¿Fechas de vigencia y de pausa en el pasado? | Vigencia sí, con vista previa; pausa sí; reanudación nunca anterior al inicio |
