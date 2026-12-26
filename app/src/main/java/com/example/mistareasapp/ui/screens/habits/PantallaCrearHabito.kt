@@ -106,6 +106,7 @@ fun CrearHabitoScreen(
 
     var fechaInicio by remember { mutableStateOf(LocalDate.now()) }
     var mostrarDatePicker by remember { mutableStateOf(false) }
+    var guardando by remember { mutableStateOf(false) }
 
     var frecuencia by remember { mutableStateOf(FrecuenciaHabito.DIARIA) }
     var tipoObjetivo by remember { mutableStateOf(TipoObjetivoHabito.FRECUENCIA) }
@@ -237,9 +238,18 @@ fun CrearHabitoScreen(
                     emptyList()
                 }
 
-                viewModel.insertarHabito(nuevoHabito, tareasPersistir)
-                Toast.makeText(context, "Hábito creado", Toast.LENGTH_SHORT).show()
-                onGuardar()
+                if (!guardando) {
+                    guardando = true
+                    viewModel.insertarHabito(nuevoHabito, tareasPersistir) { guardado ->
+                        if (guardado) {
+                            Toast.makeText(context, "Hábito creado", Toast.LENGTH_SHORT).show()
+                            onGuardar()
+                        } else {
+                            guardando = false
+                            Toast.makeText(context, "No se ha podido crear: ya existe un hábito con ese identificador", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
             }
         }
     }

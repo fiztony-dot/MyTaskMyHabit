@@ -207,8 +207,19 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
 
     // --- CRUD HÁBITOS ---
 
-    fun insertarHabito(habito: Habito, tareas: List<TareaHabito> = emptyList()) {
-        viewModelScope.launch { habitoDao.insertarHabitoConTareas(habito, tareas) }
+    /** [alTerminar] recibe false si no se ha guardado porque ya existe un hábito con ese id. */
+    fun insertarHabito(habito: Habito, tareas: List<TareaHabito> = emptyList(), alTerminar: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val guardado = try {
+                habitoDao.insertarHabitoConTareas(habito, tareas)
+                true
+            } catch (e: android.database.sqlite.SQLiteConstraintException) {
+                // Sin el mensaje de la excepción: podría contener datos del hábito
+                android.util.Log.w("HABITOS", "No se guardó el hábito: ${e.javaClass.simpleName}")
+                false
+            }
+            alTerminar(guardado)
+        }
     }
 
     /**
