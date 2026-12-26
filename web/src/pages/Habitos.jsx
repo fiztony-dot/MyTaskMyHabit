@@ -38,7 +38,7 @@ export default function Habitos() {
   const [categoriaRanking, setCategoriaRanking] = useState(null)
   const contenido = useRef(null)
   const posiciones = useRef(new Map())
-  const { habitos, definiciones, desde, hoy, cargando, error, actualizar } = useHabitos(
+  const { habitos, definiciones, registrosTareas, desde, hoy, cargando, error, actualizar } = useHabitos(
     rangoSel, pestana === 'hoy' ? 0 : DIAS_TENDENCIA + DIAS_ANTERIORES)
 
   const categorias = useMemo(
@@ -165,6 +165,7 @@ export default function Habitos() {
               <p className="hb-aviso" role="status">El hábito de la dirección no existe; se muestra «{elegido.habito.nombre}».</p>
             )}
             <PorHabito grupos={todosPorCategoria} elegido={elegido} desde={desde} hoy={hoy}
+              tareas={definiciones.tareas} registrosTareas={registrosTareas}
               onElegir={(h) => irAPestana('habito', h)} />
           </>
         )}

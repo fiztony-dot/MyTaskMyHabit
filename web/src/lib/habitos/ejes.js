@@ -36,3 +36,20 @@ export function etiquetasMensuales(meses, paso) {
     return { arriba: paso >= 23 ? mesCorto(f) : mesCorto(f)[0].toUpperCase(), abajo: cambia ? anio(f) : '' }
   })
 }
+
+/**
+ * Etiquetas de una serie diaria: el número de cada día y, debajo, el mes y el año donde empieza un
+ * mes. También en la primera y en la última (lo que se ve al abrir) si el cambio de mes más cercano
+ * queda lo bastante lejos para no pisarse.
+ */
+export function etiquetasDiarias(dias) {
+  const cambios = dias.map((f, i) => i > 0 && f.slice(0, 7) !== dias[i - 1].slice(0, 7))
+  const primero = cambios.indexOf(true)
+  const ultimo = cambios.lastIndexOf(true)
+  const conMes = (i) => {
+    if (cambios[i]) return true
+    if (i === 0) return primero === -1 || primero >= 3
+    return i === dias.length - 1 && (ultimo === -1 ? i >= 3 : i - ultimo >= 3)
+  }
+  return dias.map((f, i) => ({ arriba: String(+f.slice(8)), abajo: conMes(i) ? `${mesCorto(f)} ${anio(f)}` : '' }))
+}

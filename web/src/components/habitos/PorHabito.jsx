@@ -4,7 +4,7 @@ import { MINIMO_DIAS, UMBRAL_TENDENCIA } from '../../lib/habitos/estadisticas'
 import { formatear, inicioMes } from '../../lib/habitos/fechas'
 import {
   cifrasDeHabito, comparativaDeHabito, historialDeHabito, mapaHabito, mesesParciales, notaExtremos, periodoDeHabito,
-  periodosDeHabito, tendenciaDeHabito, tipoDeHabito,
+  periodosDeHabito, tareasDeHabito, tendenciaDeHabito, tipoDeHabito, valoresDiarios,
 } from '../../lib/habitos/porHabito'
 import { etiquetaEstado, leyendaDe, textoDia } from '../../lib/habitos/textos'
 import Barras from './Barras'
@@ -139,9 +139,9 @@ function Mapa({ d, desde, hoy }) {
 function Historial({ d, hoy }) {
   const { sinInicial, versiones, pausas } = historialDeHabito(d, hoy)
   return (
-    <section className="hb-tarjeta hb-historial">
+    <section className="hb-tarjeta hb-desplazable">
       {/* Con foco para poder desplazar la lista con el teclado */}
-      <div className="hb-historial-scroll" tabIndex={0} role="region" aria-label="Historial de objetivos y pausas">
+      <div className="hb-desplazable-scroll" tabIndex={0} role="region" aria-label="Historial de objetivos y pausas">
       <h3>Historial de objetivos y pausas</h3>
       <div className="hb-comparativas">
         <div>
@@ -177,7 +177,43 @@ function Historial({ d, hoy }) {
   )
 }
 
-function Panel({ d, desde, hoy }) {
+function Tareas({ lista }) {
+  return (
+    <section className="hb-tarjeta hb-desplazable">
+      {/* Con foco para poder desplazar la lista con el teclado */}
+      <div className="hb-desplazable-scroll" tabIndex={0} role="region" aria-label="Cumplimiento por tarea">
+        <h3>Cumplimiento por tarea</h3>
+        <ul className="hb-tareas">
+          {lista.map((t) => (
+            <li key={t.id}>
+              <span className="hb-tarea-nombre">{t.nombre}</span>
+              <strong>{t.dias ? tanto(t.hechos / t.dias) : '—'}</strong>
+              <svg className="hb-barra-h" aria-hidden="true">
+                <rect className="hb-barra-fondo" width="100%" height="100%" rx="3" />
+                {t.hechos > 0 && <rect className="hb-barra" width={`${(t.hechos / t.dias) * 100}%`} height="100%" rx="3" />}
+              </svg>
+              <small>{t.dias ? `${t.hechos} de ${t.dias} días registrados` : 'Sin registros'}</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+function Valores({ d, desde }) {
+  const serie = useMemo(() => valoresDiarios(d, desde), [d, desde])
+  if (!serie) return null
+  const unidad = d.habito.unidad ?? 'cantidad'
+  return (
+    <section className="hb-tarjeta">
+      <Barras diaria titulo={`Valores diarios (${unidad})`} cabecera={<h3>Valores diarios ({unidad})</h3>} objetivo={serie.objetivo}
+        datos={serie.dias.map((x) => ({ clave: x.fecha, etiqueta: formatear(x.fecha), valor: x.valor }))} />
+    </section>
+  )
+}
+
+function Panel({ d, desde, hoy, tareas, registrosTareas }) {
   const { habito } = d
   const tipo = periodoDeHabito(habito)
   const cifras = useMemo(() => cifrasDeHabito(d, desde, hoy), [d, desde, hoy])
@@ -197,6 +233,7 @@ function Panel({ d, desde, hoy }) {
         detalle: `${numero(p.progreso)} de ${numero(p.objetivo)}${unidad}`,
       }))
   }, [d, desde, habito, tipo])
+  const porTarea = useMemo(() => tareasDeHabito(d, tareas, registrosTareas, desde), [d, tareas, registrosTareas, desde])
   const extremos = notaExtremos(barras.map((b) => b.clave), tipo, desde, d.hoy, habito.fecha_inicio)
 
   return (
@@ -207,7 +244,7 @@ function Panel({ d, desde, hoy }) {
         <p className="hb-nota">Las cifras por periodo cuentan {NOMBRE[tipo][1]} {tipo === 'mes' ? 'cerrados' : 'cerradas'} del rango.</p>
       </section>
 
-      <div className="hb-central">
+      <div className={`hb-central${porTarea.length ? ' hb-con-tareas' : ''}`}>
         <section className="hb-tarjeta">
           <h3>Comparativa y tendencia</h3>
           <div className="hb-dos-col">
@@ -219,16 +256,18 @@ function Panel({ d, desde, hoy }) {
             </div>
           </div>
         </section>
+        {porTarea.length > 0 && <Tareas lista={porTarea} />}
         <Historial d={d} hoy={hoy} />
       </div>
 
       <Mapa d={d} desde={desde} hoy={hoy} />
+      <Valores d={d} desde={desde} />
     </>
   )
 }
 
 /** Desplegable por categorías y el panel del hábito elegido. */
-export default function PorHabito({ grupos, elegido, onElegir, desde, hoy }) {
+export default function PorHabito({ grupos, elegido, onElegir, desde, hoy, tareas, registrosTareas }) {
   const grupo = grupos.find((g) => g.habitos.some((d) => d === elegido))
   const d = elegido
   const { habito } = d
@@ -252,12 +291,14 @@ export default function PorHabito({ grupos, elegido, onElegir, desde, hoy }) {
         <p className="hb-nota">
           <span className={`hb-etiqueta${d.critico ? '' : habito.pausado ? ' hb-etiqueta--neutra' : ' hb-etiqueta--ok'}`}>{estado}</span> Desde el {formatear(habito.fecha_inicio)}
         </p>
+        {/* Cortada a una línea: entera al pasar el ratón, al recibir el foco y para el lector de pantalla */}
+        {habito.descripcion?.trim() && <p className="hb-descripcion" title={habito.descripcion} tabIndex={0}>{habito.descripcion}</p>}
         <p className="hb-rango">
           Del {formatear(desde)} al {formatear(hoy)}{periodoDeHabito(habito) === 'mes' && mesesParciales(desde, hoy) && ' · los meses de los extremos son parciales'}
         </p>
         <p className="hb-grande"><strong>{tanto(d.pct)}</strong><span>cumplimiento en el rango</span></p>
       </header>
-      <Panel key={habito.id} d={d} desde={desde} hoy={hoy} />
+      <Panel key={habito.id} d={d} desde={desde} hoy={hoy} tareas={tareas} registrosTareas={registrosTareas} />
     </div>
   )
 }

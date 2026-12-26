@@ -523,3 +523,50 @@ test('un hábito que no existe selecciona el primero y lo señala', () => {
   // Sin hábitos cargados todavía no hay nada que avisar
   assert.deepEqual(u.habitoDeDireccion('7', [], undefined), { elegido: undefined, noExiste: false })
 })
+
+// Cumplimiento por tarea y valores diarios en «Por hábito» (H6e)
+const registroTarea = (tareaId, fecha, completada) => ({ tarea_id: tareaId, fecha, completada })
+
+test('el cumplimiento por tarea da lo mismo que el detalle antiguo', () => {
+  const h = habito({ fecha_inicio: '2026-09-05' })
+  const d = ctx(h)
+  const tareas = [{ id: 1, habito_id: 1, nombre: 'Agua' }, { id: 2, habito_id: 1, nombre: 'Sal' }, { id: 3, habito_id: 9, nombre: 'Otra' }]
+  const registros = [
+    registroTarea(1, '2026-09-04', true), // antes de que empiece el hábito
+    registroTarea(1, '2026-09-06', true), registroTarea(1, '2026-09-07', false), registroTarea(1, '2026-09-12', true),
+    registroTarea(3, '2026-09-06', true),
+  ]
+  const antiguo = c.cumplimientoTareas(tareas.filter((t) => t.habito_id === 1), registros, '2026-09-05', d.hoy)
+  const nuevo = p.tareasDeHabito(d, tareas, registros, '2026-09-01')
+  assert.deepEqual(nuevo, antiguo)
+  assert.deepEqual(nuevo, [{ id: 1, nombre: 'Agua', dias: 3, hechos: 2 }, { id: 2, nombre: 'Sal', dias: 0, hechos: 0 }])
+})
+
+test('valores diarios: día sin registro, con registro y hábito creado a mitad del rango', () => {
+  const h = habito({ tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 20, fecha_inicio: '2026-09-10' })
+  const serie = p.valoresDiarios(ctx(h, [cantidad('2026-09-09', 99), cantidad('2026-09-11', 15)]), '2026-09-01')
+  assert.equal(serie.objetivo, 20)
+  assert.deepEqual(serie.dias, [
+    { fecha: '2026-09-10', valor: 0 }, { fecha: '2026-09-11', valor: 15 }, { fecha: '2026-09-12', valor: 0 },
+  ])
+})
+
+test('valores diarios: objetivo solo en los diarios; el límite usa el valor decimal', () => {
+  const semanal = habito({ tipo_objetivo: 'CUANTITATIVO', frecuencia: 'SEMANAL', objetivo_valor: 100 })
+  assert.equal(p.valoresDiarios(ctx(semanal), '2026-09-11').objetivo, null)
+  const limite = habito({ tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 2.5 })
+  const serie = p.valoresDiarios(ctx(limite, [hecho('2026-09-12', { valor_decimal: 1.5 })]), '2026-09-12')
+  assert.deepEqual(serie, { objetivo: 2.5, dias: [{ fecha: '2026-09-12', valor: 1.5 }] })
+  assert.equal(p.valoresDiarios(ctx(habito()), '2026-09-01'), null)
+})
+
+test('etiquetas diarias: día en cada barra y mes donde empieza', () => {
+  assert.deepEqual(x.etiquetasDiarias(['2026-08-31', '2026-09-01', '2026-09-02']).map((e) => e.arriba), ['31', '1', '2'])
+  const abajo = x.etiquetasDiarias(['2026-08-31', '2026-09-01', '2026-09-02']).map((e) => e.abajo)
+  assert.equal(abajo[0], '') // demasiado cerca del cambio de mes para no pisarse
+  assert.match(abajo[1], /^sep.* 26$/)
+  assert.equal(abajo[2], '')
+  // La última barra, que es la que se ve al abrir, dice su mes si el cambio queda lejos
+  const lejos = x.etiquetasDiarias(f.rango('2026-08-30', '2026-09-20')).map((e) => e.abajo)
+  assert.match(lejos.at(-1), /^sep.* 26$/)
+})

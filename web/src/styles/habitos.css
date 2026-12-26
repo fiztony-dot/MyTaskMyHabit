@@ -217,8 +217,17 @@
 .hb-dos-col h4 { margin-top: 0 !important; }
 .hb-dos-col .hb-tendencia-grande { margin: 0; }
 .hb-dos-col .hb-grafico { margin: var(--sp-2) 0 0; }
-.hb-historial-scroll { max-height: 320px; overflow-y: auto; }
-.hb-historial-scroll ul { margin: var(--sp-1) 0; }
+.hb-desplazable-scroll { max-height: 320px; overflow-y: auto; }
+.hb-desplazable-scroll ul { margin: var(--sp-1) 0; }
+.hb-ph .hb-tareas { list-style: none; padding: 0; }
+.hb-tareas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); padding: 3px 0; }
+.hb-tarea-nombre { overflow-wrap: anywhere; }
+.hb-tareas .hb-barra-h { grid-column: 1 / -1; height: 6px; }
+.hb-tareas small { grid-column: 1 / -1; color: var(--color-text-muted); font-size: var(--text-xs); }
+.hb-descripcion { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--color-text-muted); }
+.hb-descripcion:focus { white-space: normal; overflow-wrap: anywhere; }
+.hb-ph .hb-tarjeta .hb-grafico { margin-bottom: 0; }
+.hb-ph .hb-grafico figcaption h3 { margin: 0; color: var(--color-text); }
 
 .hb-titulo-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
 .hb-ph .hb-titulo-linea p { margin: 0 0 var(--sp-1); }
@@ -231,8 +240,9 @@
   .hb-central > .hb-tarjeta { margin-top: var(--sp-2); }
   .hb-central > .hb-tarjeta + .hb-tarjeta { margin-top: var(--sp-2); }
   /* El historial toma el alto de la columna vecina: una lista larga se desplaza dentro */
-  .hb-historial { position: relative; min-height: 240px; }
-  .hb-historial-scroll { position: absolute; inset: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); max-height: none; }
+  .hb-central.hb-con-tareas { grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr) minmax(240px, 1fr); }
+  .hb-desplazable { position: relative; min-height: 240px; }
+  .hb-desplazable-scroll { position: absolute; inset: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); max-height: none; }
 }
 
 /* Estadísticas: las tres tarjetas de la fila, a la misma altura */

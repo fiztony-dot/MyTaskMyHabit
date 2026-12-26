@@ -1,5 +1,5 @@
 // Cálculos de la pestaña «Por hábito» (docs/HABITOS_MIGRACION.md, sección 14). Funciones puras.
-import { estadoDia, periodosCerrados } from './calculo.js'
+import { cumplimientoTareas, estadoDia, periodosCerrados } from './calculo.js'
 import { comparativa, tendencia } from './estadisticas.js'
 import { diasEntre, inicioMes, lunes, maxF, rango, sumarDias } from './fechas.js'
 
@@ -156,3 +156,22 @@ export function historialDeHabito({ habito, versiones, pausas }, hoy) {
 }
 
 export const mesesParciales = (desde, hoy) => desde > inicioMes(desde) || hoy < sumarDias(inicioMes(sumarDias(inicioMes(hoy), 32)), -1)
+
+/** Por cada tarea, los días hechos sobre los registrados dentro del rango, como en el detalle antiguo. */
+export const tareasDeHabito = ({ habito, hoy }, tareas, registrosTareas, desde) => cumplimientoTareas(
+  tareas.filter((t) => t.habito_id === habito.id), registrosTareas, maxF(desde, habito.fecha_inicio), hoy)
+
+/**
+ * La cantidad de cada día del rango (0 sin registro) y, en los diarios, el objetivo del día.
+ * null si el hábito no va por cantidad.
+ */
+export function valoresDiarios({ habito, registros, hoy }, desde) {
+  const campo = campoDe(habito)
+  if (!campo) return null
+  const objetivo = habito.frecuencia !== 'DIARIA' ? null
+    : tipoDeHabito(habito) === 'limite' ? habito.limite_maximo : habito.objetivo_valor ?? habito.veces_por_dia
+  return {
+    objetivo,
+    dias: rango(maxF(desde, habito.fecha_inicio), hoy).map((f) => ({ fecha: f, valor: registros.get(f)?.[campo] ?? 0 })),
+  }
+}

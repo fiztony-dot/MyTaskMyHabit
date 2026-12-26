@@ -1,15 +1,17 @@
-import { etiquetasMensuales } from '../../lib/habitos/ejes'
+import { etiquetasDiarias, etiquetasMensuales } from '../../lib/habitos/ejes'
 import { numero } from './comun'
 import { useAncho } from './useAncho'
+import VerDatos from './VerDatos'
 
 const ALTO = 112
 const ARRIBA = 8
 
 /**
  * Barras de una sola serie con eje vertical (0, mitad y máximo) y, si se pide, línea de objetivo.
- * [datos]: { clave, etiqueta, corta, valor, detalle? }. Con [mensual], [clave] es el mes.
+ * [datos]: { clave, etiqueta, corta, valor, detalle? }. Con [mensual], [clave] es el mes;
+ * con [diaria], el día, y la tabla solo se construye al desplegarla.
  */
-export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, cabecera, color, compacta }) {
+export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, diaria, cabecera, color, compacta }) {
   const [ref, ancho] = useAncho()
   if (datos.length === 0) return <p className="hb-vacio-mini">{titulo}: sin periodos cerrados en este rango.</p>
 
@@ -27,7 +29,8 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
     const anio = datos[i].clave.slice(0, 4)
     return [i, n === 0 || anio !== datos[conTexto[n - 1]].clave.slice(0, 4) ? anio : '']
   }))
-  const meses = mensual ? etiquetasMensuales(datos.map((d) => d.clave), paso) : null
+  const meses = mensual ? etiquetasMensuales(datos.map((d) => d.clave), paso)
+    : diaria ? etiquetasDiarias(datos.map((d) => d.clave)) : null
 
   return (
     <figure className="hb-grafico">
@@ -59,7 +62,7 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
                   {meses ? (
                     <>
                       <text className="hb-eje-texto" x={centro} y={ALTO + 13} textAnchor="middle">{meses[i].arriba}</text>
-                      <text className="hb-eje-texto" x={centro} y={ALTO + 25} textAnchor="middle">{meses[i].abajo}</text>
+                      <text className="hb-eje-texto" {...(diaria ? fecha : { x: centro, textAnchor: 'middle' })} y={ALTO + 25}>{meses[i].abajo}</text>
                     </>
                   ) : anios.has(i) && (
                     <>
@@ -75,6 +78,9 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
         </div>
       </div>
       {objetivo != null && <p className="hb-nota">Línea discontinua: objetivo {formato(objetivo)}</p>}
+      {diaria ? (
+        <VerDatos cabeceras={['Día', 'Valor']} filas={[...datos].reverse().map((d) => [d.clave, d.etiqueta, formato(d.valor)])} />
+      ) : (
       <details>
         <summary>Ver datos</summary>
         <table className="hb-tabla">
@@ -85,6 +91,7 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
           </tbody>
         </table>
       </details>
+      )}
     </figure>
   )
 }
