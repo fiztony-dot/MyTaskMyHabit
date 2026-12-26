@@ -447,3 +447,52 @@ test('comparativa: un límite con tramos de premio no pasa del 100 %', () => {
   const d = analizado(h, [hecho('2026-09-03', { valor_decimal: 5 })])
   assert.equal(p.comparativaDeHabito(d, '2026-09-12').actual.pct, 1)
 })
+
+// ── Periodos de los extremos del rango (H6c) ────────────────────────────────
+
+const enMinutos = habito({ frecuencia: 'SEMANAL', tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 100, fecha_inicio: '2026-08-01' })
+
+test('la semana parcial del inicio no entra en media, mejor ni peor', () => {
+  // El rango empieza el sábado 29 ago: la semana del 24 queda fuera
+  const d = analizado(enMinutos, [cantidad('2026-08-24', 4), cantidad('2026-09-01', 50), cantidad('2026-09-08', 90)], '2026-08-29')
+  const cf = p.cifrasDeHabito(d, '2026-08-29', '2026-09-12')
+  assert.deepEqual([cf.periodos, cf.media, cf.peor.progreso, cf.maximo.progreso], [1, 50, 50, 50])
+  // El cumplimiento sigue contando esa semana
+  assert.deepEqual(d.periodos.map((z) => z.progreso), [4, 50])
+})
+
+test('el mes sin terminar del final del rango no entra', () => {
+  const h = habito({ frecuencia: 'MENSUAL', tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 100, fecha_inicio: '2026-07-01' })
+  const d = analizado(h, [cantidad('2026-07-05', 80), cantidad('2026-08-05', 60), cantidad('2026-09-05', 1)], '2026-07-01')
+  const cf = p.cifrasDeHabito(d, '2026-07-01', '2026-09-12')
+  assert.deepEqual([cf.periodos, cf.media, cf.peor.progreso], [2, 70, 60])
+})
+
+test('un rango que empieza en lunes cuenta esa semana', () => {
+  const d = analizado(enMinutos, [cantidad('2026-08-24', 4), cantidad('2026-08-31', 50)], '2026-08-24')
+  const cf = p.cifrasDeHabito(d, '2026-08-24', '2026-09-07')
+  assert.deepEqual([cf.periodos, cf.peor.progreso, cf.media], [2, 4, 27])
+})
+
+test('sin ningún periodo completo no hay cifras, ni siquiera un 0', () => {
+  const d = analizado(enMinutos, [cantidad('2026-09-01', 50)], '2026-09-03')
+  const cf = p.cifrasDeHabito(d, '2026-09-03', '2026-09-12')
+  assert.deepEqual([cf.periodos, cf.media, cf.maximo, cf.peor], [0, null, null, null])
+  const veces = habito({ frecuencia: 'SEMANAL', veces_por_dia: 3, fecha_inicio: '2026-08-01' })
+  const v = p.cifrasDeHabito(analizado(veces, [], '2026-09-03'), '2026-09-03', '2026-09-12')
+  assert.deepEqual([v.hechas, v.falladas, v.porcentaje], [null, null, null])
+})
+
+test('evolución de un diario: la primera semana solo suma días del rango', () => {
+  const d = analizado(habito({ fecha_inicio: '2026-08-01' }), dias('2026-08-31', '2026-09-02'), '2026-09-02')
+  assert.deepEqual(p.periodosDeHabito(d, '2026-09-02').map((z) => [z.inicio, z.progreso, z.objetivo]), [['2026-08-31', 1, 5]])
+  assert.equal(p.periodosCompletos(d, '2026-09-02').length, 0)
+})
+
+test('aviso de extremos parciales', () => {
+  const nota = (claves, por) => p.notaExtremos(claves, por, '2026-08-29', '2026-09-12', '2026-08-01')
+  assert.equal(nota(['2026-08-24', '2026-08-31'], 'semana'), 'La primera semana del rango es parcial.')
+  assert.equal(nota(['2026-08-01', '2026-09-01'], 'mes'), 'El primer y el último mes del rango son parciales.')
+  assert.equal(nota(['2026-08-31'], 'semana'), null)
+})
+

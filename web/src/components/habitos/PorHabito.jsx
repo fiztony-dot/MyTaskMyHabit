@@ -3,7 +3,7 @@ import { evolucion } from '../../lib/habitos/calculo'
 import { MINIMO_DIAS, UMBRAL_TENDENCIA } from '../../lib/habitos/estadisticas'
 import { formatear, inicioMes } from '../../lib/habitos/fechas'
 import {
-  cifrasDeHabito, comparativaDeHabito, historialDeHabito, mapaHabito, mesesParciales, periodoDeHabito,
+  cifrasDeHabito, comparativaDeHabito, historialDeHabito, mapaHabito, mesesParciales, notaExtremos, periodoDeHabito,
   periodosDeHabito, tendenciaDeHabito, tipoDeHabito,
 } from '../../lib/habitos/porHabito'
 import { etiquetaEstado, leyendaDe, textoDia } from '../../lib/habitos/textos'
@@ -26,13 +26,15 @@ function Cifras({ d, c }) {
   const unidad = d.habito.unidad ? ` ${d.habito.unidad}` : ''
   const valor = (n) => `${numero(n)}${unidad}`
   const cuando = (p) => (p ? textoPeriodo(c.periodo, p.inicio) : null)
+  const cuenta = (n) => (n == null ? '—' : numero(n))
+  const deTotal = (n) => (c.periodos ? `${n} de ${c.periodos}` : '—')
   if (c.tipo === 'veces') {
     const diario = d.habito.frecuencia === 'DIARIA'
     return (
       <div className="hb-cifras">
-        <Cifra valor={numero(c.hechas)} texto={diario ? 'días cumplidos' : 'veces cumplidas'} />
-        <Cifra valor={numero(c.falladas)} texto={diario ? 'días fallados' : 'veces falladas'} />
-        <Cifra valor={`${c.cumplidos} de ${c.periodos}`} texto={diario ? 'semanas completas' : `${varios} cumplid${c.periodo === 'mes' ? 'os' : 'as'}`} />
+        <Cifra valor={cuenta(c.hechas)} texto={diario ? 'días cumplidos' : 'veces cumplidas'} />
+        <Cifra valor={cuenta(c.falladas)} texto={diario ? 'días fallados' : 'veces falladas'} />
+        <Cifra valor={deTotal(c.cumplidos)} texto={diario ? 'semanas completas' : `${varios} cumplid${c.periodo === 'mes' ? 'os' : 'as'}`} />
         <Cifra valor={c.porcentaje == null ? '—' : tanto(c.porcentaje)} texto={`de ${varios}`} />
       </div>
     )
@@ -45,7 +47,7 @@ function Cifras({ d, c }) {
         <>
           <Cifra valor={c.maximo ? valor(c.maximo.progreso) : '—'} texto={`máximo en ${c.periodo === 'mes' ? 'un mes' : 'una semana'}`} detalle={cuando(c.maximo)} />
           <Cifra valor={valor(d.habito.limite_maximo ?? 0)} texto={`límite actual ${{ DIARIA: 'al día', SEMANAL: 'a la semana', MENSUAL: 'al mes' }[d.habito.frecuencia]}`} />
-          <Cifra valor={`${c.superados} de ${c.periodos}`} texto={`${varios} por encima del límite`} />
+          <Cifra valor={deTotal(c.superados)} texto={`${varios} por encima del límite`} />
         </>
       ) : (
         <>
@@ -195,6 +197,7 @@ function Panel({ d, desde, hoy }) {
         detalle: `${numero(p.progreso)} de ${numero(p.objetivo)}${unidad}`,
       }))
   }, [d, desde, habito, tipo])
+  const extremos = notaExtremos(barras.map((b) => b.clave), tipo, desde, d.hoy, habito.fecha_inicio)
 
   return (
     <>
@@ -212,6 +215,7 @@ function Panel({ d, desde, hoy }) {
             <div>
               <Tendencia t={tendencia} />
               <Barras compacta titulo={`Cumplimiento por ${NOMBRE[tipo][0]}`} datos={barras} mensual={tipo === 'mes'} maximo={100} formato={(v) => `${v} %`} />
+              {extremos && <p className="hb-nota">{extremos}</p>}
             </div>
           </div>
         </section>

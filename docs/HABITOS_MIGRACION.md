@@ -504,3 +504,8 @@ Eje con 0, la mitad y el máximo. En las mensuales, una etiqueta por barra (inic
 ### Colores de categoría
 Variables `--hb-cat-1` a `--hb-cat-8` del tema, asignadas por el orden de las categorías. No son los colores que las categorías tienen en la app.
 
+### Periodos de los extremos (H6c)
+En las cifras por periodo (media, mejor, peor, cumplidos de totales y, en semanales y mensuales, veces hechas y falladas) un periodo cuenta solo si ha terminado y no tiene días con datos anteriores al rango. La semana o el mes en que empieza el hábito cuenta si empezó dentro del rango. Sin ningún periodo se muestra «—». El total registrado, los días con registro y los días cumplidos o fallados de un diario son del rango y no cambian.
+
+El cumplimiento no cambia: sigue contando entero el periodo en que empieza el rango, igual que la tarjeta de «Hoy». Las gráficas lo muestran y avisan de que ese extremo es parcial. En los diarios, la primera barra suma solo los días del rango.
+

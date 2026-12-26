@@ -20,12 +20,15 @@ export function sumaRegistrada({ habito, registros }, desde, hasta) {
   }, 0)
 }
 
-/** Periodos cerrados del rango. En los diarios, sus días agrupados por semanas terminadas. */
+/**
+ * Periodos cerrados que llegan al rango, para la evolución. En los diarios, los días del rango
+ * agrupados por semanas terminadas.
+ */
 export function periodosDeHabito(d, desde) {
   if (d.habito.frecuencia !== 'DIARIA') return d.periodos
   const semanaEnCurso = lunes(d.hoy)
   const semanas = new Map()
-  for (const p of periodosCerrados(d, lunes(desde))) {
+  for (const p of periodosCerrados(d, desde)) {
     const inicio = lunes(p.inicio)
     if (inicio >= semanaEnCurso) continue
     const s = semanas.get(inicio) ?? { inicio, progreso: 0, objetivo: 0, suma: 0, n: 0, cumplido: true, excedido: false }
@@ -40,12 +43,35 @@ export function periodosDeHabito(d, desde) {
   return [...semanas.values()].map((s) => ({ ...s, pct: s.suma / s.n }))
 }
 
-const media = (lista) => (lista.length ? lista.reduce((t, x) => t + x, 0) / lista.length : 0)
+/**
+ * Los que cuentan en las cifras por periodo: terminados y sin días con datos anteriores al rango.
+ * La semana o el mes en que empieza el hábito cuenta si empezó dentro del rango.
+ */
+export const periodosCompletos = (d, desde) =>
+  periodosDeHabito(d, desde).filter((p) => maxF(p.inicio, d.habito.fecha_inicio) >= desde)
+
+/**
+ * Aviso de extremos parciales de una gráfica por semana o por mes, o null. [claves]: el primer día
+ * de cada barra, en orden.
+ */
+export function notaExtremos(claves, por, desde, hoy, inicioHabito) {
+  if (claves.length === 0) return null
+  const actual = por === 'mes' ? inicioMes(hoy) : lunes(hoy)
+  const primero = claves[0] < desde && inicioHabito < desde
+  const ultimo = claves.at(-1) === actual
+  const [el, nombre] = por === 'mes' ? ['El', 'mes'] : ['La', 'semana']
+  const [primer, ult] = por === 'mes' ? ['primer', 'último'] : ['primera', 'última']
+  if (primero && ultimo) return `${el} ${primer} y ${el.toLowerCase()} ${ult} ${nombre} del rango son parciales.`
+  if (primero) return `${el} ${primer} ${nombre} del rango es parcial.`
+  return ultimo ? `${el} ${ult} ${nombre} del rango es parcial.` : null
+}
+
+const media = (lista) => (lista.length ? lista.reduce((t, x) => t + x, 0) / lista.length : null)
 
 export function cifrasDeHabito(d, desde, hoy) {
   const { habito, registros } = d
   const tipo = tipoDeHabito(habito)
-  const periodos = periodosDeHabito(d, desde)
+  const periodos = periodosCompletos(d, desde)
   const extremo = (mejorQue) => periodos.reduce((m, p) => (!m || mejorQue(p.progreso, m.progreso) ? p : m), null)
   const base = { tipo, periodo: periodoDeHabito(habito), periodos: periodos.length }
 
@@ -53,12 +79,15 @@ export function cifrasDeHabito(d, desde, hoy) {
     const diario = habito.frecuencia === 'DIARIA'
     const dias = diario ? d.periodos : []
     const cumplidos = periodos.filter((p) => p.cumplido).length
+    // Sin nada que contar, null («—») en lugar de 0. En los diarios se cuentan días sueltos
+    const hayDatos = (diario ? dias : periodos).length > 0
+    const contar = (n) => (hayDatos ? n : null)
     return {
       ...base,
-      hechas: diario ? dias.filter((p) => p.cumplido).length : periodos.reduce((t, p) => t + p.progreso, 0),
-      falladas: diario
+      hechas: contar(diario ? dias.filter((p) => p.cumplido).length : periodos.reduce((t, p) => t + p.progreso, 0)),
+      falladas: contar(diario
         ? dias.filter((p) => !p.cumplido).length
-        : periodos.reduce((t, p) => t + Math.max(p.objetivo - p.progreso, 0), 0),
+        : periodos.reduce((t, p) => t + Math.max(p.objetivo - p.progreso, 0), 0)),
       cumplidos,
       porcentaje: periodos.length ? cumplidos / periodos.length : null,
     }
@@ -70,7 +99,8 @@ export function cifrasDeHabito(d, desde, hoy) {
     maximo: extremo((a, b) => a > b),
   }
   if (tipo === 'limite') {
-    return { ...comunes, superados: periodos.filter((p) => p.excedido ?? p.progreso > p.objetivo + 1e-4).length }
+    const superados = periodos.filter((p) => p.excedido ?? p.progreso > p.objetivo + 1e-4).length
+    return { ...comunes, superados: periodos.length ? superados : null }
   }
   const campo = campoDe(habito)
   const enRango = rango(maxF(desde, habito.fecha_inicio), hoy)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { cumplimientoTareas, evolucion } from '../../lib/habitos/calculo'
+import { notaExtremos } from '../../lib/habitos/porHabito'
 import { formatear, inicioMes, maxF, rango, sumarDias, sumarMeses } from '../../lib/habitos/fechas'
 import Barras from './Barras'
 import { CalendarioMes, Leyenda, MapaAnual } from './Graficos'
@@ -34,6 +35,10 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
     valor: Math.round(g.valor * 100),
   }))
   const porCiento = (v) => `${v} %`
+  const extremos = (por) => {
+    const nota = notaExtremos(barras(por).map((b) => b.clave), por, desde, hoy, habito.fecha_inicio)
+    return nota && <p className="hb-nota">{nota}</p>
+  }
 
   return (
     <div className="hb-detalle">
@@ -82,7 +87,9 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
       <section className="hb-tarjeta">
         <h3>Evolución</h3>
         {habito.frecuencia !== 'MENSUAL' && <Barras titulo="Cumplimiento por semana" datos={barras('semana')} formato={porCiento} maximo={100} />}
+        {habito.frecuencia !== 'MENSUAL' && extremos('semana')}
         <Barras mensual titulo="Cumplimiento por mes" datos={barras('mes')} formato={porCiento} maximo={100} />
+        {extremos('mes')}
       </section>
       </div>
 
