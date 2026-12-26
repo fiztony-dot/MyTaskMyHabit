@@ -7,6 +7,14 @@
   /* Fondos y superficies */
   --color-bg:              #EEF1FA;
   --color-surface:         #FFFFFF;
+  --hb-cat-1: #257de0;
+  --hb-cat-2: #f47230;
+  --hb-cat-3: #00b894;
+  --hb-cat-4: #f2a600;
+  --hb-cat-5: #ee7fac;
+  --hb-cat-6: #008a17;
+  --hb-cat-7: #6a4ce2;
+  --hb-cat-8: #ec4647;
   --color-surface-2:       #F6F7FD;
 
   /* Texto */
@@ -104,6 +112,14 @@
   :root:not([data-theme="light"]) {
     --color-bg:              #12131A;
     --color-surface:         #1B1D27;
+    --hb-cat-1: #338ced;
+    --hb-cat-2: #e76624;
+    --hb-cat-3: #00a888;
+    --hb-cat-4: #d28e05;
+    --hb-cat-5: #e24d8b;
+    --hb-cat-6: #0aac23;
+    --hb-cat-7: #9887ef;
+    --hb-cat-8: #eb6263;
     --color-surface-2:       #222534;
 
     --color-text:            #E8E9F5;
@@ -161,6 +177,14 @@
 :root[data-theme="dark"] {
   --color-bg:              #12131A;
   --color-surface:         #1B1D27;
+  --hb-cat-1: #338ced;
+  --hb-cat-2: #e76624;
+  --hb-cat-3: #00a888;
+  --hb-cat-4: #d28e05;
+  --hb-cat-5: #e24d8b;
+  --hb-cat-6: #0aac23;
+  --hb-cat-7: #9887ef;
+  --hb-cat-8: #eb6263;
   --color-surface-2:       #222534;
 
   --color-text:            #E8E9F5;

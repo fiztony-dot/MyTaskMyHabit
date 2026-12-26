@@ -121,7 +121,7 @@ function avance(d, hasta) {
   const { progreso, objetivo, cumplido } = periodoActual({ ...d, hoy: hasta })
   const { habito } = d
   let ratio
-  if (habito.tipo_objetivo === 'LIMITE_MAXIMO') ratio = porcentajeLimite(progreso, objetivo, habito.tramos_limite) / 100
+  if (habito.tipo_objetivo === 'LIMITE_MAXIMO') ratio = Math.min(porcentajeLimite(progreso, objetivo, habito.tramos_limite) / 100, 1)
   else ratio = objetivo > 0 ? Math.min(progreso / objetivo, 1) : 0
   return { ratio, cumplido }
 }

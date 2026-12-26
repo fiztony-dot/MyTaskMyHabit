@@ -16,6 +16,7 @@ const ETIQUETAS = {
   pendiente: 'Pendiente hoy',
   pausa: 'En pausa',
   fuera: 'Fuera de periodo',
+  enCurso: 'Hoy, en curso',
 }
 
 export function etiquetaEstado(habito, estado) {

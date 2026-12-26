@@ -3,8 +3,11 @@ import { porcentajeGeneral } from '../../lib/habitos/calculo'
 import {
   MINIMO_DIAS, UMBRAL_TENDENCIA, comparativa, mapaCalor, porCategoria, ranking, resumenPausas, tendencia, ventanasTendencia,
 } from '../../lib/habitos/estadisticas'
-import { diaSemana, formatear } from '../../lib/habitos/fechas'
-import { Barras } from './Graficos'
+import { formatear } from '../../lib/habitos/fechas'
+import { mesesParciales } from '../../lib/habitos/porHabito'
+import Barras from './Barras'
+import MapaCalor, { LeyendaMapa } from './MapaCalor'
+import VerDatos from './VerDatos'
 import { tanto } from './comun'
 
 const corta = (f) => formatear(f, { day: 'numeric', month: 'short' })
@@ -12,65 +15,43 @@ const conSigno = (n) => (n > 0 ? `+${n}` : `${n}`)
 const textoDelDia = (d) => `${formatear(d.fecha, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}: ${
   d.total ? `${d.hechos} de ${d.total} cumplidos` : 'sin hábitos aplicables'}${d.enCurso ? ' (en curso)' : ''}`
 
-/** Tabla que solo se construye al desplegarla (el mapa puede tener cientos de filas). */
-function VerDatos({ cabeceras, filas }) {
-  const [abierto, setAbierto] = useState(false)
-  return (
-    <details className="hb-datos" onToggle={(e) => setAbierto(e.currentTarget.open)}>
-      <summary>Ver datos</summary>
-      {abierto && (
-        <div className="hb-datos-scroll">
-          <table className="hb-tabla">
-            <thead><tr>{cabeceras.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
-            <tbody>
-              {filas.map(([clave, ...celdas]) => (
-                <tr key={clave}>{celdas.map((c, i) => (i === 0 ? <th key={i} scope="row">{c}</th> : <td key={i}>{c}</td>))}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
-  )
-}
-
-function MapaCalor({ dias }) {
-  const huecos = dias.length ? diaSemana(dias[0].fecha) - 1 : 0
+function Mapa({ dias }) {
+  const porFecha = useMemo(() => new Map(dias.map((d) => [d.fecha, d])), [dias])
+  const fechas = useMemo(() => dias.map((d) => d.fecha), [dias])
   return (
     <section className="hb-tarjeta hb-ancho">
       <h3>Hábitos diarios cumplidos cada día</h3>
-      <div className="hb-scroll-x" ref={(el) => { if (el) el.scrollLeft = el.scrollWidth }}>
-        <div className="hb-calor">
-          {Array.from({ length: huecos }, (_, i) => <span key={`h${i}`} />)}
-          {dias.map((d) => (
-            <span key={d.fecha} className={`hb-nivel hb-nivel-${d.nivel ?? 'nada'}`} role="img"
-              aria-label={textoDelDia(d)} title={textoDelDia(d)} />
-          ))}
-        </div>
-      </div>
-      <ul className="hb-leyenda">
-        {[['nada', 'Sin hábitos'], [0, '0 %'], [1, 'Menos del 50 %'], [2, '50–74 %'], [3, '75–99 %'], [4, '100 %']].map(([n, texto]) => (
-          <li key={n}><span className={`hb-nivel hb-nivel-${n}`} />{texto}</li>
-        ))}
-      </ul>
+      <p className="hb-nota">Cada celda es un día; el color es el porcentaje de hábitos diarios cumplidos ese día.</p>
+      <MapaCalor fechas={fechas} titulo="Hábitos diarios cumplidos cada día"
+        texto={(f) => textoDelDia(porFecha.get(f))}
+        clase={(f) => `hb-n-${porFecha.get(f).enCurso ? 'curso' : porFecha.get(f).nivel ?? 'nada'}`} />
+      <LeyendaMapa clases={[['hb-n-nada', 'Sin hábitos'], ['hb-n-0', '0 %'], ['hb-n-1', 'Menos del 50 %'],
+        ['hb-n-2', '50–74 %'], ['hb-n-3', '75–99 %'], ['hb-n-4', '100 %'], ['hb-n-curso', 'Hoy, en curso']]} />
       <VerDatos cabeceras={['Día', 'Cumplidos', 'Aplicables']}
         filas={[...dias].reverse().map((d) => [d.fecha, formatear(d.fecha), d.hechos, d.total])} />
     </section>
   )
 }
 
-function Categorias({ lista }) {
+function Categorias({ lista, colores, parciales }) {
   return (
     <section className="hb-tarjeta hb-ancho">
       <h3>Cumplimiento mensual por categoría</h3>
+      {parciales && <p className="hb-nota">Los meses de los extremos son parciales.</p>}
       <div className="hb-multiples">
         {lista.map((c) => (
-          <Barras key={c.id ?? 'sin'} titulo={`${c.nombre}: ${c.pct == null ? '—' : tanto(c.pct)} en el rango`}
+          <Barras key={c.id ?? 'sin'} titulo={`${c.nombre}: cumplimiento mensual`} mensual color={colores.get(c.id)}
+            cabecera={(
+              <span className="hb-cat-titulo">
+                <span className="hb-punto" style={{ background: colores.get(c.id) }} />
+                <strong>{c.nombre}</strong>
+                <span className="hb-cat-pct">{c.pct == null ? '—' : tanto(c.pct)}</span>
+              </span>
+            )}
             maximo={100} formato={(v) => `${v} %`}
             datos={c.meses.map((m) => ({
               clave: m.inicio,
               etiqueta: `${formatear(m.inicio, { month: 'long', year: 'numeric' })}${m.enCurso ? ' (en curso)' : ''}`,
-              corta: formatear(m.inicio, { month: 'short' }),
               valor: Math.round(m.valor * 100),
             }))} />
         ))}
@@ -82,7 +63,7 @@ function Categorias({ lista }) {
 const FLECHAS = { sube: '▲', baja: '▼', igual: '=', sinDatos: '—' }
 const textoTendencia = (t) => (t.sentido === 'sinDatos' ? 'Sin datos suficientes' : `${conSigno(t.puntos)} puntos`)
 
-function Ranking({ datos, categorias, tendencias }) {
+function Ranking({ datos, categorias, tendencias, colores }) {
   const [categoria, setCategoria] = useState(null)
   const filas = ranking(datos, categoria)
   const porId = new Map(tendencias.map((t) => [t.id, t]))
@@ -97,15 +78,20 @@ function Ranking({ datos, categorias, tendencias }) {
         </select>
       </div>
       <p className="hb-nota">Cumplimiento del rango. La flecha compara los últimos 30 días con los 90 anteriores.</p>
+      <ul className="hb-claves">
+        {categorias.map((c) => <li key={c.id}><span className="hb-punto" style={{ background: colores.get(c.id) }} />{c.nombre}</li>)}
+      </ul>
       <ol className="hb-ranking">
         {filas.map((f) => {
           const t = porId.get(f.id)
+          const d = datos.find((x) => x.habito.id === f.id)
+          const color = colores.get(d.habito.categoria_id) ?? colores.get(null)
           return (
             <li key={f.id}>
               <span className="hb-nombre" title={f.nombre}>{f.nombre}</span>
               <svg className="hb-barra-h" role="img" aria-label={`${f.nombre}: ${f.sinDatos ? 'sin periodos cerrados' : tanto(f.pct)}`}>
                 <rect className="hb-barra-fondo" width="100%" height="100%" rx="4" />
-                {!f.sinDatos && <rect className="hb-barra" width={`${f.pct * 100}%`} height="100%" rx="4" />}
+                {!f.sinDatos && <rect className="hb-barra" style={{ fill: color }} width={`${f.pct * 100}%`} height="100%" rx="4" />}
               </svg>
               <strong>{f.sinDatos ? '—' : tanto(f.pct)}</strong>
               <span className={`hb-tendencia hb-tendencia--${t.sentido}`} title={textoTendencia(t)}>
@@ -142,7 +128,7 @@ function Tendencia({ tendencias, hoy }) {
     <section className="hb-tarjeta">
       <h3>Tendencia</h3>
       <p className="hb-nota">
-        Del {corta(reciente[0])} al {corta(reciente[1])}, frente a del {formatear(anterior[0])} al {formatear(anterior[1])}. No depende del rango.
+        Del {corta(reciente[0])} al {corta(reciente[1])}, frente al periodo del {corta(anterior[0])} al {corta(anterior[1])}. No depende del rango.
       </p>
       {lista('Suben', 'sube', (a, b) => b.puntos - a.puntos)}
       {lista('Bajan', 'baja', (a, b) => a.puntos - b.puntos)}
@@ -217,7 +203,7 @@ function Pausas({ lista }) {
 }
 
 /** Se monta solo con la pestaña abierta, así que nada de esto se calcula antes. */
-export default function Estadisticas({ habitos, categorias, desde, hoy }) {
+export default function Estadisticas({ habitos, categorias, colores, desde, hoy }) {
   const global = useMemo(() => porcentajeGeneral(habitos, hoy), [habitos, hoy])
   const dias = useMemo(() => mapaCalor(habitos, desde, hoy), [habitos, desde, hoy])
   const grupos = useMemo(() => porCategoria(habitos, categorias, desde, hoy), [habitos, categorias, desde, hoy])
@@ -232,19 +218,25 @@ export default function Estadisticas({ habitos, categorias, desde, hoy }) {
         Del {formatear(desde)} al {formatear(hoy)} · cumplimiento global <strong>{tanto(global)}</strong> (periodos cerrados).
       </p>
       <div className="hb-bloques">
-        <MapaCalor dias={dias} />
-        <section className="hb-tarjeta hb-ancho">
+        <section className="hb-tarjeta">
           <h3>Comparativa de periodos</h3>
-          <p className="hb-nota">Solo días terminados (hasta ayer) y hasta el mismo día en los dos periodos. No depende del rango.</p>
+          <p className="hb-nota">
+            Solo días terminados (hasta ayer) y hasta el mismo día en los dos; no depende del rango. No es comparable con el
+            cumplimiento global: aquí un hábito semanal sin cumplir a mitad de semana cuenta como no cumplido. «Hábitos
+            cumplidos 3 de 11» significa que, de 11 que entran en la comparación, 3 ya han alcanzado su objetivo.
+          </p>
           <div className="hb-comparativas">
             <Comparativa titulo="Esta semana frente a la anterior" datos={semana} vacio="La semana empieza hoy: todavía no hay días terminados." />
             <Comparativa titulo="Este mes frente al anterior" datos={mes} vacio="El mes empieza hoy: todavía no hay días terminados." />
           </div>
         </section>
-        <Categorias lista={grupos} />
-        <Ranking datos={habitos} categorias={categorias} tendencias={tendencias} />
-        <Tendencia tendencias={tendencias} hoy={hoy} />
-        <Pausas lista={pausas} />
+        <div className="hb-tres">
+          <Ranking datos={habitos} categorias={categorias} tendencias={tendencias} colores={colores} />
+          <Tendencia tendencias={tendencias} hoy={hoy} />
+          <Pausas lista={pausas} />
+        </div>
+        <Categorias lista={grupos} colores={colores} parciales={mesesParciales(desde, hoy)} />
+        <Mapa dias={dias} />
       </div>
     </>
   )

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { cumplimientoTareas, evolucion } from '../../lib/habitos/calculo'
 import { formatear, inicioMes, maxF, rango, sumarDias, sumarMeses } from '../../lib/habitos/fechas'
-import { Barras, CalendarioMes, Leyenda, MapaAnual } from './Graficos'
+import Barras from './Barras'
+import { CalendarioMes, Leyenda, MapaAnual } from './Graficos'
 import { textoHoy, textoObjetivoCumplido, textoProgreso } from '../../lib/habitos/textos'
 import { numero, racha, tanto, textoObjetivo } from './comun'
 
 const corta = (f) => formatear(f, { day: 'numeric', month: 'numeric' })
 
-export default function DetalleHabito({ dato, tareas, registrosTareas, desde, onVolver }) {
+export default function DetalleHabito({ dato, tareas, registrosTareas, desde, onVolver, onEstadisticas }) {
   const { habito, hoy, registros, versiones, pausas, periodos } = dato
   const [vista, setVista] = useState('mes')
   const [mes, setMes] = useState(inicioMes(hoy))
@@ -36,9 +37,14 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
 
   return (
     <div className="hb-detalle">
-      <button className="hb-volver" onClick={onVolver}>
-        <span className="material-icons" aria-hidden="true">arrow_back</span> Todos los hábitos
-      </button>
+      <div className="hb-fila">
+        <button className="hb-volver" onClick={onVolver}>
+          <span className="material-icons" aria-hidden="true">arrow_back</span> Todos los hábitos
+        </button>
+        <button className="hb-volver" onClick={onEstadisticas}>
+          <span className="material-icons" aria-hidden="true">insights</span> Ver estadísticas de este hábito
+        </button>
+      </div>
       <header className="hb-tarjeta">
         <h2>{habito.nombre}</h2>
         {habito.descripcion && <p className="hb-nota">{habito.descripcion}</p>}
@@ -76,7 +82,7 @@ export default function DetalleHabito({ dato, tareas, registrosTareas, desde, on
       <section className="hb-tarjeta">
         <h3>Evolución</h3>
         {habito.frecuencia !== 'MENSUAL' && <Barras titulo="Cumplimiento por semana" datos={barras('semana')} formato={porCiento} maximo={100} />}
-        <Barras titulo="Cumplimiento por mes" datos={barras('mes')} formato={porCiento} maximo={100} />
+        <Barras mensual titulo="Cumplimiento por mes" datos={barras('mes')} formato={porCiento} maximo={100} />
       </section>
       </div>
 

@@ -475,3 +475,32 @@ Funciones puras en `web/src/lib/habitos/estadisticas.js`, sobre las reglas de la
 
 ### Datos
 Al abrir la pestaña se asegura un histórico de 120 días (para la tendencia). Con el rango inicial de 12 meses ya está cargado.
+
+## 14. H6: pestaña «Por hábito» y retoques de Estadísticas
+
+Funciones puras en `web/src/lib/habitos/porHabito.js` y `ejes.js`. El cumplimiento es el de la tarjeta de «Hoy»; la pestaña no lo recalcula.
+
+### Periodo
+Los mensuales van por mes; los semanales y los diarios, por semana. En los diarios, una semana agrupa sus días y solo cuenta cuando ha terminado.
+
+### Cifras
+- **Cantidad:** total registrado en el rango (incluido hoy); media, mejor (máximo) y peor periodo sobre los periodos cerrados que llegan al rango; días con registro.
+- **Sí/no y veces:** en los diarios, días cumplidos y fallados; en semanales y mensuales, veces hechas y las que faltaron para el objetivo (lo hecho de más no resta). Periodos cumplidos de totales y su porcentaje.
+- **Límite máximo:** media y máximo por periodo, límite actual y periodos por encima del límite. En un límite diario, la semana cuenta como superada si algún día lo superó.
+
+### Comparativa y tendencia
+Las mismas reglas de la sección 13 aplicadas a un solo hábito, con lo registrado en cada tramo. El avance de un límite máximo no pasa del 100 % (también en la comparativa global).
+
+### Historial
+Sin versiones, se usa el objetivo actual. Si la primera versión es posterior al alta, antes de ella se aplica esa versión, la más antigua. Las pausas son [inicio, fin): se muestra como fin el último día en pausa.
+
+### Mapas de calor
+- Un bloque por mes, con las semanas en columnas (lunes arriba). El nombre del mes va donde empieza su bloque, con el año en el primero y en enero; si el primer bloque es demasiado estrecho no se escribe.
+- Hoy se pinta solo con borde («en curso»), salvo que el hábito esté en pausa o ese día no toque.
+
+### Gráficas de barras
+Eje con 0, la mitad y el máximo. En las mensuales, una etiqueta por barra (inicial si no cabe) y el año cuando cambia.
+
+### Colores de categoría
+Variables `--hb-cat-1` a `--hb-cat-8` del tema, asignadas por el orden de las categorías. No son los colores que las categorías tienen en la app.
+
