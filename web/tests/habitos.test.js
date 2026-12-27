@@ -908,6 +908,6 @@ test('máximo al mes: consumo frente al límite, por meses', () => {
   const registros = [['2026-08-05', 12], ['2026-09-03', 4]].map(([d, n]) => hecho(d, { valor_decimal: n }))
   const meses = pn.mesesDeMaximo(ctx(h, registros), '90d', '2026-09-12')
   assert.deepEqual(meses.map((m) => [m.clave, m.consumido, m.superado, m.enCurso]),
-    [['2026-07-01', 0, false, false], ['2026-08-01', 12, true, false], ['2026-09-01', 4, false, true]])
+    [['2026-06-01', null, false, false], ['2026-07-01', 0, false, false], ['2026-08-01', 12, true, false], ['2026-09-01', 4, false, true]])
   assert.deepEqual(pn.resumenMaximo(meses), { cerrados: 2, dentro: 1, mejor: 0, peor: 12 })
 })

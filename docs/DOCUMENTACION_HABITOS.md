@@ -113,7 +113,7 @@ Este documento describe **cómo funciona hoy** la parte de hábitos, qué archiv
 - Objetivos mensuales en 90 días y Todo: la barra es la proporción de días con actividad de la semana.
 - Por hábito: periodos cumplidos, mejor, peor, días con actividad, pausas, gráfica, comparativa, mapa de calor (cada día toma el resultado de su semana o mes; sin actividad, gris) y objetivos y pausas.
 - «Detalle» en Por hábito (si el hábito tiene el dato): cumplimiento por tarea (varias tareas), valores diarios con el objetivo punteado y cantidades sumadas por semana (30 y 90 días) o por mes, con el total del rango. Mismos cálculos que antes (`porHabito.js`).
-- «Máximo X al mes»: en las tarjetas, una barra por mes (2, 3, 12 o todos) con lo consumido frente al límite y rojo al superarlo, incluido el mes en curso; en Por hábito, «Mes a mes» y KPI de meses cerrados (dentro del límite, mejor y peor). El % no cambia.
+- «Máximo X al mes»: en las tarjetas, una barra por mes (2, 12 o todos; a 90 días, desde el mes en que empieza el rango, normalmente 4) con lo consumido frente al límite y rojo al superarlo, incluido el mes en curso; en Por hábito, «Mes a mes» y KPI de meses cerrados (dentro del límite, mejor y peor). El % no cambia.
 - Cálculos en `web/src/lib/habitos/panel.js`.
 
 ## Riesgos/observaciones actuales

@@ -210,7 +210,7 @@ export function barrasTarjeta(d, clave, hoy, primero) {
 // ── Máximo al mes: lo consumido frente al límite ─────────────────────────────
 
 export const esMaximoMensual = (habito) => habito.tipo_objetivo === 'LIMITE_MAXIMO' && habito.frecuencia === 'MENSUAL'
-const MESES_MAXIMO = { '30d': 2, '90d': 3, '12m': 12 }
+const MESES_MAXIMO = { '30d': 2, '12m': 12 }
 
 /**
  * Un elemento por mes, el último el que está en curso: {clave, consumido, limite, superado, enCurso}.
@@ -220,7 +220,8 @@ export function mesesDeMaximo(d, clave, hoy) {
   const actual = inicioMes(hoy)
   const alta = inicioMes(d.habito.fecha_inicio)
   const n = MESES_MAXIMO[clave]
-  const primero = n ? sumarMeses(actual, 1 - n) : alta
+  // A 90 días, desde el mes en que empieza el rango: los mismos que cuenta el %
+  const primero = clave === '90d' ? inicioMes(sumarDias(hoy, -89)) : n ? sumarMeses(actual, 1 - n) : alta
   const cerrados = new Map(periodosCerrados(d, maxF(primero, d.habito.fecha_inicio)).map((p) => [inicioMes(p.inicio), p]))
   const meses = []
   for (let m = primero; m <= actual; m = sumarMeses(m, 1)) {
