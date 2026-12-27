@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.mistareasapp.core.backup.BackupScheduler
+import com.example.mistareasapp.core.health.EjercicioWorker
 import com.example.mistareasapp.core.notifications.habits.HabitoAlertaNavigation
 import com.example.mistareasapp.core.notifications.habits.HabitoAlertaScheduler
 import com.example.mistareasapp.core.notifications.tasks.FaseAviso
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         BackupScheduler.registrar(this)
+        EjercicioWorker.registrar(this)
         HabitoAlertaScheduler.registrar(this)
         TareasNotificationChannel.inicializar(this)
         SincronizarAlarmasWorker.registrar(this)
