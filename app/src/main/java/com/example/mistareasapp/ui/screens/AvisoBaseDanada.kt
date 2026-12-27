@@ -39,7 +39,8 @@ fun AvisoBaseDanada(contenido: @Composable () -> Unit) {
                 Text("No se ha borrado nada. Tareas, hábitos y compra no se ven afectados" +
                     if (saludDanada.copia != null) ". Hay una copia del fichero dañado en:" else ".")
                 saludDanada.copia?.let { Text(it.absolutePath, style = MaterialTheme.typography.bodySmall) }
-                Text("Para recuperar el ejercicio: «Copias de Seguridad» → «Restaurar copia de ejercicio».")
+                Text("Para recuperar el ejercicio: «Copias de Seguridad» → «Restaurar copia de ejercicio». " +
+                    "Si no tienes ninguna, en «Ejercicio» puedes empezar de cero.")
                 Button(onClick = { avisoSaludVisto = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Seguir usando la app")
                 }

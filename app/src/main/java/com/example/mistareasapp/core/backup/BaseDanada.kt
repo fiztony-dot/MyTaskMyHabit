@@ -41,6 +41,36 @@ fun conservarDanada(base: File, estado: File, copias: File, momento: LocalDateTi
     marca(estado, base.name).writeText(copia?.absolutePath.orEmpty())
 }
 
+/**
+ * Copia en [copias] el fichero [base] y sus auxiliares con un nombre que no sobrescribe nada, sin
+ * tocar los originales, y devuelve cuáles se han copiado (los que ya se pueden borrar).
+ * Si algo falla, lanza y no deja copias a medias.
+ */
+fun copiarParaApartar(base: File, copias: File, momento: LocalDateTime = LocalDateTime.now()): List<File> {
+    val originales = listOf("", "-journal", "-wal", "-shm").map { File(base.path + it) }.filter { it.exists() }
+    if (originales.isEmpty()) return originales
+    copias.mkdirs()
+    val destino = reservarFichero(copias, "apartada_${base.name}_${momento.format(MARCA_DE_HORA)}", "db")
+    val creadas = mutableListOf(destino)
+    try {
+        originales.forEach { original ->
+            val sufijo = original.path.removePrefix(base.path)
+            val copia = File(destino.path + sufijo)
+            // El principal ocupa el hueco vacío recién reservado; los auxiliares no pueden existir ya
+            if (sufijo.isNotEmpty()) {
+                check(copia.createNewFile())
+                creadas += copia
+            }
+            original.copyTo(copia, overwrite = true)
+            check(copia.length() == original.length())
+        }
+    } catch (e: Exception) {
+        creadas.forEach { it.delete() }
+        throw e
+    }
+    return originales
+}
+
 fun olvidarDanada(estado: File, nombreBase: String) {
     marca(estado, nombreBase).delete()
 }

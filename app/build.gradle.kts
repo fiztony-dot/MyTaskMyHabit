@@ -71,6 +71,11 @@ android {
         jvmTarget = "1.8"
     }
 
+    // Las pruebas de pantalla necesitan el manifiesto de la app
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildFeatures {
         compose = true
         viewBinding = true
@@ -107,6 +112,9 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     // Servidor falso para probar el envío sin tocar la API real (misma versión de OkHttp que usa Ktor)
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // Probar en el PC lo que enseña una pantalla
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -72,6 +72,16 @@ object SincroEjercicio {
         }
     }
 
+    /**
+     * Al empezar de cero: interruptor apagado y nada dado por enviado. Sin esto, la relectura
+     * mandaría `etiqueta: null` encima de las etiquetas que ya están en la nube.
+     */
+    fun apagarYOlvidar(context: Context) {
+        almacen(context).actualizar { EstadoEnvio() }
+        // Apagado, los trabajos ya no hacen nada: si no se pueden cancelar, no pasa nada
+        runCatching { activar(context, false) }
+    }
+
     /** Tras importar, etiquetar o restaurar: si hay algo nuevo, programa el envío. */
     suspend fun trasCambios(context: Context) {
         if (!almacen(context).leer().activo) return

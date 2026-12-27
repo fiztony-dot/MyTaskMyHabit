@@ -108,6 +108,7 @@ fun PantallaEjercicio(
         val envio by vm.envio.collectAsState()
         val verificacion by vm.verificacion.collectAsState()
         val verificando by vm.verificando.collectAsState()
+        val errorDeCero by vm.errorDeCero.collectAsState()
         var disponibilidad by remember { mutableStateOf(estadoHealthConnect(context)) }
         var diagnostico by rememberSaveable { mutableStateOf(false) }
         var etiquetando by remember { mutableStateOf<SesionEntidad?>(null) }
@@ -131,13 +132,8 @@ fun PantallaEjercicio(
                 Text("Datos inventados (emulador)", color = MaterialTheme.colorScheme.error)
             } else item { AvisoHealthConnect(disponibilidad) }
 
-            if (vista.danada) item {
-                Text(
-                    "La base de datos de ejercicio está dañada. No se ha borrado nada y se ha guardado una copia. " +
-                        "Puedes restaurar una copia sana desde «Copias de Seguridad». Tareas, hábitos y compra " +
-                        "no se ven afectados.",
-                    color = MaterialTheme.colorScheme.error
-                )
+            if (vista.danada || errorDeCero != null) item {
+                BaseSaludDanada(vista.danada, errorDeCero, vista.leyendo, vm::empezarDeCero)
             }
 
             item {

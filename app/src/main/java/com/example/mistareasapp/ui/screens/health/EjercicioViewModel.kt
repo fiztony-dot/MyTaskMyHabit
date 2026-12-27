@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mistareasapp.core.backup.CopiasSalud
 import com.example.mistareasapp.core.health.AlmacenEjercicio
 import com.example.mistareasapp.core.health.ImportadorEjercicio
 import com.example.mistareasapp.core.health.Permisos
@@ -49,6 +50,10 @@ data class VistaEjercicio(
     val permisos: Permisos? = null,
     val datos: DatosEjercicio = DatosEjercicio()
 )
+
+const val AVISO_ENVIO_APAGADO =
+    "El envío se ha apagado para no sustituir en la nube las etiquetas que ya estaban; " +
+        "vuélvelo a encender cuando quieras."
 
 class EjercicioViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
@@ -134,7 +139,31 @@ class EjercicioViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun activarEnvio(activo: Boolean) {
         _verificacion.value = null
-        viewModelScope.launch(Dispatchers.IO) { SincroEjercicio.activar(app, activo) }
+        viewModelScope.launch(Dispatchers.IO) {
+            SincroEjercicio.activar(app, activo)
+            if (activo) almacen.actualizar { if (it.aviso == AVISO_ENVIO_APAGADO) it.copy(aviso = null) else it }
+        }
+    }
+
+    private val _errorDeCero = MutableStateFlow<String?>(null)
+    val errorDeCero = _errorDeCero.asStateFlow()
+
+    /** Solo se llama desde la confirmación. */
+    fun empezarDeCero() {
+        if (_vista.value.leyendo) return
+        _vista.update { it.copy(leyendo = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val error = CopiasSalud.empezarDeCero(app)
+            _errorDeCero.value = error
+            if (error == null) {
+                _verificacion.value = null
+                almacen.actualizar { it.copy(aviso = AVISO_ENVIO_APAGADO) }
+                _vista.update { it.copy(danada = false, datos = DatosEjercicio()) }
+            }
+            _vista.update { it.copy(leyendo = false) }
+            // La lectura completa desde Health Connect
+            if (error == null) actualizar()
+        }
     }
 
     fun enviarAhora() {

@@ -696,7 +696,7 @@ Acento verde azulado `#0f766e` (cabecera, pestaña activa, botones y selectores)
 
 - Si una sesión cambia de hora de inicio es otra sesión, y la antigua solo se va con su aviso de borrado (3.2).
 - Una etiqueta va ligada a `(origen, inicio)`: si cambia el inicio, no la sigue.
-- Con `salud_db` dañada y sin ninguna copia, «Ejercicio» queda bloqueada: la base se conserva y no hay botón para empezar de cero.
+- Con `salud_db` dañada y sin ninguna copia, la salida es «Empezar de cero» (16.5).
 - La app fuerza el tema oscuro: el claro no se ha podido ver.
 - TalkBack no se ha probado; la pantalla usa controles estándar, encabezados y etiquetas de acción.
 
@@ -708,6 +708,30 @@ Acento verde azulado `#0f766e` (cabecera, pestaña activa, botones y selectores)
 - **Móvil real**, confirmado por el usuario: la importación se repite sin cambios (misma lista de sesiones); la etiqueta se conserva tras volver a importar; «Verificar sin subir» de hábitos dice «Verificación correcta»; «Exportar a archivo» pregunta por el segundo archivo, el de ejercicio, con el aviso de que no va cifrado.
 - **Sin probar:** la lectura en segundo plano, el tema claro y TalkBack. Tampoco consta que en el móvil se hayan visto los tramos en pantalla, restaurado una copia, cambiado el objetivo de pasos ni usado «Guardar fuera».
 - **Para E2b:** cambiar una etiqueta no toca la fila de la sesión; el envío tiene que detectarlo comparando las dos tablas (ver 13.6).
+
+### 16.5 «Empezar de cero» con la base dañada (E1c)
+
+Botón en el aviso de «Ejercicio», **solo con `salud_db` marcada como dañada**. Pide confirmación. La otra salida sigue siendo restaurar una copia, que es la única que recupera las etiquetas y lo antiguo.
+
+Al confirmar (`CopiasSalud.empezarDeCero`), en este orden:
+
+1. Copia el fichero dañado y sus auxiliares a `bases_danadas_salud/apartada_salud_db_<fecha_hora>.db` (con sufijo si ya existe; nunca sobrescribe) y comprueba los tamaños. **Si falla, no cambia nada** y lo dice.
+2. Apaga «Enviar a la nube» y olvida todo lo enviado, para que la relectura no mande `etiqueta: null` encima de las etiquetas de la nube.
+3. Olvida el token y hasta dónde se había leído (el objetivo de pasos se queda).
+4. Borra los originales, quita la marca de dañada y crea una base vacía (versión 1).
+5. Vuelve a leer Health Connect.
+
+| Se conserva | Se pierde en la app |
+|---|---|
+| El fichero dañado, y la copia que se hizo al detectarlo | Las etiquetas puestas en este móvil |
+| `tareas_db` (tareas, hábitos y compra), sin tocar | Lo que Health Connect ya no entregue (conserva aproximadamente el último mes) |
+| Las copias de ejercicio guardadas y lo que esté en la nube | El estado de envío |
+
+La carpeta es la de las bases de salud dañadas, excluida de la copia de Android y del traspaso (no `bases_danadas/`, que sí se copia). Está en el almacenamiento propio de la app: **desinstalar la borra**.
+
+**Al volver a encender el envío** se manda todo lo releído, con `etiqueta: null` en las sesiones sin etiqueta: eso sustituiría las etiquetas que la nube tuviera de esas sesiones. Apagarlo solo evita que ocurra sin que tú lo decidas; si quieres conservarlas, vuelve a ponerlas en el móvil antes de encenderlo.
+
+**Verificado (27 dic 2026):** pruebas en el PC (copia única, dos usos, base nueva, reinicios, `tareas_db` intacta, fallo al copiar, base sana, confirmación) y emulador con una `salud_db` rota a propósito (aviso, cancelar, confirmar, fichero apartado idéntico, base nueva releída, envío apagado, `tareas_db` con los mismos recuentos y huellas). **Sin probar en el móvil real.** Tampoco se ha probado el fallo por falta de espacio en un dispositivo ni un corte a mitad.
 
 ---
 

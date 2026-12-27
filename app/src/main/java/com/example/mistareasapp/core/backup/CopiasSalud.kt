@@ -4,7 +4,9 @@ import android.content.Context
 import android.util.Log
 import com.example.mistareasapp.core.health.AlmacenEjercicio
 import com.example.mistareasapp.core.health.ImportadorEjercicio
+import com.example.mistareasapp.data.baseDanadaPendiente
 import com.example.mistareasapp.data.baseRecuperada
+import com.example.mistareasapp.data.carpetaDeDanadas
 import com.example.mistareasapp.data.health.NOMBRE_BASE_SALUD
 import com.example.mistareasapp.data.health.SaludDatabase
 import com.example.mistareasapp.data.health.TABLAS_SALUD
@@ -96,6 +98,40 @@ object CopiasSalud {
                 ResultadoImportacion.ERROR -> "No se ha podido restaurar: los datos siguen como estaban."
             }
         }
+
+    /**
+     * «Empezar de cero», solo con la base marcada como dañada y tras confirmarlo en pantalla: aparta
+     * el fichero dañado, deja el envío apagado y sin historial, olvida hasta dónde se había leído y
+     * crea una base vacía. No toca `tareas_db`. Devuelve por qué no se ha hecho, o null.
+     */
+    suspend fun empezarDeCero(
+        context: Context,
+        copias: File = carpetaDeDanadas(context, NOMBRE_BASE_SALUD)
+    ): String? = ImportadorEjercicio.cerrojo.withLock {
+        if (baseDanadaPendiente(context, NOMBRE_BASE_SALUD) == null) return "La base de ejercicio no está dañada."
+        val base = context.getDatabasePath(NOMBRE_BASE_SALUD)
+        SaludDatabase.cerrar()
+        val originales = try {
+            copiarParaApartar(base, copias)
+        } catch (e: Exception) {
+            Log.w("EJERCICIO", "No se pudo apartar la base: ${e.javaClass.simpleName}")
+            return "No se ha podido conservar el archivo dañado, así que no se ha cambiado nada. " +
+                "Comprueba que queda espacio libre y vuelve a intentarlo."
+        }
+        try {
+            // Antes de borrar nada: si se corta a medias, ni se envía ni queda un token antiguo
+            SincroEjercicio.apagarYOlvidar(context)
+            AlmacenEjercicio.de(context).releerTodo()
+            // Los auxiliares primero: un diario antiguo no puede quedarse junto a la base nueva
+            originales.asReversed().forEach { check(!it.exists() || it.delete()) }
+            baseRecuperada(context, NOMBRE_BASE_SALUD)
+            SaludDatabase.obtener(context).openHelper.writableDatabase
+            null
+        } catch (e: Exception) {
+            Log.w("EJERCICIO", "Empezar de cero falló: ${e.javaClass.simpleName}")
+            "No se ha podido empezar de cero (${e.javaClass.simpleName}). El archivo dañado está conservado."
+        }
+    }
 
     /** La actual, a la carpeta de copias. Si no hay base, no hay nada que perder. */
     private fun copiaPrevia(context: Context): File? {

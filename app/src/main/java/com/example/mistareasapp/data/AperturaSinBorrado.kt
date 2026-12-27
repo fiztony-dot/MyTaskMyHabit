@@ -15,14 +15,14 @@ import java.io.File
 // basta con `.openHelperFactory(AperturaSinBorrado(context))` al construirla.
 
 // Las de salud van aparte para poder excluirlas de la copia automática de Android
-private fun carpetaDeCopias(context: Context, nombreBase: String) = File(
+fun carpetaDeDanadas(context: Context, nombreBase: String) = File(
     context.getExternalFilesDir(null) ?: context.filesDir,
     if (nombreBase == "salud_db") "bases_danadas_salud" else "bases_danadas"
 )
 
 fun registrarBaseDanada(context: Context, nombreBase: String) {
     Log.e("BASE_DANADA", "Base dañada: $nombreBase. Se conserva y se guarda una copia")
-    runCatching { conservarDanada(context.getDatabasePath(nombreBase), context.filesDir, carpetaDeCopias(context, nombreBase)) }
+    runCatching { conservarDanada(context.getDatabasePath(nombreBase), context.filesDir, carpetaDeDanadas(context, nombreBase)) }
         .onFailure { Log.e("BASE_DANADA", "No se pudo registrar: ${it.javaClass.simpleName}") }
 }
 
