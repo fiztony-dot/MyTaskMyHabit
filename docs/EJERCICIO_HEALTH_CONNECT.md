@@ -250,6 +250,8 @@ Ejemplo inventado: sesión tipo 74, 20:00–20:30, 900 m, pulso medio 120, segme
 
 ## 5. Modelo de datos en Supabase (propuesta)
 
+Implementado en E2a; el contrato definitivo está en la sección 13.
+
 Fichero nuevo `server/migrations/014_ejercicio.sql`, idempotente y aplicado a mano en `clpowitmhoibiuszetpg`. Mismo patrón que `013_habitos.sql` [repo].
 
 Columnas comunes: `usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE`, `cliente_en`, `actualizado_en`, `eliminado_en`.
@@ -421,6 +423,166 @@ Tomadas por el usuario el 27 dic 2026.
 | 6 | Frecuencia en reposo | No calcularla si Zepp no la escribe |
 | 7 | Muestras de pulso | No se guardan: solo media y máxima |
 | 8 | Actividades habituales | Natación, fuerza, caminata, senderismo, running, pádel y spinning (tipos en 2.3) |
+
+---
+
+## 13. Contrato de la API (E2a)
+
+Implementado en `task-worker/src/ejercicio.js` sobre `server/migrations/014_ejercicio.sql`. Lo usan E2b (envío desde Android) y E3 (PWA). Los ejemplos son inventados.
+
+Común a los tres endpoints: `Authorization: Bearer <token>` (sin él, 401); el usuario sale solo del token; todas las respuestas llevan `Cache-Control: no-store`; los errores de petición son `{ "error": "…" }`; en los logs solo van códigos de estado.
+
+### 13.1 `GET /api/ejercicio/sesiones?desde=AAAA-MM-DD&hasta=AAAA-MM-DD&pagina=N`
+
+```json
+{ "sesiones": [ {
+    "origen": "com.huami.watch.hmwatchmanager",
+    "inicio": "2026-12-27T08:52:00Z", "fin": "2026-12-27T09:23:00Z",
+    "desfaseSeg": 3600, "fecha": "2026-12-27",
+    "tipo": 74, "titulo": null, "etiqueta": null,
+    "duracionSeg": 1860, "activoSeg": 1500,
+    "distanciaM": 900, "kcalActivas": 180, "kcalTotales": 210,
+    "fcMedia": 120, "fcMaxima": 150,
+    "segmentos": [ {"inicio": "2026-12-27T08:52:00Z", "fin": "2026-12-27T08:58:00Z", "tipo": 62, "repeticiones": null} ]
+} ], "hayMas": false }
+```
+
+### 13.2 `GET /api/ejercicio/diario?desde=&hasta=&pagina=`
+
+```json
+{ "pasos": [ {"fecha": "2026-12-27", "pasos": 3284, "distanciaM": 2400, "objetivo": 7000} ],
+  "fcReposo": [ {"fecha": "2026-12-27", "bpm": 58} ], "hayMas": false }
+```
+
+### 13.3 Reglas de lectura
+
+- `desde` y `hasta` son obligatorios e incluidos, y filtran por `fecha`, el día local calculado por Android. La PWA no convierte zonas horarias.
+- **Máximo 5 años por petición** (`hasta` ≤ `desde` + 5 años); más es un 400. Para «Todo» hay que pedir por tramos.
+- 500 filas por página; `pagina` empieza en 1 (si falta, es 1). En `diario`, cada lista pagina por separado con el mismo número y `hayMas` es cierto si queda algo en cualquiera de las dos.
+- Orden: sesiones por `inicio` (y `origen` si empatan); diario por `fecha`. Ascendente.
+- Un valor ausente es `null`, nunca 0. `segmentos` es siempre una lista, vacía si no hay.
+- Las filas eliminadas no se devuelven.
+- Los instantes salen en UTC con `Z`, con milisegundos solo si no son cero.
+
+### 13.4 `POST /api/ejercicio/cambios`
+
+Máximo 500 operaciones y 512 KB (413 si se supera).
+
+```json
+{ "ops": [
+  { "tipo": "pasos", "clienteEn": "2026-12-27T22:00:00Z", "eliminada": false,
+    "datos": {"fecha": "2026-12-27", "pasos": 3284, "distanciaM": 2400, "objetivo": 7000} },
+  { "tipo": "fcReposo", "clienteEn": "2026-12-27T22:00:00Z",
+    "datos": {"fecha": "2026-12-27", "bpm": 58} }
+] }
+```
+
+- `tipo`: `sesion`, `pasos` o `fcReposo`. `datos` usa los mismos nombres que los `GET`.
+- **La fila va completa**, también al eliminar: todos los campos presentes (a `null` si no hay valor, incluida `etiqueta`) y ninguno de más.
+- `eliminada` es opcional (`false`). Con `true` se marca la fila; si no existía, se crea ya marcada para que un envío antiguo no la resucite.
+- Claves: sesión `(origen, inicio)`; pasos y reposo `fecha`. Siempre dentro del usuario del token.
+- Un `clienteEn` más antiguo que el guardado se ignora. Con el mismo o posterior se aplica si algo cambia. Repetir un lote no cambia nada.
+- **La ausencia nunca borra.**
+
+Respuesta (200 aunque haya operaciones rechazadas):
+
+```json
+{ "aplicadas": 1, "ignoradas": 1, "rechazadas": [ {"indice": 2, "codigo": "campo_no_valido"} ] }
+```
+
+`ignoradas` son operaciones antiguas o repetidas: para la cola de E2b están entregadas.
+
+| Código | Motivo |
+|---|---|
+| `op_no_valida` | No es un objeto, le sobran claves, falta `datos` o `eliminada` no es booleano |
+| `tipo_no_valido` | `tipo` desconocido |
+| `cliente_en_no_valido` | `clienteEn` no es ISO 8601 con zona |
+| `cliente_en_futuro` | Más de 48 h por delante del servidor |
+| `campo_no_admitido` | Campo que no existe en ese tipo |
+| `falta_campo` | Fila incompleta |
+| `campo_no_valido` | Tipo o rango incorrecto |
+| 5 caracteres (p. ej. `23514`) | Código de error de Postgres |
+
+### 13.5 Límites de los campos
+
+| Campo | Admitido |
+|---|---|
+| `origen` | 1 a 200 caracteres: letras, números, `.`, `_`, `-` |
+| `inicio`, `fin` | ISO 8601 con zona, años 2000 a 2100; `fin` ≥ `inicio`. Se guardan con milisegundos |
+| `fecha` | `AAAA-MM-DD`, años 2000 a 2100 |
+| `desfaseSeg` | Entero entre -64800 y 64800 |
+| `tipo` (sesión y segmento) | Entero de 0 a 1000 |
+| `titulo` / `etiqueta` | Hasta 500 / 40 caracteres, o `null`; en blanco se guarda `null` |
+| `duracionSeg`, `activoSeg` | Enteros de 0 a 604800 (obligatorios) |
+| `distanciaM`, `kcalActivas`, `kcalTotales` | Números no negativos (con decimales, como en Android) o `null` |
+| `fcMedia`, `fcMaxima`, `bpm` | Enteros de 1 a 300; `bpm` obligatorio |
+| `pasos`, `objetivo` | Enteros de 0 a 1.000.000 o `null` |
+| `segmentos` | Hasta 1.000 (o `null`), cada uno con `inicio`, `fin`, `tipo` y `repeticiones` (entero o `null`) |
+
+### 13.6 Pendiente para E2b y E3
+
+- **E3:** el cliente de la PWA que había en desarrollo al cerrar E2a pedía desde `2000-01-01`; con el límite de 5 años recibiría un 400. Debe pedir por tramos.
+- **E2b:** en Android las etiquetas van en su tabla y `repeticiones` no admite nulos; al enviar hay que unir la etiqueta a la sesión y decidir si 0 repeticiones se manda como `null`.
+
+---
+
+## 14. Puesta en marcha de E2a (la hace el usuario)
+
+El orden importa: **primero el SQL, después el Worker**.
+
+### 14.1 Aplicar la migración
+
+1. Entra en Supabase y abre el proyecto. Comprueba que la dirección del navegador contiene `clpowitmhoibiuszetpg`. Si no, para.
+2. Abre **SQL Editor** → consulta nueva.
+3. Pega entero `server/migrations/014_ejercicio.sql` y pulsa **Run**.
+4. Debe terminar sin errores y devolver **4 filas** (3 tablas y la función), con `anon_puede = false`, `authenticated_puede = false` y `service_role_puede = true`. Si sale un error `014: …`, no se ha aplicado nada.
+
+El SQL no se ha ejecutado en ninguna base antes de entregarlo (no había PostgreSQL local). Si falla, no despliegues el Worker y pasa el mensaje de error.
+
+### 14.2 Desplegar el Worker
+
+Desde la carpeta `task-worker`, con el código commiteado:
+
+```powershell
+npx wrangler deploy
+```
+
+### 14.3 Comprobar la versión
+
+```powershell
+npx wrangler deployments status
+```
+
+Debe aparecer **una sola versión, al 100 %**, con la hora del despliegue. También se ve en Cloudflare → Workers & Pages → `mytaskmyhabit-worker` → Deployments.
+
+```powershell
+curl.exe -i "https://api.myafiappdomain.com/api/ejercicio/sesiones?desde=2026-12-01&hasta=2026-12-27"
+```
+
+Sin token debe responder **401** con `Cache-Control: no-store`. Un 404 significa que sigue la versión anterior.
+
+### 14.4 Consulta de comprobación (solo lectura)
+
+Devuelve estructura, permisos y recuentos, ningún dato de salud. Antes de E2b, `filas` debe ser 0.
+
+```sql
+SELECT c.relname AS tabla,
+       c.relrowsecurity AS rls,
+       (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) AS politicas,
+       has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS anon_puede,
+       has_table_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS authenticated_puede,
+       has_function_privilege('anon', 'public.ejercicio_aplicar_cambios(bigint, jsonb)', 'EXECUTE') AS anon_ejecuta,
+       CASE c.relname
+         WHEN 'ejercicio_sesiones'      THEN (SELECT count(*) FROM public.ejercicio_sesiones)
+         WHEN 'ejercicio_pasos_diarios' THEN (SELECT count(*) FROM public.ejercicio_pasos_diarios)
+         WHEN 'ejercicio_fc_reposo'     THEN (SELECT count(*) FROM public.ejercicio_fc_reposo)
+       END AS filas
+  FROM pg_class c
+ WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname LIKE 'ejercicio%'
+ ORDER BY 1;
+```
+
+Esperado: 3 filas con `rls = true`, `politicas = 0` y las tres columnas `anon_…`/`authenticated_…` a `false`.
 
 ---
 

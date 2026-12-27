@@ -53,6 +53,9 @@ El envío usa Cloudflare Email Sending mediante el binding `EMAIL` (`[[send_emai
 | GET    | `/api/habitos/definiciones`   | handleHabitos            | Sí   |
 | GET    | `/api/habitos/registros`      | handleHabitos            | Sí   |
 | POST   | `/api/habitos/cambios`        | handleHabitos            | Sí   |
+| GET    | `/api/ejercicio/sesiones`     | handleEjercicio          | Sí   |
+| GET    | `/api/ejercicio/diario`       | handleEjercicio          | Sí   |
+| POST   | `/api/ejercicio/cambios`      | handleEjercicio          | Sí   |
 | POST   | `/auth/login`                 | handleLogin              | No   |
 | GET    | `/auth/me`                    | handleMe                 | Sí   |
 | POST   | `/webhooks/email`             | handleWebhookEmail       | Secret |

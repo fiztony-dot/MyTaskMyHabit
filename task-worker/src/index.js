@@ -1,4 +1,5 @@
 import { handleHabitos } from './habitos.js'
+import { handleEjercicio } from './ejercicio.js'
 import bcrypt from 'bcryptjs'
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -2024,11 +2025,16 @@ async function dispatch(request, env, ctx) {
     }
   }
 
-  // Lugares
+  if (pathname.startsWith('/api/ejercicio/')) {
+    return handleEjercicio(request, env, { json, requireAuth, resolveUser, supabaseRequest })
+  }
+
+  // Hábitos
   if (pathname.startsWith('/api/habitos/')) {
     return handleHabitos(request, env, { json, requireAuth, resolveUser, supabaseRequest })
   }
 
+  // Lugares
   if (pathname === '/api/lugares/buscar' && method === 'GET') return handleBuscarLugar(request, env)
   if (pathname === '/api/lugares') {
     if (method === 'GET')  return handleGetLugares(request, env)
