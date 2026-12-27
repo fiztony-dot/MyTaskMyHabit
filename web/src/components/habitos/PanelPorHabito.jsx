@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-import { unidadPeriodo } from '../../lib/habitos/calculo'
-import { mensualPorHabito, ordenarPorHabito } from '../../lib/habitos/estadisticas'
+import { mensualPorHabito, ordenarPorHabito, textoMes } from '../../lib/habitos/estadisticas'
 import { formatear } from '../../lib/habitos/fechas'
 import Barras from './Barras'
 import EnlaceHabito from './EnlaceHabito'
@@ -8,13 +7,6 @@ import VerDatos from './VerDatos'
 import { tanto } from './comun'
 
 const mesYAnio = (f) => formatear(f, { month: 'short', year: 'numeric' }).replace('.', '')
-
-/** «mar 2026: 12 de 31 días · 39 %». Los números son los periodos del mes cumplidos al 100 %. */
-function textoMes(h, m) {
-  const mes = `${mesYAnio(m.inicio)}${m.enCurso ? ' (en curso)' : ''}`
-  if (m.valor == null) return `${mes}: sin datos`
-  return `${mes}: ${m.cumplidos} de ${m.total} ${unidadPeriodo(h.frecuencia, m.total)} · ${Math.round(m.valor * 100)} %`
-}
 
 function Tarjeta({ h, color, rango }) {
   return (

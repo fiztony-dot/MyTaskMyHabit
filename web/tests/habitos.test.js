@@ -641,3 +641,31 @@ test('mensual por hábito: orden por categoría y «peor primero» estable, sin 
   assert.deepEqual(ids(peor).sort(), [1, 2, 3, 4, 5])
   assert.ok(peor[0].habitos.every((h, i, l) => i === 0 || l[i - 1].pct <= h.pct))
 })
+
+test('mensual por hábito: «peor primero» deja al final los hábitos sin periodos cerrados', () => {
+  const lista = [
+    { id: 1, pct: 0, sinDatos: true }, { id: 2, pct: 0.9, sinDatos: false },
+    { id: 3, pct: 0, sinDatos: false }, { id: 4, pct: 0, sinDatos: true },
+  ]
+  assert.deepEqual(e.ordenarPorHabito(lista, [], 'peor')[0].habitos.map((h) => h.id), [3, 2, 1, 4])
+  // Con datos reales: un hábito dado de alta hoy no tiene ningún periodo cerrado
+  const nuevo = analizado(habito({ id: 9, fecha_inicio: HOY_MH }), [], DESDE_MH, HOY_MH)
+  const datos = e.mensualPorHabito([nuevo, ...datosMensuales()], DESDE_MH, HOY_MH)
+  assert.equal(e.ordenarPorHabito(datos, [], 'peor')[0].habitos.at(-1).id, 9)
+})
+
+test('mensual por hábito: por cantidad, la lectura da lo sumado frente al objetivo del periodo', () => {
+  const de = (extra, registros) => e.mensualPorHabito([analizado(
+    habito({ tipo_objetivo: 'CUANTITATIVO', tipo_medicion: 'PROPORCIONAL', unidad: 'páginas', ...extra }),
+    registros, '2026-09-01', '2026-09-12')], '2026-09-01', '2026-09-12')[0]
+  const diario = de({ objetivo_valor: 10 }, [cantidad('2026-09-01', 4), cantidad('2026-09-02', 25)])
+  assert.deepEqual([diario.meses[0].cantidad, diario.meses[0].objetivo], [29, 110])
+  assert.match(e.textoMes(diario, diario.meses[0]), /^sept? 2026 \(en curso\): 29 de 110 páginas · 13 %$/)
+  // Semanal: el objetivo es el de las semanas cerradas, no el de los días
+  const semanal = de({ frecuencia: 'SEMANAL', objetivo_valor: 20, unidad: null }, [cantidad('2026-09-02', 7.5)])
+  assert.match(e.textoMes(semanal, semanal.meses[0]), /: 7,5 de 20 · 38 %$/)
+  // Los demás siguen contando periodos, y un mes sin datos lo dice
+  const veces = e.mensualPorHabito(datosMensuales(), DESDE_MH, HOY_MH)
+  assert.match(e.textoMes(veces[0], veces[0].meses[0]), /: \d+ de \d+ días · \d+ %$/)
+  assert.match(e.textoMes(veces[1], veces[1].meses[0]), /: sin datos$/)
+})

@@ -2,9 +2,10 @@
 // lo que devuelve analizar(); las cifras salen de las reglas de calculo.js.
 import {
   aplicaEn, enTantoPorCiento, estaPausada, estadoDia, evolucion, periodoActual, periodosCerrados,
-  porcentaje, porcentajeGeneral, porcentajeLimite,
+  porcentaje, porcentajeGeneral, porcentajeLimite, unidadPeriodo,
 } from './calculo.js'
-import { diasEntre, inicioMes, lunes, maxF, minF, rango, sumarDias, sumarMeses, finMes } from './fechas.js'
+import { diasEntre, inicioMes, lunes, maxF, minF, rango, sumarDias, sumarMeses, finMes, formatear } from './fechas.js'
+import { numero } from './textos.js'
 
 export const DIAS_TENDENCIA = 30
 export const DIAS_ANTERIORES = 90
@@ -206,6 +207,21 @@ export function resumenPausas(datos, desde, hoy) {
 
 // ── Cumplimiento mensual por hábito ─────────────────────────────────────────
 
+const mesYAnio = (f) => formatear(f, { month: 'short', year: 'numeric' }).replace('.', '')
+
+/**
+ * Lectura de una barra: «mar 2026: 12 de 31 días · 39 %» (periodos del mes cumplidos al 100 %) o, por
+ * cantidad, «mar 2026: 120 de 150 páginas · 80 %» (lo sumado frente a los objetivos de esos periodos).
+ */
+export function textoMes(h, m) {
+  const mes = `${mesYAnio(m.inicio)}${m.enCurso ? ' (en curso)' : ''}`
+  if (m.valor == null) return `${mes}: sin datos`
+  const cifras = h.porCantidad
+    ? `${numero(m.cantidad)} de ${numero(m.objetivo)}${h.unidad ? ` ${h.unidad}` : ''}`
+    : `${m.cumplidos} de ${m.total} ${unidadPeriodo(h.frecuencia, m.total)}`
+  return `${mes}: ${cifras} · ${Math.round(m.valor * 100)} %`
+}
+
 /**
  * Cumplimiento del rango y de cada mes de cada hábito: los mismos periodos y la misma media mensual
  * que el panel por categoría. Un mes sin periodos cerrados (antes del alta o en pausa) queda en null.
@@ -221,6 +237,8 @@ export function mensualPorHabito(datos, desde, hoy) {
       frecuencia: d.habito.frecuencia,
       categoriaId: d.habito.categoria_id,
       pausado: !!d.habito.pausado,
+      porCantidad: d.habito.tipo_objetivo === 'CUANTITATIVO',
+      unidad: d.habito.unidad ?? null,
       pct: d.pct,
       sinDatos: d.periodos.length === 0,
       meses: meses.map((inicio) => {
@@ -230,6 +248,9 @@ export function mensualPorHabito(datos, desde, hoy) {
           valor: valores.get(inicio) ?? null,
           cumplidos: periodos.filter((p) => p.cumplido).length,
           total: periodos.length,
+          // Lo sumado y los objetivos de los mismos periodos, para los hábitos por cantidad
+          cantidad: periodos.reduce((t, p) => t + p.progreso, 0),
+          objetivo: periodos.reduce((t, p) => t + p.objetivo, 0),
           enCurso: inicio === inicioMes(hoy),
         }
       }),
@@ -239,10 +260,10 @@ export function mensualPorHabito(datos, desde, hoy) {
 
 /**
  * Las tarjetas en grupos: uno por categoría con hábitos o, con «peor», uno solo de menor a mayor
- * cumplimiento. Los empates conservan el orden de llegada.
+ * cumplimiento, con los que no tienen periodos cerrados al final. Los empates conservan el orden de llegada.
  */
 export function ordenarPorHabito(lista, categorias, orden) {
-  if (orden === 'peor') return [{ id: 'peor', nombre: null, habitos: [...lista].sort((a, b) => a.pct - b.pct) }]
+  if (orden === 'peor') return [{ id: 'peor', nombre: null, habitos: [...lista].sort((a, b) => !!a.sinDatos - !!b.sinDatos || a.pct - b.pct) }]
   const conocidas = new Set(categorias.map((c) => c.id))
   return [...categorias, { id: null, nombre: 'Sin categoría' }]
     .map((c) => ({
