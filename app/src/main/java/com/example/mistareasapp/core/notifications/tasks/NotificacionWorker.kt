@@ -1,38 +1,41 @@
 package com.example.mistareasapp.core.notifications.tasks
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.work.*
+import com.example.mistareasapp.data.tasks.Prioridad
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
  * Worker que muestra notificaciones de tareas.
- * Ya no consulta Room (tareas migradas a API). La validación de si la tarea
- * sigue pendiente se hace al programar la notificación (TareasApiViewModel).
+ * No está conectado al AlarmManager — se conserva como fallback para uso futuro.
+ * El canal se gestiona en TareasNotificationChannel; no crear ni borrar aquí.
  */
 class NotificacionWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
-        val idTarea = inputData.getInt("id_tarea", -1)
-        val titulo = inputData.getString("titulo") ?: "Tarea pendiente"
-        val tipo = inputData.getString("tipo") ?: ""
+        val idTarea  = inputData.getInt("id_tarea", -1)
+        val titulo   = inputData.getString("titulo") ?: "Tarea pendiente"
+        val tipo     = inputData.getString("tipo") ?: "principal"
         val intervalo = inputData.getLong("intervalo", 0L)
+        val descripcion = inputData.getString("descripcion")
+        val fechaLimite = inputData.getString("fecha_limite")
+            ?.let { try { LocalDate.parse(it) } catch (_: Exception) { null } }
+        val horaLimite = inputData.getString("hora_limite")
+            ?.let { try { LocalTime.parse(it) } catch (_: Exception) { null } }
 
-        // Mostrar la notificación directamente
-        mostrarNotificacion(titulo, idTarea, tipo)
+        mostrarNotificacion(idTarea, titulo, fechaLimite, horaLimite, descripcion, tipo)
 
-        // Reprogramación automática para repeticiones
         if (tipo == "repeticion" && intervalo > 0) {
             val proximaRequest = OneTimeWorkRequestBuilder<NotificacionWorker>()
                 .setInitialDelay(intervalo, TimeUnit.MILLISECONDS)
                 .setInputData(inputData)
                 .addTag("notif_${idTarea}_repeticion")
                 .build()
-
             WorkManager.getInstance(applicationContext).enqueueUniqueWork(
                 "notif_${idTarea}_repeticion",
                 ExistingWorkPolicy.REPLACE,
@@ -44,23 +47,22 @@ class NotificacionWorker(context: Context, params: WorkerParameters) : Worker(co
         return Result.success()
     }
 
-    private fun mostrarNotificacion(titulo: String, idTarea: Int, tipo: String) {
-        val channelId = "tareas_canal"
-        val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Recordatorios", NotificationManager.IMPORTANCE_HIGH)
-            notificationManager.createNotificationChannel(channel)
-        }
-
-        val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Recordatorio de Tarea")
-            .setContentText(titulo)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setAutoCancel(true)
-            .build()
-
-        notificationManager.notify(idTarea + tipo.hashCode(), notification)
+    private fun mostrarNotificacion(
+        idTarea: Int,
+        titulo: String,
+        fechaLimite: LocalDate?,
+        horaLimite: LocalTime?,
+        descripcion: String?,
+        tipo: String
+    ) {
+        val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notifId = idTarea * 10
+        val baseMs = fechaLimite?.atTime(horaLimite ?: LocalTime.of(9, 0))
+            ?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
+        val paso = PasoAviso(0, baseMs, FaseAviso.INICIAL, 0, 0)
+        val notificacion = TareasNotificationChannel.construirNotificacion(
+            applicationContext, idTarea, titulo, fechaLimite, horaLimite, descripcion, paso, Prioridad.MEDIA, baseMs
+        )
+        nm.notify(notifId, notificacion)
     }
 }

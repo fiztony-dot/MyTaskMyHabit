@@ -8,7 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mistareasapp.core.network.TareasApiRepository
+import com.example.mistareasapp.core.notifications.tasks.ConciliadorAlarmas
+import com.example.mistareasapp.core.notifications.tasks.NotificationCache
 import com.example.mistareasapp.core.notifications.tasks.NotificationHelper
+import com.example.mistareasapp.core.tasks.LogicaCompletarTarea
+import com.example.mistareasapp.core.tasks.TareasRefreshSignal
 import com.example.mistareasapp.data.tasks.Categoria
 import com.example.mistareasapp.data.tasks.Prioridad
 import com.example.mistareasapp.data.tasks.Tarea
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /**
  * ViewModel para Tareas que usa la API REST en lugar de Room.
@@ -121,6 +126,12 @@ class TareasViewModel : ViewModel() {
 
     init {
         cargarDatos()
+        // Recargar lista cuando CompletarTareaWorker o cualquier acción señaliza un cambio
+        viewModelScope.launch {
+            TareasRefreshSignal.signal.collect {
+                recargarEnSilencio()
+            }
+        }
     }
 
     fun cargarDatos() {
@@ -155,6 +166,21 @@ class TareasViewModel : ViewModel() {
     }
 
     fun refrescarDatos() = cargarDatos()
+
+    /** Recarga los datos sin activar el indicador de carga a pantalla completa. */
+    fun recargarEnSilencio() {
+        viewModelScope.launch {
+            try {
+                val categorias = TareasApiRepository.obtenerCategorias()
+                _categorias.value = categorias
+                TareasApiRepository.actualizarMapaCategorias(categorias)
+                _tareas.value = TareasApiRepository.obtenerTodas()
+                _errorRed.value = null
+            } catch (e: Exception) {
+                Log.e("TareasApiVM", "Error en recarga silenciosa: ${e.message}")
+            }
+        }
+    }
 
     fun limpiarError() { _errorRed.value = null }
 
@@ -234,42 +260,11 @@ class TareasViewModel : ViewModel() {
     fun completarTarea(tarea: Tarea, context: Context) {
         viewModelScope.launch {
             try {
-                TareasApiRepository.completar(tarea, true)
-                NotificationHelper.cancelarNotificacion(context, tarea.id)
-
-                // Lógica de repetición (igual que el VM original)
-                if (tarea.repeticion != "Sin repetición" && tarea.fechaLimite != null) {
-                    val nuevaFecha = cuandoSeraLaSiguiente(tarea.fechaLimite, tarea.repeticion)
-                    val nuevoContador = tarea.repeticionContador + 1
-                    val limiteVecesAlcanzado = tarea.repeticionVeces != null && nuevoContador >= tarea.repeticionVeces
-                    val limiteFinAlcanzado = tarea.repeticionFin != null && !nuevaFecha.isBefore(tarea.repeticionFin)
-                    if (!limiteVecesAlcanzado && !limiteFinAlcanzado) {
-                        val nuevaTarea = tarea.copy(
-                            id = 0,
-                            estaCompletada = false,
-                            fechaLimite = nuevaFecha,
-                            fechaCreacion = System.currentTimeMillis(),
-                            repeticionContador = nuevoContador
-                        )
-                        TareasApiRepository.insertar(nuevaTarea)
-                    }
-                }
+                LogicaCompletarTarea.completar(tarea, context)
                 cargarDatos()
             } catch (e: Exception) {
                 _errorRed.value = "Error al completar: ${e.message}"
             }
-        }
-    }
-
-    private fun cuandoSeraLaSiguiente(fechaActual: LocalDate, repeticion: String): LocalDate {
-        return when (repeticion) {
-            "Una vez al día" -> fechaActual.plusDays(1)
-            "Una vez a la semana" -> fechaActual.plusWeeks(1)
-            "Una vez al mes" -> fechaActual.plusMonths(1)
-            "Una vez al año" -> fechaActual.plusYears(1)
-            "Cada domingo" -> fechaActual.plusWeeks(1)
-            "Día 1 de cada mes" -> fechaActual.plusMonths(1).withDayOfMonth(1)
-            else -> fechaActual
         }
     }
 
@@ -352,6 +347,14 @@ class TareasViewModel : ViewModel() {
             } catch (e: Exception) {
                 _mensajeConfirmacion.emit("Error al guardar: ${e.message}")
             }
+        }
+    }
+
+    fun reconciliarAlarmas(context: Context) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val tareas = _tareas.value
+            if (tareas.isEmpty()) return@launch
+            ConciliadorAlarmas.conciliarConLista(context, tareas)
         }
     }
 

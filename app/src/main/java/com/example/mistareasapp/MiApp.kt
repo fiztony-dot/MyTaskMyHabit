@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.DpOffset
 
 // --- 7. Jetpack Compose: Runtime y Estado ---
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.mistareasapp.core.ai.crearSpeechLauncher
 import com.example.mistareasapp.core.network.AuthManager
 
@@ -73,8 +76,10 @@ import com.example.mistareasapp.ui.screens.tasks.PantallaGestionCategorias
 import com.example.mistareasapp.ui.screens.tasks.PantallaListaTareas
 import com.example.mistareasapp.ui.theme.MisTareasAppTheme
 import com.example.mistareasapp.viewmodel.Tasks.TareasViewModel
-import com.example.mistareasapp.core.notifications.tasks.NotificationHelper
 import com.example.mistareasapp.core.notifications.habits.HabitoAlertaNavigation
+import com.example.mistareasapp.core.notifications.tasks.TareaNavigacion
+import com.example.mistareasapp.ui.components.tasks.MiuiGuiaDialog
+import com.example.mistareasapp.ui.components.tasks.MiuiPrefs
 import com.example.mistareasapp.ui.components.tasks.AccionesTopBarTareas
 import com.example.mistareasapp.ui.navigation.BarraNavegacion
 import com.example.mistareasapp.ui.navigation.BarraNavegacionHabitos
@@ -129,6 +134,9 @@ fun MisTareasApp() {
         HabitoAlertaNavigation.consume()?.let { habitoId ->
             navController.navigate("editar_habito/$habitoId")
         }
+        TareaNavigacion.consume()?.let { tareaId ->
+            navController.navigate(Rutas.PantallaEditarTarea.crearRuta(tareaId))
+        }
     }
     val listaTareas by viewModel.listaTareas.collectAsState(initial = emptyList())
     val filtroActual by viewModel.categoriaSeleccionada.collectAsState()
@@ -153,6 +161,14 @@ fun MisTareasApp() {
     ) { isGranted ->
         if (!isGranted) {
             Toast.makeText(context, "Debes activar las notificaciones en Ajustes", Toast.LENGTH_LONG).show()
+            try {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            } catch (_: Exception) { }
         }
     }
 
@@ -160,6 +176,39 @@ fun MisTareasApp() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permisoLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    // Diálogo de ajustes MIUI — mostrar una sola vez en Xiaomi/Redmi/Poco
+    var mostrarGuiaMiui by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (MiuiPrefs.esMiui() && !MiuiPrefs.yaSeHaMostrado(context)) {
+            mostrarGuiaMiui = true
+        }
+    }
+    if (mostrarGuiaMiui) {
+        MiuiGuiaDialog(onDismiss = {
+            mostrarGuiaMiui = false
+            MiuiPrefs.marcarMostrado(context)
+        })
+    }
+
+    // Concilia alarmas cada vez que la lista se actualiza (cubre cambios desde la PWA o por voz)
+    LaunchedEffect(listaTareas) {
+        if (listaTareas.isNotEmpty()) {
+            viewModel.reconciliarAlarmas(context)
+        }
+    }
+
+    // Recarga silenciosa cada vez que la app vuelve a primer plano (sin parpadeo ni indicador de carga)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.recargarEnSilencio()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // --- 3B. BACKUP Y RESTORE (módulo específico) ---
