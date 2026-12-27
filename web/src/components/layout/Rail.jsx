@@ -1,10 +1,17 @@
+import { useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../hooks/useAuth'
+import Icono from './Icono'
+import { MODULOS } from './modulos'
+import '../../styles/marco.css'
 import '../../styles/rail.css'
 
-const THEME_ICON  = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
+const THEME_ICON  = { auto: 'temaAuto', light: 'temaClaro', dark: 'temaOscuro' }
 const THEME_LABEL = { auto: 'Tema automático', light: 'Tema claro', dark: 'Tema oscuro' }
+
+// Cada página monta su barra: con teclado, el foco vuelve al módulo que se acaba de abrir
+let enfocarActivo = false
 
 export default function Rail({ onMenuOpen }) {
   const navigate = useNavigate()
@@ -12,63 +19,38 @@ export default function Rail({ onMenuOpen }) {
   const { pref, cyclePref } = useTheme()
   const { logout } = useAuth()
 
-  const isTravel = location.pathname.startsWith('/travel')
-  const esHabitos = location.pathname.startsWith('/habitos')
-  const esEjercicio = location.pathname.startsWith('/ejercicio')
-  const appActiva = isTravel ? 'travel' : esHabitos ? 'habitos' : esEjercicio ? 'ejercicio' : 'task'
+  // Lo que no es Viajes, Hábitos ni Ejercicio cuelga de Tareas
+  const activo = MODULOS.slice(1).find((m) => location.pathname.startsWith(m.ruta)) ?? MODULOS[0]
 
-  function switchApp(app) {
-    try { localStorage.setItem('mtmh_app', app) } catch {}
-    navigate({ task: '/tareas', travel: '/travel', habitos: '/habitos', ejercicio: '/ejercicio' }[app])
+  const botonActivo = useRef(null)
+  useEffect(() => {
+    if (!enfocarActivo) return
+    enfocarActivo = false
+    botonActivo.current?.focus()
+  }, [activo])
+
+  function switchApp(m, conTeclado) {
+    enfocarActivo = conTeclado && m !== activo
+    try { localStorage.setItem('mtmh_app', m.app) } catch {}
+    navigate(m.ruta)
   }
 
   return (
-    <nav className="app-rail" aria-label="Selector de aplicación">
-      {/* ── Apps ── */}
+    <nav className="app-rail" aria-label="Módulos">
+      {/* ── Módulos ── */}
       <div className="rail-apps">
-        <button
-          className={`rail-app-btn${appActiva === 'task' ? ' activo' : ''}`}
-          onClick={() => switchApp('task')}
-          aria-label="MyTask"
-          aria-current={appActiva === 'task' ? 'true' : undefined}
-          title="MyTask — Tareas"
-        >
-          <span className="material-icons" aria-hidden="true">checklist</span>
-          <span className="rail-app-label">Task</span>
-        </button>
-
-        <button
-          className={`rail-app-btn${appActiva === 'travel' ? ' activo' : ''}`}
-          onClick={() => switchApp('travel')}
-          aria-label="MyTravel"
-          aria-current={appActiva === 'travel' ? 'true' : undefined}
-          title="MyTravel — Mis lugares"
-        >
-          <span className="material-icons" aria-hidden="true">public</span>
-          <span className="rail-app-label">Travel</span>
-        </button>
-
-        <button
-          className={`rail-app-btn${appActiva === 'habitos' ? ' activo' : ''}`}
-          onClick={() => switchApp('habitos')}
-          aria-label="MyHabit"
-          aria-current={appActiva === 'habitos' ? 'true' : undefined}
-          title="MyHabit — Hábitos"
-        >
-          <span className="material-icons" aria-hidden="true">repeat</span>
-          <span className="rail-app-label">Habit</span>
-        </button>
-
-        <button
-          className={`rail-app-btn rail-app-btn--largo${appActiva === 'ejercicio' ? ' activo' : ''}`}
-          onClick={() => switchApp('ejercicio')}
-          aria-label="Ejercicio"
-          aria-current={appActiva === 'ejercicio' ? 'true' : undefined}
-          title="Ejercicio — Entrenamientos"
-        >
-          <span className="material-icons" aria-hidden="true">fitness_center</span>
-          <span className="rail-app-label">Ejercicio</span>
-        </button>
+        {MODULOS.map((m) => (
+          <button
+            key={m.clave}
+            className={`rail-app-btn${activo === m ? ' activo' : ''}`}
+            ref={activo === m ? botonActivo : undefined}
+            onClick={(e) => switchApp(m, e.detail === 0)}
+            aria-current={activo === m ? 'page' : undefined}
+          >
+            <Icono nombre={m.clave} tam={30} />
+            <span className="rail-app-label">{m.nombre}</span>
+          </button>
+        ))}
       </div>
 
       {/* ── Menú (solo móvil, en la barra inferior) ── */}
@@ -82,30 +64,15 @@ export default function Rail({ onMenuOpen }) {
       </button>
 
       {/* ── Controles globales (solo escritorio) ── */}
-      <div className="rail-global" aria-label="Controles globales">
-        <button
-          className="rail-global-btn"
-          onClick={cyclePref}
-          aria-label={THEME_LABEL[pref]}
-          title={THEME_LABEL[pref]}
-        >
-          <span className="material-icons" aria-hidden="true">{THEME_ICON[pref]}</span>
+      <div className="rail-global" role="group" aria-label="Controles globales">
+        <button className="rail-global-btn" onClick={cyclePref} aria-label={THEME_LABEL[pref]} title="Tema">
+          <Icono nombre={THEME_ICON[pref]} />
         </button>
-        <button
-          className="rail-global-btn"
-          onClick={() => navigate('/cambiar-password')}
-          aria-label="Cambiar contraseña"
-          title="Cambiar contraseña"
-        >
-          <span className="material-icons" aria-hidden="true">lock_reset</span>
+        <button className="rail-global-btn" onClick={() => navigate('/cambiar-password')} aria-label="Cambiar contraseña" title="Cambiar contraseña">
+          <Icono nombre="contrasena" />
         </button>
-        <button
-          className="rail-global-btn"
-          onClick={logout}
-          aria-label="Cerrar sesión"
-          title="Cerrar sesión"
-        >
-          <span className="material-icons" aria-hidden="true">exit_to_app</span>
+        <button className="rail-global-btn" onClick={logout} aria-label="Cerrar sesión" title="Salir">
+          <Icono nombre="salir" />
         </button>
       </div>
     </nav>

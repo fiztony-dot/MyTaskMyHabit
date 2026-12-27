@@ -72,8 +72,6 @@
   --mapa-borde:            #FFFFFF;
 
   /* Rail de navegación de apps */
-  --rail-bg:               #312E81;
-  --rail-icono:            rgba(255, 255, 255, 0.70);
 
   /* Espaciado */
   --sp-1:  4px;
@@ -166,8 +164,6 @@
     --mapa-ciudad:           #FB923C;
     --mapa-borde:            #1B1D27;
 
-    --rail-bg:               #161830;
-    --rail-icono:            rgba(232, 233, 245, 0.65);
 
     --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary);
   }
@@ -231,8 +227,6 @@
   --mapa-ciudad:           #FB923C;
   --mapa-borde:            #1B1D27;
 
-  --rail-bg:               #161830;
-  --rail-icono:            rgba(232, 233, 245, 0.65);
 
   --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary);
 }

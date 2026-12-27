@@ -25,6 +25,11 @@
   --rd-dep-otro3: #4A6B52;
 
   /* Hábitos */
+  /* Marco */
+  --rd-rail: #EFEBE2;
+  --rd-rail-hover: #E6E1D5;
+  --rd-activo: #F4DDD2;
+
   --rd-cat-aprendizaje: #2B6CB0;
   --rd-cat-salud: #8A4F9E;
   --rd-cat-bienestar: #1F8A6A;
@@ -63,6 +68,7 @@
 /* Tema oscuro: los mismos papeles, invertidos */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --rd-rail: #1D1F23; --rd-rail-hover: #2C2E34; --rd-activo: #3D2A23;
     --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
     --rd-tinta: #F1EEE7; --rd-apagado: #ABA79D; --rd-linea: #3A3C42; --rd-trazo: #6E6A61; --rd-acento-texto: #FF8A63;
     --rd-dep-nat: #6FA8E8; --rd-dep-fue: #E07070; --rd-dep-pad: #A9C95A; --rd-dep-sen: #E3A93F;
@@ -70,7 +76,8 @@
   }
 }
 :root[data-theme="dark"] {
-  --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
+  --rd-rail: #1D1F23; --rd-rail-hover: #2C2E34; --rd-activo: #3D2A23;
+    --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
   --rd-tinta: #F1EEE7; --rd-apagado: #ABA79D; --rd-linea: #3A3C42; --rd-trazo: #6E6A61; --rd-acento-texto: #FF8A63;
   --rd-dep-nat: #6FA8E8; --rd-dep-fue: #E07070; --rd-dep-pad: #A9C95A; --rd-dep-sen: #E3A93F;
   --rd-dep-spi: #4FC2C2; --rd-dep-lib: #AEB3BC; --rd-dep-otro1: #AC9BD8; --rd-dep-otro2: #D8906A; --rd-dep-otro3: #8FB89A;

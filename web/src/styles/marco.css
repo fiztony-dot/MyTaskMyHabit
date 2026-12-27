@@ -1,0 +1,52 @@
+/* Marco común: cabecera de módulo y contenedor de página. La barra lateral está en rail.css. */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/newsreader/latin-400.css';
+@import '@fontsource/newsreader/latin-500.css';
+@import './tokens-rediseno.css';
+
+.cm-hoja { width: 100%; max-width: 1600px; margin: 0 auto; padding: 24px 40px 0; }
+
+.cm { display: flex; align-items: center; gap: 18px; min-height: 103px; padding-bottom: 18px; border-bottom: 1px solid var(--rd-linea); color: var(--rd-tinta); font: 400 14px/1.45 var(--rd-sans); }
+.cm-icono { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 14px; background: var(--rd-tinta); color: var(--rd-papel); }
+.cm-texto { flex: none; }
+.cm .cm-sobre { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--rd-acento-texto); line-height: 1.3; }
+.cm .cm-nombre { margin: 0; font: 500 38px/1.1 var(--rd-serif); color: var(--rd-tinta); }
+.cm .cm-subtitulo { margin: 2px 0 0; font-size: 14px; color: var(--rd-apagado); white-space: nowrap; }
+/* Si no caben en una línea, los controles se parten en dos sin cambiar el alto de la cabecera */
+.cm-controles { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; }
+.cm-botones { display: inline-flex; gap: 6px; }
+.cm .cm-texto-control { color: var(--rd-apagado); font-size: 13px; }
+.cm .cm-boton { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--rd-linea); border-radius: 8px; background: var(--rd-superficie); color: var(--rd-tinta); cursor: pointer; }
+.cm .cm-boton:hover, .cm .cm-boton.activo { background: var(--rd-hundido); }
+.cm .cm-boton:disabled { opacity: .4; cursor: default; }
+.cm .cm-boton .material-icons { font-size: 20px; }
+.cm .cm-boton:focus-visible { outline: 2px solid var(--rd-acento); outline-offset: 2px; box-shadow: none; }
+
+/* Tareas: la cabecera arriba y, debajo, la barra secundaria y la lista dentro del mismo contenedor */
+.app-columna { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; background: var(--rd-papel); }
+.app-cabecera { flex: none; overflow: hidden; scrollbar-gutter: stable; position: relative; z-index: 30; }
+.app-cabecera:has(.orden-menu) { overflow: visible; margin-right: 15px; }
+.app-fila { flex: 1; min-height: 0; display: flex; width: 100%; max-width: 1600px; margin: 0 auto; padding: 0 40px; }
+
+/* Tareas y Viajes: mismo papel y mismo hueco de barra de desplazamiento que Ejercicio y Hábitos */
+.app-layout:has(.cm) .app-panel { height: auto; background: var(--rd-papel); }
+.app-layout:has(.lugares-page .cm) .app-panel { height: 100vh; overflow: hidden; scrollbar-gutter: stable; }
+.app-layout:has(.cm) .panel-sticky { background: var(--rd-papel); }
+.app-layout:has(.cm) .lugares-sticky { background: var(--rd-papel); }
+.app-layout:has(.cm) .lugares-page { width: 100%; max-width: 1600px; margin: 0 auto; padding: 24px 40px 0; background: var(--rd-papel); }
+
+/* La barra secundaria ya no repite el nombre del módulo */
+@media (min-width: 768px) {
+  .app-fila .app-sidebar { height: auto; }
+  .app-layout:has(.cm) .app-sidebar .sidebar-header { --color-header-bg: var(--color-surface); --color-header-fg: var(--color-text-muted); --color-header-fg-full: var(--color-text); --color-header-hover: var(--color-surface-2); justify-content: flex-end; height: 40px; }
+  .app-layout:has(.cm) .app-sidebar .sidebar-logo { visibility: hidden; }
+}
+
+/* Buscador de Tareas, fuera ya de la barra morada */
+.app-layout:has(.cm) .t-search-bar { background: var(--rd-papel); padding: 10px 12px 0; }
+.app-layout:has(.cm) .t-search-input { border: 1px solid var(--rd-trazo); background: var(--rd-superficie); color: var(--rd-tinta); }
+.app-layout:has(.cm) .t-search-input::placeholder { color: var(--rd-apagado); }
+.app-layout:has(.cm) .t-search-input:focus { outline: 2px solid var(--rd-acento); outline-offset: 1px; background: var(--rd-superficie); }
+.app-layout:has(.cm) .t-search-clear, .app-layout:has(.cm) .t-search-clear:hover { color: var(--rd-apagado); }

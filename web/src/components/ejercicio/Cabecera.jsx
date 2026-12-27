@@ -1,18 +1,16 @@
 import { PERIODOS } from '../../lib/ejercicio/periodos'
+import CabeceraModulo from '../layout/CabeceraModulo'
 
 export default function Cabecera({ estado, p, puede, deporte, onResumen, onPeriodo, onMover, onActualizar }) {
   return (
-    <header className="ej-cabeza">
-      <div className="ej-titulo">
-        <h1>Ejercicio</h1>
-        {deporte && (
-          <nav className="ej-migas" aria-label="Ruta">
-            <button className="ej-miga" onClick={onResumen}>Resumen</button>
-            <span aria-hidden="true">›</span>
-            <span style={{ color: 'var(--rd-tinta)' }}>{deporte}</span>
-          </nav>
-        )}
-      </div>
+    <CabeceraModulo modulo="ejercicio">
+      {deporte && (
+        <nav className="ej-migas" aria-label="Ruta">
+          <button className="ej-miga" onClick={onResumen}>Resumen</button>
+          <span aria-hidden="true">›</span>
+          <span style={{ color: 'var(--rd-tinta)' }}>{deporte}</span>
+        </nav>
+      )}
       <div className="ej-controles">
         <div className="ej-periodos" role="group" aria-label="Periodo">
           {PERIODOS.map(([clave, texto]) => (
@@ -32,6 +30,6 @@ export default function Cabecera({ estado, p, puede, deporte, onResumen, onPerio
           </button>
         </div>
       </div>
-    </header>
+    </CabeceraModulo>
   )
 }

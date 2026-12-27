@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import Spinner from '../components/Spinner'
+import Icono from '../components/layout/Icono'
+import { MODULOS } from '../components/layout/modulos'
 import '../styles/auth.css'
+import '../styles/marco.css'
 
 export default function Login() {
   const { login, isLoading, isAuthenticated } = useAuth()
@@ -35,13 +38,22 @@ export default function Login() {
   }
 
   return (
-    <div className="auth-wrapper">
-      <div className="auth-card">
-        <h1 className="auth-title">MyTaskMyHabit</h1>
+    <main className="auth-wrapper entrada">
+      <div className="entrada-caja">
+        <div className="entrada-titulo">
+          <h1>MyTaskMyHabit</h1>
+          <p>Tus tareas, viajes, hábitos y ejercicio en un solo sitio</p>
+        </div>
+        <ul className="entrada-modulos">
+          {MODULOS.map((m) => (
+            <li key={m.clave}><Icono nombre={m.clave} tam={28} /><span>{m.nombre}</span></li>
+          ))}
+        </ul>
         <form onSubmit={handleSubmit}>
           <div className="auth-field">
-            <label className="auth-label">Usuario</label>
+            <label className="auth-label" htmlFor="entrada-usuario">Usuario</label>
             <input
+              id="entrada-usuario"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -51,8 +63,9 @@ export default function Login() {
             />
           </div>
           <div className="auth-field">
-            <label className="auth-label">Contraseña</label>
+            <label className="auth-label" htmlFor="entrada-contrasena">Contraseña</label>
             <input
+              id="entrada-contrasena"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -74,6 +87,6 @@ export default function Login() {
           </p>
         </form>
       </div>
-    </div>
+    </main>
   )
 }

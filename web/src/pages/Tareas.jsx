@@ -208,6 +208,36 @@ export default function Tareas() {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <AppLayout
+      cabecera={
+      <div className="panel-header-wrap">
+        <PanelCabecera
+          titulo={tituloPanelTexto}
+          count={tareasFiltradas.length}
+          realtimeConectado={realtimeConectado}
+          searchOpen={searchOpen}
+          sortActive={ordenMenuOpen}
+          expandirCtrl={expandirCtrl}
+          onSearch={toggleSearch}
+          onSort={() => setOrdenMenuOpen((v) => !v)}
+          onExpandirTodas={handleExpandirTodas}
+          onNuevaTarea={() => setFormTarea(false)}
+        />
+        {ordenMenuOpen && (
+          <>
+            <div className="orden-backdrop" onClick={() => setOrdenMenuOpen(false)} />
+            <OrdenMenu
+              agrupacion={agrupacion}
+              ordenarPor={ordenarPor}
+              orden={orden}
+              onAgrupacion={setAgrupacion}
+              onOrdenarPor={setOrdenarPor}
+              onOrden={setOrden}
+              modoFlat={modoFlat}
+            />
+          </>
+        )}
+      </div>
+      }
       rail={<Rail onMenuOpen={() => setSidebarOpen(true)} />}
       sidebarOpen={sidebarOpen}
       onCloseSidebar={() => setSidebarOpen(false)}
@@ -229,40 +259,11 @@ export default function Tareas() {
         />
       }
     >
-      {/* ── Panel sticky (cabecera + menú orden + buscador) ── */}
-      <div className="panel-sticky">
-        <div className="panel-header-wrap">
-          <PanelCabecera
-            titulo={tituloPanelTexto}
-            count={tareasFiltradas.length}
-            searchOpen={searchOpen}
-            sortActive={ordenMenuOpen}
-            expandirCtrl={expandirCtrl}
-            onMenuMobile={() => setSidebarOpen(true)}
-            onSearch={toggleSearch}
-            onSort={() => setOrdenMenuOpen((v) => !v)}
-            onExpandirTodas={handleExpandirTodas}
-            onNuevaTarea={() => setFormTarea(false)}
-          />
-          {ordenMenuOpen && (
-            <>
-              <div className="orden-backdrop" onClick={() => setOrdenMenuOpen(false)} />
-              <OrdenMenu
-                agrupacion={agrupacion}
-                ordenarPor={ordenarPor}
-                orden={orden}
-                onAgrupacion={setAgrupacion}
-                onOrdenarPor={setOrdenarPor}
-                onOrden={setOrden}
-                modoFlat={modoFlat}
-              />
-            </>
-          )}
-        </div>
-        {searchOpen && (
+      {searchOpen && (
+        <div className="panel-sticky">
           <BuscadorTareas valor={textoBusqueda} onChange={setTextoBusqueda} />
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ── Cuerpo del panel ── */}
       <div className="panel-body">

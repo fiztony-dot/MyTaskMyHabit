@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
+import CabeceraModulo from '../components/layout/CabeceraModulo'
 import SidebarHabitos from '../components/habitos/SidebarHabitos'
 import Resumen from '../components/habitos/Resumen'
 import Lista from '../components/habitos/Lista'
@@ -98,8 +99,7 @@ export default function Habitos() {
     >
       <main className="hb-raiz" ref={contenido} onScroll={guardarPosicion} onClickCapture={guardarPosicion}>
         <div className="hb-hoja">
-          <header className="hb-cabecera">
-            <h1>Hábitos</h1>
+          <CabeceraModulo modulo="habitos">
             <nav className="hb-pestanas" role="tablist" aria-label="Vista">
               {PESTANAS.map(([clave, texto]) => (
                 <button key={clave} role="tab" aria-selected={pestana === clave} onClick={() => ir({ pestana: clave, categoria: null })}>{texto}</button>
@@ -113,7 +113,7 @@ export default function Habitos() {
             <button className="hb-boton hb-icono" onClick={actualizar} aria-label="Actualizar" title="Actualizar">
               <span className="material-icons" aria-hidden="true">refresh</span>
             </button>
-          </header>
+          </CabeceraModulo>
           <p className="hb-nota hb-rango">{desde ? textoRango(rango, desde, hoy) : ' '}</p>
 
           {error && (

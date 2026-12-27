@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useId, useCallback } from 'react'
+import CabeceraModulo from '../components/layout/CabeceraModulo'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import SidebarMyTravel from '../components/layout/SidebarMyTravel'
@@ -1080,12 +1081,12 @@ export default function MyTravel() {
     } catch { return 260 }
   })
 
-  // Panel flotante en viewports < 1100px
+  // Panel flotante en viewports < 1228px (el contenido es 184 px más estrecho que la ventana)
   const [panelFloating, setPanelFloating] = useState(
-    () => window.matchMedia('(max-width: 1099px)').matches
+    () => window.matchMedia('(max-width: 1227px)').matches
   )
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1099px)')
+    const mq = window.matchMedia('(max-width: 1227px)')
     const handler = e => setPanelFloating(e.matches)
     mq.addEventListener('change', handler)
     return () => mq.removeEventListener('change', handler)
@@ -1242,34 +1243,23 @@ export default function MyTravel() {
       }
     >
       <div className="lugares-page">
-        {/* ── Cabecera sticky ── */}
         <div className="lugares-sticky">
-          <div className="lugares-header">
-            <button
-              className="lugares-header-back lugares-header-back--desktop-hidden"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Abrir menú">
-              <span className="material-icons" aria-hidden="true">menu</span>
-            </button>
-
-            <div className="lugares-header-title-wrap">
-              <h1 className="lugares-header-title">MyTravel</h1>
-              {!cargandoLugares && lugares.length > 0 && (
-                <span className="lugares-header-pill">
-                  {pillBase}{sinAnio > 0 && <span className="lugares-header-pill-nota"> · {sinAnio} sin fecha</span>}
-                </span>
-              )}
-            </div>
-
-            <button className="lugares-header-btn"
+          <CabeceraModulo modulo="viajes">
+            {!cargandoLugares && lugares.length > 0 && (
+              <span className="cm-texto-control">
+                {pillBase}{sinAnio > 0 && ` · ${sinAnio} sin fecha`}
+              </span>
+            )}
+            <button className="cm-boton"
               onClick={() => setPlayando(p => !p)}
               aria-label={playando ? 'Pausar animación' : 'Reproducir animación'}
+              title={playando ? 'Pausar animación' : 'Reproducir animación'}
               disabled={headerPlayDisabled}>
               <span className="material-icons" aria-hidden="true">
                 {playando ? 'pause_circle' : 'play_circle'}
               </span>
             </button>
-          </div>
+          </CabeceraModulo>
         </div>
 
         {/* ── Tarjetas de estadísticas ── */}

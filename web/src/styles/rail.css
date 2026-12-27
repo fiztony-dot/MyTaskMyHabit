@@ -3,26 +3,27 @@
    ══════════════════════════════════════════════════ */
 
 .app-rail {
-  width: 56px;
+  width: 104px;
+  box-sizing: border-box;
   flex-shrink: 0;
   height: 100vh;
-  background: var(--rail-bg);
+  background: var(--rd-rail);
+  border-right: 1px solid var(--rd-linea);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 0;
+  padding: 20px 0 16px;
   z-index: 25;
-  overflow: hidden;
+  overflow: hidden auto;
 }
 
-/* ── Apps ── */
+/* ── Módulos ── */
 .rail-apps {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex: 1;
-  padding-top: 4px;
 }
 
 .rail-app-btn {
@@ -30,75 +31,65 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  width: 44px;
-  min-height: 52px;
+  gap: 5px;
+  flex: none;
+  width: 84px;
+  height: 74px;
+  padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 14px;
   background: transparent;
-  color: var(--rail-icono);
+  color: var(--rd-tinta);
   cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
-  padding: 6px 0;
-  font-family: inherit;
+  font-family: var(--rd-sans);
 }
-.rail-app-btn:hover {
-  background: rgba(255, 255, 255, 0.10);
-  color: #FFFFFF;
-}
+.rail-app-btn:hover { background: var(--rd-rail-hover); }
 .rail-app-btn.activo {
-  background: rgba(255, 255, 255, 0.20);
-  color: #FFFFFF;
+  background: var(--rd-activo);
+  color: var(--rd-acento-texto);
+  box-shadow: inset 3px 0 0 var(--rd-acento);
 }
-.rail-app-btn:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.70);
+.rail-app-btn.activo .rail-app-label { font-weight: 600; }
+.rail-app-btn:focus-visible,
+.rail-global-btn:focus-visible,
+.rail-menu-btn:focus-visible {
+  outline: 2px solid var(--rd-acento);
   outline-offset: 2px;
 }
-.rail-app-btn .material-icons { font-size: 22px; }
-/* «Ejercicio» no cabe en 44 px */
-.rail-app-btn--largo { width: 54px; }
-.rail-app-btn--largo .rail-app-label { font-size: 10px; letter-spacing: 0; }
 
 .rail-app-label {
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  line-height: 1;
+  font-size: 13px;
+  line-height: 1.1;
 }
 
-/* ── Controles globales (tema, password, logout) ── */
+/* ── Controles globales (tema, contraseña, salir) ── */
 .rail-global {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding-bottom: 4px;
+}
+.rail-global::before {
+  content: '';
+  width: 48px;
+  border-top: 1px solid var(--rd-linea);
+  margin: 6px 0;
 }
 
 .rail-global-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
+  width: 56px;
+  height: 44px;
+  padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: 12px;
   background: transparent;
-  color: var(--rail-icono);
+  color: var(--rd-apagado);
   cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
 }
-.rail-global-btn:hover {
-  background: rgba(255, 255, 255, 0.10);
-  color: #FFFFFF;
-}
-.rail-global-btn:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.70);
-  outline-offset: 2px;
-}
-.rail-global-btn .material-icons { font-size: 20px; }
+.rail-global-btn:hover { background: var(--rd-rail-hover); color: var(--rd-tinta); }
 
 /* ── Botón de menú (solo móvil) ── */
 .rail-menu-btn { display: none; }
@@ -117,6 +108,8 @@
     height: 56px;
     flex-direction: row;
     padding: 0;
+    border-right: none;
+    border-top: 1px solid var(--rd-linea);
     z-index: 50;
   }
 
@@ -134,6 +127,7 @@
     height: 56px;
     width: auto;
     border-radius: 0;
+    gap: 2px;
     min-height: 48px;
   }
 
@@ -150,16 +144,12 @@
     min-height: 48px;
     border: none;
     background: transparent;
-    color: var(--rail-icono);
+    color: var(--rd-apagado);
     cursor: pointer;
     padding: 0;
     font-family: inherit;
     transition: background var(--t-fast), color var(--t-fast);
   }
-  .rail-menu-btn:hover { background: rgba(255, 255, 255, 0.10); color: #FFFFFF; }
-  .rail-menu-btn:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.70);
-    outline-offset: 2px;
-  }
+  .rail-menu-btn:hover { background: var(--rd-rail-hover); }
   .rail-menu-btn .material-icons { font-size: 22px; }
 }
