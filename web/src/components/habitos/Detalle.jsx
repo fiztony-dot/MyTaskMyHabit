@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react'
 import { formatear } from '../../lib/habitos/fechas'
 import { historialDeHabito } from '../../lib/habitos/porHabito'
 import {
-  COMPARA, datosDetalle, detalle, esMaximoMensual, etiquetaPeriodo, mesesDeMaximo, resumenMaximo, sentido, signo, tanto,
-  tendenciaDe, textoCelda, textoObjetivo,
+  COMPARA, alturaBarra, datosDetalle, detalle, esMaximoMensual, etiquetaPeriodo, mesesDeMaximo, resumenMaximo, sentido, signo, tanto,
+  tendenciaDe, textoCelda, fraseObjetivo,
 } from '../../lib/habitos/panel'
 import { numero } from '../../lib/habitos/textos'
 import DetalleDatos from './DetalleDatos'
@@ -13,30 +13,40 @@ const CELDA = { '30d': 26, '90d': 18, '12m': 11, todo: 11 }
 
 const rotulo = (unidad, c) => (unidad === 'mes' ? etiquetaPeriodo(unidad, c) : formatear(c))
 
-function Grafica({ x }) {
+function Grafica({ x, sinTope }) {
   const { periodos, suelo, unidad } = x
   const conValor = periodos.length <= 13
-  const altura = (v) => `${Math.max(3, Math.round(Math.max(0, (v - suelo) / (1 - suelo)) * 118))}px`
+  const mayor = Math.max(1, ...periodos.map((p) => p.real ?? 0))
+  const escala = { suelo, techo: mayor > 1 + 1e-9 ? mayor * 1.04 : 1 }
+  const linea = alturaBarra(1, escala, 118)
+  const compensa = sinTope && mayor > 1 + 1e-9
   return (
     <section className="hb-caja">
-      <h3>{unidad === 'mes' ? 'Mes a mes' : 'Semana a semana'} <small>· línea punteada = objetivo (100 %) · la escala empieza en {suelo * 100} %</small></h3>
+      <h3>{unidad === 'mes' ? 'Mes a mes' : 'Semana a semana'} <small>· línea punteada = objetivo (100 %) · la escala empieza en {suelo * 100} %{compensa && ' · la cifra es la media de los periodos: el exceso compensa, con tope 100 %'}</small></h3>
       {periodos.length === 0 ? <p className="hb-nota">Todavía no hay {unidad === 'mes' ? 'meses' : 'semanas'} completas en el rango.</p> : (
         <>
-          <div className={`hb-grafica${periodos.length > 20 ? ' hb-grafica--densa' : ''}`}>
+          <div className={`hb-grafica${periodos.length > 20 ? ' hb-grafica--densa' : ''}`} style={{ '--linea': `${linea + 2}px` }}>
             {periodos.map((p) => (
-              <div key={p.clave} title={`${etiquetaPeriodo(unidad, p.clave)}: ${p.valor == null ? 'sin datos o en pausa' : tanto(p.valor)}`}>
-                <span>{conValor && p.valor != null ? Math.round(p.valor * 100) : ''}</span>
-                {p.valor == null ? <i className="hb-rayado" /> : <i className={p.cumplido ? 'hb-cumplida' : 'hb-no'} style={{ height: altura(p.valor) }} />}
+              <div key={p.clave} title={`${etiquetaPeriodo(unidad, p.clave)}: ${p.valor == null ? 'sin datos o en pausa' : tanto(p.real)}`}>
+                <span>{conValor && p.valor != null ? Math.round(p.real * 100) : ''}</span>
+                {p.valor == null ? <i className="hb-vacio" /> : (
+                  <i className={p.cumplido ? 'hb-cumplida' : 'hb-no'} style={{ height: `${alturaBarra(p.real, escala, 118)}px` }}>
+                    {p.real > 1 + 1e-9 && <b className="hb-exceso" style={{ height: `${alturaBarra(p.real, escala, 118) - linea}px` }} />}
+                  </i>
+                )}
               </div>
             ))}
           </div>
           <div className="hb-mini-rotulos">
             <span>{rotulo(unidad, periodos[0].clave)}</span><span>{rotulo(unidad, periodos.at(-1).clave)}</span>
           </div>
-          <table className="hb-oculto">
-            <caption>Cumplimiento por {unidad}</caption>
-            <tbody>{periodos.map((p) => <tr key={p.clave}><th scope="row">{etiquetaPeriodo(unidad, p.clave)}</th><td>{p.valor == null ? 'sin datos o en pausa' : tanto(p.valor)}</td></tr>)}</tbody>
-          </table>
+          {/* La tabla va dentro de la caja oculta: una tabla no se encoge a 1 px */}
+          <div className="hb-oculto">
+            <table>
+              <caption>Cumplimiento por {unidad}</caption>
+              <tbody>{periodos.map((p) => <tr key={p.clave}><th scope="row">{etiquetaPeriodo(unidad, p.clave)}</th><td>{p.valor == null ? 'sin datos o en pausa' : tanto(p.real)}</td></tr>)}</tbody>
+            </table>
+          </div>
         </>
       )}
     </section>
@@ -105,7 +115,7 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
         <button className="hb-boton" aria-label="Hábito anterior" onClick={() => otro(-1)}>‹</button>
         <button className="hb-boton" aria-label="Hábito siguiente" onClick={() => otro(1)}>›</button>
         <h2 className="hb-oculto">{habito.nombre}</h2>
-        <span className="hb-barra-cat" style={{ '--c': ficha.color }}><i className="hb-punto" />{ficha.categoria} · {ficha.objetivo}</span>
+        <span className="hb-barra-cat" style={{ '--c': ficha.color }}><i className="hb-punto" />{ficha.categoria} · {ficha.frase}</span>
         <span className={`hb-pildora${ficha.pausado ? ' hb-pildora--pausa' : ''}`}>{ficha.pausado ? `En pausa${desdePausa ? ` desde ${formatear(desdePausa)}` : ''}` : 'Activo'}</span>
         <span className="hb-barra-pct"><strong>{tanto(ficha.pct)}</strong><span>cumplimiento en el rango</span></span>
       </div>
@@ -129,7 +139,7 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
       </div>
 
       <div className="hb-dos hb-dos--detalle">
-        {meses ? <MesAMesMaximo meses={meses} unidad={habito.unidad} /> : <Grafica x={x} />}
+        {meses ? <MesAMesMaximo meses={meses} unidad={habito.unidad} /> : <Grafica x={x} sinTope={habito.tipo_medicion === 'PROPORCIONAL_SIN_TOPE'} />}
         <section className="hb-caja">
           <h3>Comparativa y tendencia</h3>
           <table className="hb-comparativa">
@@ -156,9 +166,9 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
         <section className="hb-caja">
           <h3>Objetivos y pausas</h3>
           <h4>Versiones del objetivo</h4>
-          {versiones.length === 0 && <p className="hb-nota">{textoObjetivo(habito)}, desde el {formatear(habito.fecha_inicio)}</p>}
+          {versiones.length === 0 && <p className="hb-nota">{fraseObjetivo(habito)}, desde el {formatear(habito.fecha_inicio)}</p>}
           {sinInicial === 'antigua' && <p className="hb-nota">Antes de la primera versión guardada se aplica la más antigua.</p>}
-          {versiones.map((ver) => <p key={ver.fecha_inicio} className="hb-nota">Desde el {formatear(ver.fecha_inicio)}: {textoObjetivo(ver)}</p>)}
+          {versiones.map((ver) => <p key={ver.fecha_inicio} className="hb-nota">Desde el {formatear(ver.fecha_inicio)}: {fraseObjetivo(ver)}</p>)}
           <h4>Pausas</h4>
           {pausas.length === 0 && <p className="hb-nota">Sin pausas</p>}
           {pausas.map((p) => (

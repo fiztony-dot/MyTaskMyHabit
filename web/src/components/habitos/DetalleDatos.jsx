@@ -26,10 +26,12 @@ function Serie({ datos, objetivo, titulo }) {
         </div>
       </div>
       <div className="hb-mini-rotulos"><span>{datos[0].etiqueta}</span><span>{datos.at(-1).etiqueta}</span></div>
-      <table className="hb-oculto">
-        <caption>{titulo}</caption>
-        <tbody>{datos.map((x) => <tr key={x.clave}><th scope="row">{x.etiqueta}</th><td>{numero(x.valor)}</td></tr>)}</tbody>
-      </table>
+      <div className="hb-oculto">
+        <table>
+          <caption>{titulo}</caption>
+          <tbody>{datos.map((x) => <tr key={x.clave}><th scope="row">{x.etiqueta}</th><td>{numero(x.valor)}</td></tr>)}</tbody>
+        </table>
+      </div>
     </>
   )
 }

@@ -96,6 +96,19 @@ export function textoObjetivo(v) {
   return `${v.veces_por_dia} ${v.veces_por_dia === 1 ? 'vez' : 'veces'} ${cada}`
 }
 
+/** El objetivo de una tarjeta, en una frase que no se confunda con un resultado. */
+export function fraseObjetivo(v) {
+  const cada = { DIARIA: 'al día', SEMANAL: 'a la semana', MENSUAL: 'al mes' }[v.frecuencia]
+  if (v.tipo_objetivo === 'LIMITE_MAXIMO') return `Máximo: ${[numero(v.limite_maximo ?? 0), v.unidad].filter(Boolean).join(' ')} ${cada}`
+  if (v.tipo_objetivo !== 'CUANTITATIVO' && v.objetivo_porcentaje_dias != null && v.frecuencia !== 'DIARIA') {
+    return `Objetivo: ${v.objetivo_porcentaje_dias} % de los días de cada ${v.frecuencia === 'MENSUAL' ? 'mes' : 'semana'}`
+  }
+  if (v.tipo_objetivo !== 'CUANTITATIVO' && v.frecuencia === 'MENSUAL') {
+    return `Objetivo: ${v.veces_por_dia} ${v.veces_por_dia === 1 ? 'día' : 'días'} al mes`
+  }
+  return `Objetivo: ${textoObjetivo(v)}`
+}
+
 // ── Listas de hábitos y categorías ──────────────────────────────────────────
 
 /** Un elemento por hábito, con su % (el de siempre) y su variación; activos primero y de mayor a menor. */
@@ -109,6 +122,7 @@ export function fichas(datos, categorias, clave, hoy, tareas = []) {
       color: colorDe(c?.nombre), pausado: !!d.habito.pausado, sinDatos: d.periodos.length === 0,
       pct: d.periodos.length ? d.pct : null,
       objetivo: `${textoObjetivo(d.habito)}${n ? `, ${n} ${n === 1 ? 'tarea' : 'tareas'}` : ''}`,
+      frase: `${fraseObjetivo(d.habito)}${n ? ` · ${n} ${n === 1 ? 'tarea' : 'tareas'}` : ''}`,
       variacion: variacion(d, t),
     }
   }).sort((a, b) => a.pausado - b.pausado || (b.pct ?? -1) - (a.pct ?? -1) || a.nombre.localeCompare(b.nombre, 'es'))
@@ -184,6 +198,35 @@ function proporcionActiva(d, semana) {
   return validos.length ? validos.filter((f) => conActividad(d.registros.get(f))).length / validos.length : null
 }
 
+/** Por semana o mes, la media de lo que cuenta cada periodo, sin recortar lo que pasa del 100 %. */
+function mediasReales(periodos, unidad) {
+  const grupos = new Map()
+  for (const p of periodos) {
+    const clave = inicioUnidad(unidad, p.inicio)
+    const g = grupos.get(clave) ?? { total: 0, n: 0 }
+    grupos.set(clave, { total: g.total + p.pct, n: g.n + 1 })
+  }
+  return new Map([...grupos].map(([clave, g]) => [clave, g.total / g.n]))
+}
+
+/**
+ * Escala de una gráfica de cumplimiento: de 50 a 100 %. Si algo pasa del 100 %, de 0 al mayor con un
+ * margen, para que ninguna barra se corte ni engañe frente a las demás.
+ */
+export function escalaBarras(valores) {
+  const mayor = Math.max(0, ...valores.filter((v) => v != null))
+  return mayor > 1 + 1e-9 ? { suelo: 0, techo: mayor * 1.08, excede: true } : { suelo: 0.5, techo: 1, excede: false }
+}
+
+/**
+ * En los objetivos mensuales, qué parte de los días pide el objetivo (0 a 1): donde va la línea de las
+ * barras semanales, que miden días con actividad.
+ */
+export const parteObjetivo = (v) => Math.min(1, v.objetivo_porcentaje_dias != null
+  ? v.objetivo_porcentaje_dias / 100 : v.veces_por_dia / 30)
+
+export const alturaBarra = (v, { suelo, techo }, alto) => Math.max(3, Math.round(Math.max(0, (v - suelo) / (techo - suelo)) * alto))
+
 /**
  * La mini-gráfica de una tarjeta: el mismo número de barras para todos los hábitos del rango.
  * [{dia, estado: 'si'|'no'|'rayado'}] en 30 días; [{clave, valor|null}] en el resto.
@@ -192,18 +235,22 @@ export function barrasTarjeta(d, clave, hoy, primero) {
   if (clave === '30d') {
     return dias(sumarDias(hoy, -27), hoy).map((f) => ({
       clave: f,
-      estado: f < d.habito.fecha_inicio || estaPausada(d.pausas, f) ? 'rayado' : conActividad(d.registros.get(f)) ? 'si' : 'no',
+      estado: f < d.habito.fecha_inicio || estaPausada(d.pausas, f) ? 'vacio'
+        : conActividad(d.registros.get(f)) ? 'si' : f === hoy ? 'curso' : 'no',
     }))
   }
   if (clave === '12m') {
     const meses = Array.from({ length: 12 }, (_, i) => sumarMeses(inicioMes(hoy), i - 11))
-    const valores = new Map(evolucion(periodosCerrados(d, meses[0]), 'mes', Infinity).map((g) => [g.inicio, g.valor]))
-    return meses.map((m) => ({ clave: m, valor: valores.get(m) ?? null }))
+    const valores = mediasReales(periodosCerrados(d, meses[0]), 'mes')
+    return meses.map((m) => ({
+      clave: m, valor: valores.get(m) ?? null,
+      curso: !valores.has(m) && m === inicioMes(hoy) && !d.habito.pausado,
+    }))
   }
   const semanas = clave === '90d' ? ultimasSemanas(13, hoy) : semanasCerradas(primero, hoy)
   if (semanas.length === 0) return []
   if (d.habito.frecuencia === 'MENSUAL') return semanas.map((s) => ({ clave: s, valor: proporcionActiva(d, s) }))
-  const valores = new Map(evolucion(periodosCerrados(d, semanas[0]), 'semana', Infinity).map((g) => [g.inicio, g.valor]))
+  const valores = mediasReales(periodosCerrados(d, semanas[0]), 'semana')
   return semanas.map((s) => ({ clave: s, valor: valores.get(s) ?? null }))
 }
 
@@ -281,12 +328,11 @@ export function rotulosBarras(clave, barras) {
 }
 
 export const NOTA_BARRAS = {
-  '30d': 'Barras: una por día (color = con actividad, gris = sin actividad, rayado = en pausa o sin datos).',
-  '90d': 'Barras: cumplimiento por semana, escala 50–100 %; en objetivos mensuales, días con actividad de la semana.',
-  '12m': 'Barras: cumplimiento por mes, escala 50–100 %.',
-  todo: 'Barras: cumplimiento por semana, escala 50–100 %; en objetivos mensuales, días con actividad de la semana.',
+  '30d': 'Cifra: cumplimiento de los periodos cerrados. Barras: una por día (color = con actividad, gris = sin ella).',
+  '90d': 'Cifra: cumplimiento de los periodos cerrados. Barras: una por semana.',
+  '12m': 'Cifra: cumplimiento de los periodos cerrados. Barras: una por mes.',
+  todo: 'Cifra: cumplimiento de los periodos cerrados. Barras: una por semana.',
 }
-export const NOTA_MAXIMO = 'Excepción: en «máximo al mes», una barra por mes con lo consumido frente al límite (línea punteada; rojo si se supera).'
 
 // ── Por hábito ───────────────────────────────────────────────────────────────
 
@@ -305,7 +351,10 @@ export function periodosDelRango(d, clave, hoy) {
   for (let c = maxF(alta, atras); c < actual; c = unidad === 'mes' ? sumarMeses(c, 1) : sumarDias(c, 7)) claves.push(c)
   if (claves.length === 0) return []
   const grupos = porUnidad(d, unidad, claves[0])
-  return claves.map((c) => ({ clave: c, valor: grupos.get(c)?.valor ?? null, cumplido: grupos.get(c)?.cumplido ?? false }))
+  const reales = mediasReales(periodosCerrados(d, claves[0]), unidad)
+  return claves.map((c) => ({
+    clave: c, valor: grupos.get(c)?.valor ?? null, real: reales.get(c) ?? null, cumplido: grupos.get(c)?.cumplido ?? false,
+  }))
 }
 
 function porUnidad(d, unidad, desde) {
@@ -324,7 +373,7 @@ export function detalle(d, clave, hoy) {
   const valores = periodos.map((p) => p.valor).filter((v) => v != null)
   const desde = periodos[0]?.clave ?? inicioUnidad(unidad, hoy)
   const pausas = historialDeHabito(d, hoy).pausas
-  const suelo = valores.length && Math.min(...valores) >= 0.5 ? 0.5 : 0
+  const suelo = valores.length && Math.min(...valores) >= 0.5 && !periodos.some((p) => p.real > 1 + 1e-9) ? 0.5 : 0
   return {
     unidad, periodos, suelo,
     cumplidos: periodos.filter((p) => p.valor != null && p.cumplido).length,

@@ -873,7 +873,7 @@ test('todas las tarjetas de un rango tienen las mismas barras', () => {
   assert.equal(pn.barrasTarjeta(mensual, '90d', hoy, '2025-11-03').at(-1).valor, 1)
   // Antes del alta, rayado y no 0 %
   assert.equal(pn.barrasTarjeta(corto, '90d', hoy, '2025-11-03')[0].valor, null)
-  assert.equal(pn.barrasTarjeta(corto, '30d', hoy, '2025-11-03')[0].estado, 'rayado')
+  assert.equal(pn.barrasTarjeta(corto, '30d', hoy, '2025-11-03')[0].estado, 'vacio')
 })
 
 test('el % de cada ficha es el de siempre y los pausados van al final', () => {

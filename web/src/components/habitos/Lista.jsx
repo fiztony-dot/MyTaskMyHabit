@@ -1,21 +1,39 @@
-import { NOTA_BARRAS, NOTA_MAXIMO, barrasTarjeta, esMaximoMensual, mesesDeMaximo, rotulosBarras, tanto } from '../../lib/habitos/panel'
+import {
+  COMPARA, NOTA_BARRAS, alturaBarra, barrasTarjeta, escalaBarras, esMaximoMensual, mesesDeMaximo, parteObjetivo, rotulosBarras,
+  tanto,
+} from '../../lib/habitos/panel'
 import { MiniMaximo } from './Maximo'
 import { Variacion } from './Resumen'
 
-/** Barra de cumplimiento en escala 50–100 %; sin dato, rayada (no es un 0). */
-const alto = (valor) => `${Math.max(3, Math.round(Math.max(0, (Math.min(valor, 1) - 0.5) / 0.5) * 34))}px`
+const ALTO = 36
 
-function Mini({ barras, rango }) {
+function Mini({ barras, rango, habito }) {
   const diarias = rango === '30d'
   const [desde, hasta] = rotulosBarras(rango, barras)
+  // En los objetivos mensuales, las barras semanales son días con actividad y no el cumplimiento:
+  // van de 0 a 100 % de los días y la línea marca la parte que pide el objetivo
+  const actividad = !diarias && rango !== '12m' && habito.frecuencia === 'MENSUAL'
+  const escala = actividad ? { suelo: 0, techo: 1 } : escalaBarras(diarias ? [] : barras.map((b) => b.valor))
+  const linea = alturaBarra(actividad ? parteObjetivo(habito) : 1, escala, ALTO)
   return (
     <>
-      <span className={`hb-mini${diarias ? '' : ' hb-mini--escala'}${barras.length > 60 ? ' hb-mini--densa' : ''}`} aria-hidden="true">
-        {barras.map((b) => (diarias
-          ? <i key={b.clave} className={`hb-dia--${b.estado}${b.estado === 'rayado' ? ' hb-rayado' : ''}`} />
-          : <i key={b.clave} className={b.valor == null ? 'hb-rayado' : undefined} style={b.valor == null ? undefined : { height: alto(b.valor) }} />))}
+      <span className={`hb-mini${diarias ? '' : ' hb-mini--escala'}${barras.length > 28 || (!diarias && barras.length > 16) ? ' hb-mini--densa' : ''}`} aria-hidden="true">
+        <span className="hb-mini-barras">
+          {barras.map((b) => {
+            if (diarias) return <i key={b.clave} className={`hb-dia--${b.estado}`} />
+            if (b.valor == null) return <i key={b.clave} className={b.curso ? 'hb-curso' : 'hb-vacio'} />
+            const alto = alturaBarra(b.valor, escala, ALTO)
+            return (
+              <i key={b.clave} style={{ height: `${alto}px` }}>
+                {!actividad && b.valor > 1 + 1e-9 && <b className="hb-exceso" style={{ height: `${alto - linea}px` }} />}
+              </i>
+            )
+          })}
+        </span>
+        {!diarias && <span className="hb-linea" style={{ bottom: `${linea}px` }}><em>objetivo</em></span>}
       </span>
       <span className="hb-mini-rotulos"><span>{desde}</span><span>{hasta}</span></span>
+      <span className="hb-ficha-barras">{actividad ? 'Barras: días con actividad' : escala.excede && habito.tipo_medicion === 'PROPORCIONAL_SIN_TOPE' ? 'El exceso compensa' : '\u00a0'}</span>
     </>
   )
 }
@@ -31,10 +49,19 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
             <button key={k.id} aria-pressed={categoria === k.id} onClick={() => onFiltro(k.id)}>{k.nombre} <small>{k.n}</small></button>
           ))}
         </div>
-        <span className="hb-nota">
+      </div>
+      <div className="hb-guia">
+        <p><b>▲▼ puntos de cumplimiento:</b> {COMPARA[rango].frase}</p>
+        <p>
           {NOTA_BARRAS[rango]}
-          {categorias.some((k) => k.fichas.some((f) => esMaximoMensual(f.d.habito))) && ` ${NOTA_MAXIMO}`}
-        </span>
+          {rango !== '30d' && <span><i className="hb-clave hb-clave--linea" />objetivo</span>}
+          {rango !== '30d' && <span><i className="hb-clave hb-clave--exceso" />por encima del objetivo</span>}
+          {(rango === '30d' || rango === '12m') && <span><i className="hb-clave hb-curso" />periodo en curso</span>}
+          <span><i className="hb-clave hb-vacio" />en pausa o sin datos</span>
+          {categorias.some((k) => k.fichas.some((f) => esMaximoMensual(f.d.habito))) && (
+            <span><i className="hb-clave hb-clave--rojo" />máximo al mes: una barra por mes con lo consumido; en rojo si supera el límite</span>
+          )}
+        </p>
       </div>
       {visibles.map((k) => (
         <section key={k.id ?? 'sin'} style={{ '--c': k.color }} aria-label={k.nombre}>
@@ -45,12 +72,13 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
           <div className="hb-rejilla">
             {k.fichas.map((f) => (
               <button key={f.id} className={`hb-caja hb-ficha${f.pausado ? ' hb-tenue' : ''}`} onClick={() => onHabito(f.id)}>
-                <b className="hb-corta" title={f.nombre}>{f.nombre}</b>
+                <b className="hb-ficha-nombre" title={f.nombre}>{f.nombre}</b>
                 <span className="hb-ficha-v"><span>{tanto(f.pct)}</span><Variacion puntos={f.variacion.puntos} pausado={f.pausado} /></span>
+                <span className="hb-ficha-que">cumplimiento</span>
                 {esMaximoMensual(f.d.habito)
                   ? <MiniMaximo meses={mesesDeMaximo(f.d, rango, hoy)} unidad={f.d.habito.unidad} />
-                  : <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} />}
-                <span className="hb-corta hb-nota" title={f.objetivo}>{f.objetivo}</span>
+                  : <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} habito={f.d.habito} />}
+                <span className="hb-ficha-obj">{f.frase}</span>
               </button>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import { COMPARA, flecha, sentido, signo, tanto } from '../../lib/habitos/panel'
 
 export const Variacion = ({ puntos, pausado }) => (
-  <span className={`hb-var hb-var--${sentido(puntos) || 'igual'}`}>{pausado ? 'En pausa' : flecha(puntos)}</span>
+  <span className={`hb-var hb-var--${sentido(puntos) || 'igual'}`}>{pausado ? 'En pausa' : puntos == null ? '—' : `${flecha(puntos)} pts`}</span>
 )
 
 function Kpi({ etiqueta, valor, nota, tono }) {
@@ -20,7 +20,7 @@ function Cambios({ titulo, tono, lista, frase, onHabito }) {
       <h3><span className={`hb-var--${tono}`}>{titulo}</span> <small>· {frase}</small></h3>
       {lista.length === 0 ? <p className="hb-nota">Ninguno</p> : lista.map((f) => (
         <button key={f.id} className="hb-cambio" onClick={() => onHabito(f.id)}>
-          <span className="hb-corta">{f.nombre}</span><strong className={`hb-var--${tono}`}>{signo(f.variacion.puntos)}</strong>
+          <span className="hb-corta">{f.nombre}</span><strong className={`hb-var--${tono}`}>{signo(f.variacion.puntos)} pts</strong>
         </button>
       ))}
     </div>
