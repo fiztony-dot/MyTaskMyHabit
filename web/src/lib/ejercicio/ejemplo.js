@@ -101,6 +101,8 @@ export function datosDeEjemplo(hoy) {
     }
     // Una pausa larga hace unos cinco meses
     const pausa = hace >= 140 && hace <= 162
+    // En las últimas semanas, natación a días fijos: que el ejemplo siempre tenga algo que enseñar
+    if (hace <= 30 && hace % 5 === 1) sesiones.push(sesion(r, fecha, 'natacion', 8))
     if (!pausa && r() < ritmoSemana) {
       const dia = diaSemana(fecha)
       const nombre = dia >= 6 && r() < 0.45 ? 'senderismo'
@@ -114,21 +116,41 @@ export function datosDeEjemplo(hoy) {
   return { sesiones, fcReposo }
 }
 
-/** Las mismas dos llamadas que la API, con su paginación. */
+// Bitácora inventada: una fila por cada natación de los últimos 100 días y algunas solo suyas, anteriores
+export function bitacoraDeEjemplo(hoy, sesiones = datosDeEjemplo(hoy).sesiones) {
+  const r = azar(77)
+  const enfoques = ['Técnica inventada', 'Series de ejemplo', 'Fondo suave (ejemplo)', 'Ritmo controlado de muestra']
+  const fechas = sesiones.filter((s) => (s.tipo === 73 || s.tipo === 74) && diasEntre(s.fecha, hoy) <= 100).map((s) => s.fecha)
+  return [...new Set(fechas)].map((fecha, i) => {
+    const largos = entre(r, 8, 14) * 4
+    const ciclosPorLargo = entre(r, 95, 130) / 10
+    const tiempoSeg = entre(r, 1500, 2300)
+    const pausadoSeg = entre(r, 60, 360)
+    const fila = {
+      numero: i + 1, fecha, enfoque: enfoques[i % enfoques.length], distanciaM: largos * 25, tiempoSeg,
+      ritmoMedioSeg100m: entre(r, 130, 180), swolf: entre(r, 40, 50), largos: null, tiempoTotalSeg: null,
+      pausadoSeg: null, nadoEfectivoSeg: null, descansoSeg: null, ciclos: null, ciclosPorLargo: null,
+      movBrazoPorLargo: null, mPorCiclo: null, cadenciaMedia: null, cadenciaMax: null, pulsoMedio: null,
+      pulsoMax: null, mejorRitmoSeg100m: null, teAerobico: null, kcal: entre(r, 180, 320), observaciones: null,
+    }
+    // Las primeras, solo con las cifras básicas
+    if (i < 3) return fila
+    return {
+      ...fila, largos, ciclos: Math.round(largos * ciclosPorLargo), ciclosPorLargo, movBrazoPorLargo: ciclosPorLargo * 2,
+      mPorCiclo: Math.round(2500 / ciclosPorLargo) / 100, cadenciaMedia: entre(r, 18, 24), cadenciaMax: entre(r, 30, 40),
+      mejorRitmoSeg100m: entre(r, 90, 115), teAerobico: entre(r, 18, 32) / 10,
+      tiempoTotalSeg: tiempoSeg + pausadoSeg, pausadoSeg,
+    }
+  })
+}
+
+/** Las mismas llamadas que la API, con su paginación. */
 export function apiDeEjemplo(hoy) {
-  const datos = datosDeEjemplo(hoy)
-  const trozo = (lista, { desde, hasta, pagina }) => {
+  const { sesiones } = datosDeEjemplo(hoy)
+  const bitacora = bitacoraDeEjemplo(hoy, sesiones)
+  const leer = (lista) => async ({ desde, hasta, pagina }) => {
     const dentro = lista.filter((x) => x.fecha >= desde && x.fecha <= hasta)
-    return { filas: dentro.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA), hayMas: dentro.length > pagina * POR_PAGINA }
+    return { sesiones: dentro.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA), hayMas: dentro.length > pagina * POR_PAGINA }
   }
-  return {
-    leerSesiones: async (params) => {
-      const { filas, hayMas } = trozo(datos.sesiones, params)
-      return { sesiones: filas, hayMas }
-    },
-    leerDiario: async (params) => {
-      const { filas, hayMas } = trozo(datos.fcReposo, params)
-      return { pasos: [], fcReposo: filas, hayMas }
-    },
-  }
+  return { leerSesiones: leer(sesiones), leerNatacion: leer(bitacora) }
 }

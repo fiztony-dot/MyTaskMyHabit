@@ -1,352 +1,225 @@
 // Todos los datos son inventados. Hoy es miércoles 23-12-2026.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import * as e from '../src/lib/ejercicio/calculo.js'
-import { escalaAjustada, etiquetasEje, topeBarras, trozosLinea } from '../src/lib/ejercicio/ejes.js'
+import { readFileSync, readdirSync } from 'node:fs'
+import { catalogo } from '../src/lib/ejercicio/deportes.js'
+import { unir } from '../src/lib/ejercicio/sesiones.js'
+import * as per from '../src/lib/ejercicio/periodos.js'
+import * as m from '../src/lib/ejercicio/modelo.js'
 import * as fm from '../src/lib/ejercicio/formato.js'
 import { descargar, tramos } from '../src/lib/ejercicio/carga.js'
-import * as v from '../src/lib/ejercicio/vista.js'
-import { apiDeEjemplo, datosDeEjemplo } from '../src/lib/ejercicio/ejemplo.js'
+import { apiDeEjemplo } from '../src/lib/ejercicio/ejemplo.js'
 import { seGuarda } from '../src/lib/cacheApi.js'
 
 const HOY = '2026-12-23'
 let n = 0
-const s = (fecha, extra = {}) => ({
+const hc = (fecha, extra = {}) => ({
   origen: 'x', inicio: `${fecha}T08:00:${String(n++ % 60).padStart(2, '0')}Z`, fin: `${fecha}T08:30:00Z`, desfaseSeg: 3600, fecha,
   tipo: 70, titulo: null, etiqueta: null, duracionSeg: 1800, activoSeg: null, distanciaM: null, kcalActivas: null,
   kcalTotales: null, fcMedia: null, fcMaxima: null, segmentos: [], ...extra,
 })
+const nado = (fecha, extra = {}) => hc(fecha, { tipo: 74, ...extra })
+const CAMPOS = ['enfoque', 'distanciaM', 'tiempoSeg', 'ritmoMedioSeg100m', 'swolf', 'largos', 'tiempoTotalSeg', 'pausadoSeg',
+  'nadoEfectivoSeg', 'descansoSeg', 'ciclos', 'ciclosPorLargo', 'movBrazoPorLargo', 'mPorCiclo', 'cadenciaMedia', 'cadenciaMax',
+  'pulsoMedio', 'mejorRitmoSeg100m', 'teAerobico', 'kcal']
+const bit = (numero, fecha, extra = {}) => ({ ...Object.fromEntries(CAMPOS.map((c) => [c, null])), numero, fecha, ...extra })
+const mes = per.periodo('mes', 0, HOY)
 
-test('la actividad es la etiqueta y, si no, el nombre del tipo', () => {
-  assert.equal(e.nombreActividad(s(HOY, { tipo: 0 })), 'Entrenamiento libre')
-  assert.equal(e.nombreActividad(s(HOY, { tipo: 0, etiqueta: 'Pádel' })), 'Pádel')
-  assert.equal(e.nombreActividad(s(HOY, { tipo: 76 })), 'Tipo 76')
-  assert.equal(e.nombreActividad(s(HOY, { tipo: 74, etiqueta: '  ' })), 'Natación en piscina')
-  assert.equal(e.nombreActividad(s(HOY, { tipo: 9, titulo: 'Título del reloj' })), 'Bicicleta estática')
+test('periodos: día, semana de lunes a domingo, mes y año', () => {
+  assert.deepEqual([per.periodo('dia', -1, HOY).desde, per.periodo('dia', -1, HOY).etiqueta], ['2026-12-22', 'Martes 22 de diciembre'])
+  const s = per.periodo('semana', 0, HOY)
+  assert.deepEqual([s.desde, s.hasta, s.dias.length, s.etiqueta], ['2026-12-21', '2026-12-27', 7, '21 dic – 27 dic'])
+  assert.deepEqual([mes.desde, mes.hasta, mes.dias.length, mes.etiqueta], ['2026-12-01', '2026-12-31', 31, 'diciembre 2026'])
+  assert.deepEqual([per.periodo('mes', -12, HOY).etiqueta, per.periodo('anio', -3, HOY).desde], ['diciembre 2025', '2026-01-01'])
 })
 
-test('la etiqueta cambia la actividad del reparto', () => {
-  const r = e.porActividad([s(HOY, { tipo: 0, etiqueta: 'Pádel', duracionSeg: 5400 }), s(HOY, { tipo: 0 })])
-  assert.deepEqual(r.map((a) => [a.actividad, a.sesiones, a.pct]), [['Pádel', 1, 0.75], ['Entrenamiento libre', 1, 0.25]])
+test('límites: ni antes del primer día con datos ni después de hoy; el año no se mueve', () => {
+  assert.deepEqual(per.limites(mes, '2026-11-10'), { anterior: true, siguiente: false })
+  assert.deepEqual(per.limites(per.periodo('mes', -1, HOY), '2026-11-10'), { anterior: false, siguiente: true })
+  assert.deepEqual(per.limites(per.periodo('anio', 0, HOY), '2025-01-01'), { anterior: false, siguiente: false })
+  assert.deepEqual(per.limites(mes, null), { anterior: false, siguiente: false })
 })
 
-test('los valores ausentes no son cero', () => {
-  const t = e.totales([s(HOY), s(HOY)])
-  assert.deepEqual([t.distanciaM, t.kcal, t.fcMedia, t.mediaDistanciaM], [null, null, null, null])
-  assert.equal(fm.distancia(t.distanciaM), '—')
-  const u = e.totales([s(HOY, { distanciaM: 1000, fcMedia: 120, duracionSeg: 600 }), s(HOY, { fcMedia: 150, duracionSeg: 1200 }), s(HOY)])
-  assert.deepEqual([u.distanciaM, u.mediaDistanciaM, u.fcMedia], [1000, 1000, 140])
-  assert.equal(e.totales([]).mediaSeg, null)
+test('desplazamiento del periodo que contiene una fecha', () => {
+  assert.equal(per.desplazamientoDe('dia', '2026-12-20', HOY), -3)
+  assert.equal(per.desplazamientoDe('semana', '2026-12-20', HOY), -1)
+  assert.equal(per.desplazamientoDe('mes', '2025-12-31', HOY), -12)
 })
 
-test('semanas de lunes a domingo, con las vacías, la parcial y la en curso', () => {
-  const lista = [s('2026-12-03'), s('2026-12-06'), s('2026-12-21')]
-  const sem = e.periodos(lista, 'semana', '2026-12-02', HOY)
-  assert.deepEqual(sem.map((p) => [p.inicio, p.sesiones, p.parcial, p.enCurso, p.entero]), [
-    ['2026-11-30', 2, true, false, false],
-    ['2026-12-07', 0, false, false, true],
-    ['2026-12-14', 0, false, false, true],
-    ['2026-12-21', 1, false, true, false],
-  ])
+test('la dirección guarda la pantalla y descarta lo que no vale', () => {
+  const e = per.leerEstado(new URLSearchParams('vista=deporte&deporte=nat&periodo=semana&desplazamiento=-2&sesion=1&metrica=swolf'))
+  assert.deepEqual(per.leerEstado(per.escribirEstado(e)), e)
+  assert.equal(per.escribirEstado(per.leerEstado(new URLSearchParams())).toString(), '')
+  const mal = per.leerEstado(new URLSearchParams('vista=deporte&deporte=texto%20libre&periodo=x&desplazamiento=5&metrica=ciclos'))
+  assert.deepEqual([mal.vista, mal.deporte, mal.periodo, mal.desplazamiento, mal.metrica], ['resumen', null, 'mes', 0, 'ritmo'])
 })
 
-test('meses: solo son enteros los cerrados y completos', () => {
-  const m = e.periodos([s('2026-11-10'), s('2026-12-01')], 'mes', '2026-10-15', HOY)
-  assert.deepEqual(m.map((p) => [p.inicio, p.sesiones, p.entero]), [['2026-10-01', 0, false], ['2026-11-01', 1, true], ['2026-12-01', 1, false]])
+test('deportes: etiqueta o tipo, y los desconocidos sin texto en la dirección', () => {
+  const c = catalogo(['Fuerza', 'Pádel', 'Caminata', 'Algo mío'])
+  assert.deepEqual(['Fuerza', 'Pádel', 'Natación', 'Bicicleta estática', 'Algo mío', 'Caminata'].map(c.clave), ['fue', 'pad', 'nat', 'spi', 'x1', 'x2'])
+  assert.equal(c.deportes.x1.nombre, 'Algo mío')
+  const { sesiones } = unir([hc(HOY, { tipo: 0, etiqueta: 'Pádel' }), hc(HOY, { tipo: 0 })])
+  assert.deepEqual(sesiones.map((s) => s.sp), ['pad', 'lib'])
 })
 
-test('ventana: nada antes del primer dato', () => {
-  assert.equal(e.primeraFecha([s('2026-12-10')], [{ fecha: '2026-12-08', bpm: 60 }]), '2026-12-08')
-  assert.equal(e.primeraFecha([], []), null)
-  assert.equal(e.ventana('30d', HOY, '2026-12-08').desde, '2026-12-08')
-  assert.equal(e.ventana('30d', HOY, '2025-01-01').desde, '2026-11-24')
-  assert.equal(e.ventana('90d', HOY, '2025-01-01').desde, '2026-09-25')
-  assert.equal(e.ventana('12m', HOY, '2025-01-01').desde, '2025-12-24')
-  assert.equal(e.ventana('todo', HOY, '2025-01-01').desde, '2025-01-01')
+test('solo Health Connect: sin ritmo ni técnica inventados', () => {
+  const { sesiones } = unir([nado(HOY, { distanciaM: 1000, activoSeg: 1500, fcMedia: 120 })])
+  assert.deepEqual([sesiones[0].distM, sesiones[0].fc, sesiones[0].bit, sesiones[0].deReloj], [1000, 120, null, true])
+  const v = m.deporte(unir([nado(HOY, { distanciaM: 1000 })]), 'nat', per.periodo('dia', 0, HOY), HOY)
+  assert.deepEqual(v.detalle.tecnica, [])
+  assert.deepEqual(v.cifras.map((c) => c.v), ['30 min', '1000 m', '—', '—'])
 })
 
-test('mejor y peor semana: solo enteras; la peor, solo con sesión', () => {
-  // La del 14 está vacía y la del 21, en curso: ninguna puede ser la peor
-  const lista = [s('2026-11-30', { duracionSeg: 7200 }), s('2026-12-07', { duracionSeg: 3600 }), s('2026-12-21', { duracionSeg: 60 })]
-  const { mejor, peor } = e.mejorPeor(e.periodos(lista, 'semana', '2026-11-30', HOY))
-  assert.deepEqual([mejor.inicio, peor.inicio], ['2026-11-30', '2026-12-07'])
-  const vacias = e.mejorPeor(e.periodos([s('2026-12-22')], 'semana', '2026-12-07', HOY))
-  assert.equal(vacias.peor, null)
-  assert.equal(vacias.mejor.sesiones, 0)
-  assert.deepEqual(e.mejorPeor(e.periodos([], 'semana', '2026-12-21', HOY)), { mejor: null, peor: null })
+test('solo bitácora: es una sesión normal con las cifras anotadas', () => {
+  const datos = unir([], [bit(1, '2026-11-02', { distanciaM: 800, tiempoSeg: 1200, kcal: 150, swolf: 44 })])
+  const s = datos.sesiones[0]
+  assert.deepEqual([s.sp, s.durSeg, s.distM, s.kcal, s.fc, s.deReloj, s.tramos.length], ['nat', 1200, 800, 150, null, false, 0])
+  const r = m.resumen(datos, per.periodo('mes', -1, HOY), HOY)
+  assert.equal(r.heroe.n, 1)
+  assert.equal(r.deportes[0].clave, '800 m · SWOLF 44')
 })
 
-test('racha: la semana en curso suma si tiene sesión y no rompe si está vacía', () => {
-  const de = (fechas) => e.rachaSemanas(e.periodos(fechas.map((f) => s(f)), 'semana', '2026-11-23', HOY))
-  assert.deepEqual(de(['2026-11-23', '2026-11-30', '2026-12-14', '2026-12-22']), { actual: 2, mejor: 2 })
-  assert.deepEqual(de(['2026-12-07', '2026-12-14']), { actual: 2, mejor: 2 })
-  assert.deepEqual(de(['2026-11-23', '2026-11-30']), { actual: 0, mejor: 2 })
+test('las dos fuentes: se unen por día y mandan según el dato', () => {
+  const { sesiones } = unir(
+    [nado(HOY, { duracionSeg: 2000, distanciaM: 1000, kcalActivas: 200, fcMedia: 130 })],
+    [bit(7, HOY, { distanciaM: 1100, tiempoSeg: 1900, kcal: 250, swolf: 45, ritmoMedioSeg100m: 150 })])
+  assert.equal(sesiones.length, 1)
+  const s = sesiones[0]
+  assert.deepEqual([s.durSeg, s.distM, s.kcal, s.bit.swolf, s.bit.numero], [2000, 1000, 200, 45, 7])
+  assert.equal(unir([nado(HOY)], [bit(1, HOY, { distanciaM: 500 })]).sesiones[0].distM, 500)
 })
 
-test('comparativa con el periodo anterior: sin hoy, mismos días y solo si hay datos', () => {
-  const lista = [s('2026-10-30'), s('2026-11-25'), s('2026-12-22'), s(HOY)]
-  const c = e.comparativaAnterior(lista, '30d', HOY, '2026-01-01')
-  assert.deepEqual([c.actual.desde, c.actual.hasta, c.actual.sesiones], ['2026-11-24', '2026-12-22', 2])
-  assert.deepEqual([c.anterior.desde, c.anterior.hasta, c.anterior.dias, c.anterior.sesiones], ['2026-10-26', '2026-11-23', 29, 1])
-  assert.deepEqual(e.comparativaAnterior(lista, '30d', HOY, '2026-11-01'), { disponible: false })
-  assert.equal(e.comparativaAnterior(lista, 'todo', HOY, '2026-01-01'), null)
+test('varias el mismo día: se emparejan por orden y sobran las de la bitácora', () => {
+  const tarde = nado(HOY, { inicio: `${HOY}T18:00:00Z` })
+  const pronto = nado(HOY, { inicio: `${HOY}T07:00:00Z` })
+  const { sesiones } = unir([tarde, pronto, hc(HOY)], [bit(3, HOY), bit(2, HOY), bit(4, HOY)])
+  assert.deepEqual(sesiones.filter((s) => s.sp === 'nat').map((s) => [s.bit.numero, s.deReloj]).sort(), [[2, true], [3, true], [4, false]])
+  assert.equal(sesiones.find((s) => s.sp === 'fue').bit, null)
 })
 
-test('esta semana frente a la anterior, hasta el mismo día', () => {
-  const c = e.comparativaSemana([s('2026-12-15'), s('2026-12-18'), s('2026-12-21'), s(HOY)], HOY, '2026-01-01')
-  assert.deepEqual([c.actual.sesiones, c.anterior.sesiones, c.anterior.hasta], [1, 1, '2026-12-15'])
-  assert.equal(e.comparativaSemana([], '2026-12-21', '2026-01-01'), null)
-  assert.equal(e.comparativaSemana([], HOY, '2026-12-20'), null)
+const DATOS = unir(
+  [hc('2026-12-01', { duracionSeg: 3600 }), hc('2026-12-21', { duracionSeg: 1800 }), hc('2026-12-22', { tipo: 37, duracionSeg: 7200, distanciaM: 9000 }),
+    nado('2026-12-22', { duracionSeg: 1500, distanciaM: 1000 })],
+  [bit(1, '2026-11-15', { distanciaM: 900, tiempoSeg: 1400, ritmoMedioSeg100m: 170, swolf: 48, ciclosPorLargo: 12 }),
+    bit(2, '2026-12-22', { enfoque: 'Inventado', ritmoMedioSeg100m: 150, swolf: 44, ciclosPorLargo: 11, mPorCiclo: 2.2, cadenciaMedia: 20, cadenciaMax: 30, largos: 40, ciclos: 440, movBrazoPorLargo: 22 })])
+
+test('resumen: cifras del periodo y tarjetas ordenadas por tiempo', () => {
+  const r = m.resumen(DATOS, mes, HOY)
+  assert.deepEqual([r.heroe.n, r.heroe.etiqueta], [4, 'entrenamientos en diciembre'])
+  assert.deepEqual(r.heroe.cifras.map((c) => c.v), ['3 h 55 min', '10,0 km', '3 de 23'])
+  assert.deepEqual(r.deportes.map((d) => [d.sp, d.cuantas, d.clave]), [
+    ['sen', 1, '9,0 km en total'], ['fue', 2, 'media 45 min'], ['nat', 1, '1,0 km · SWOLF 44']])
+  assert.equal(r.heroe.nota, 'Natación desde el 15 nov (bitácora). El resto de deportes, desde el 1 dic (Health Connect).')
+  assert.deepEqual([r.celdas.length, r.hueco, r.lateral.items.length], [31, 1, 2])
+  assert.equal(m.resumen(DATOS, mes, HOY, '2026-12-01').lateral.items.length, 1)
 })
 
-test('tendencia: cambio a partir del 5 %, por semana, y datos insuficientes', () => {
-  assert.equal(e.cambio(104, 100).sentido, 'igual')
-  assert.equal(e.cambio(105, 100).sentido, 'sube')
-  assert.equal(e.cambio(95, 100).sentido, 'baja')
-  assert.equal(e.cambio(1, 0).sentido, 'sube')
-  assert.equal(e.cambio(null, 10).sentido, 'sinDatos')
-  // Una sesión cada día en las dos ventanas: igual ritmo por semana
-  const dias = Array.from({ length: 121 }, (_, i) => new Date(Date.UTC(2026, 7, 25 + i)).toISOString().slice(0, 10))
-  const t = e.tendencia(dias.map((f) => s(f)), HOY, '2026-01-01')
-  assert.deepEqual([t.sesiones.sentido, t.duracionSeg.sentido, t.distanciaM.sentido], ['igual', 'igual', 'sinDatos'])
-  assert.equal(e.tendencia([s('2026-12-01')], HOY, '2026-12-01'), null)
-  assert.equal(e.tendenciaReposo([], HOY, '2026-01-01'), null)
-  const reposo = [{ fecha: '2026-10-01', bpm: 60 }, { fecha: '2026-12-01', bpm: 54 }]
-  assert.equal(e.tendenciaReposo(reposo, HOY, '2026-01-01').sentido, 'baja')
+test('resumen: día, semana, año y periodo vacío', () => {
+  assert.equal(m.resumen(DATOS, per.periodo('dia', 0, HOY), HOY).heroe.nota, 'Sin ejercicio este día.')
+  assert.match(m.resumen(DATOS, per.periodo('semana', 0, HOY), HOY).heroe.nota, /Llevas 3; la semana sigue en curso/)
+  const anio = m.resumen(DATOS, per.periodo('anio', 0, HOY), HOY)
+  assert.deepEqual([anio.meses.length, anio.meses[10].desplazamiento, anio.meses[0].alto, anio.lateral.titulo], [12, -1, 0, 'Histórico'])
+  const vacio = m.resumen(DATOS, per.periodo('mes', -3, HOY), HOY)
+  assert.deepEqual([vacio.heroe.n, vacio.deportes.length, vacio.lateral.items.length], [0, 0, 0])
+  assert.equal(m.ultimoConDatos(DATOS.sesiones, per.periodo('mes', -3, HOY)), '2026-12-22')
 })
 
-test('mapa de calor: 12 meses, niveles, sin datos antes del primero y hoy en curso', () => {
-  const lista = [s('2026-12-20', { duracionSeg: 3600 }), s('2026-12-20', { duracionSeg: 1800 })]
-  const dias = e.mapaCalor(lista, HOY, '2026-12-01')
-  assert.deepEqual([dias[0].fecha, dias.at(-1).fecha, dias.at(-1).enCurso], ['2025-12-24', HOY, true])
-  const d = dias.find((x) => x.fecha === '2026-12-20')
-  assert.deepEqual([d.sesiones, d.minutos, e.nivel(d.minutos, 'minutos'), e.nivel(d.sesiones, 'sesiones')], [2, 90, 4, 2])
-  assert.equal(dias.find((x) => x.fecha === '2026-11-30').sinDatos, true)
-  assert.equal(dias.find((x) => x.fecha === '2026-12-01').sinDatos, false)
-  assert.deepEqual([e.nivel(0, 'minutos'), e.nivel(29, 'minutos'), e.nivel(30, 'minutos')], [0, 1, 2])
+test('deporte: barras diarias, marcas y métricas', () => {
+  const v = m.deporte(DATOS, 'nat', mes, HOY)
+  assert.deepEqual([v.barras.length, v.barras[21].v, v.titulo], [31, '1000 m', 'Metros por día'])
+  assert.deepEqual(v.marcas.map((x) => [x.l, x.v]), [
+    ['Sesión más larga', '25 min'], ['Mayor distancia', '1000 m'], ['Mejor ritmo medio', '2:30 /100 m'], ['Mejor SWOLF', '44']])
+  assert.deepEqual(v.cifras.map((c) => c.v), ['25 min', '1,0 km', '2:30 /100 m', '44'])
+  assert.equal(m.deporte(DATOS, 'nat', per.periodo('anio', 0, HOY), HOY).barras.length, 12)
+  assert.equal(m.deporte(DATOS, 'fue', mes, HOY).evolucion, undefined)
+  assert.equal(m.deporte(DATOS, 'pad', mes, HOY), null)
 })
 
-test('natación: ritmo, tramos, descansos y ausentes', () => {
-  const g = (a, b, tipo) => ({ inicio: `2026-12-20T08:0${a}:00Z`, fin: `2026-12-20T08:0${b}:00Z`, tipo, repeticiones: null })
-  const x = s('2026-12-20', {
-    inicio: '2026-12-20T08:00:00Z', tipo: 74, duracionSeg: 180, activoSeg: 120, distanciaM: 100,
-    segmentos: [g(0, 1, 62), g(1, 2, 44), g(2, 3, 62)],
-  })
-  const r = e.natacion(x)
-  assert.deepEqual([r.ritmo, r.pausaSeg, r.tramos, r.descansos], [120, 60, 2, 1])
-  assert.equal(fm.reloj(r.ritmo), '2:00')
-  const sin = e.natacion({ ...x, distanciaM: null, activoSeg: null, segmentos: [] })
-  assert.deepEqual([sin.ritmo, sin.pausaSeg, sin.tramos, sin.descansos], [null, null, null, null])
-  assert.equal(e.ritmoPor100(600, 0), null)
-  // La sesión sin distancia no entra en el ritmo medio
-  assert.equal(e.ritmoMedio([x, s(HOY, { tipo: 74, activoSeg: 900 })]), 120)
+test('línea de evolución: más arriba es mejor, salvo el sentido propio de cada métrica', () => {
+  const nat = DATOS.sesiones.filter((s) => s.sp === 'nat')
+  const y = (clave) => m.linea(nat, m.METRICAS.find((x) => x.clave === clave)).map((p) => p.y)
+  assert.deepEqual(y('ritmo'), [75, 15])
+  assert.deepEqual(y('cpl'), [75, 15])
+  assert.deepEqual(y('mpc'), [15])
+  assert.equal(y('cad').length, 1)
 })
 
-test('pulso en reposo por semana', () => {
-  const r = e.reposoPorSemana([{ fecha: '2026-12-14', bpm: 60 }, { fecha: '2026-12-15', bpm: 57 }, { fecha: '2026-12-22', bpm: 55 }], '2026-12-01', HOY)
-  assert.deepEqual(r.map((x) => [x.inicio, x.bpm, x.enCurso]), [['2026-11-30', null, false], ['2026-12-07', null, false], ['2026-12-14', 59, false], ['2026-12-21', 55, true]])
+test('sesión: técnica con «brazadas», frente a la media y anterior/siguiente con días vacíos', () => {
+  const v = m.deporte(DATOS, 'nat', per.periodo('dia', -1, HOY), HOY)
+  assert.equal(v.sub, 'Martes 22 de diciembre · Sesión #2 · Inventado')
+  assert.deepEqual(v.detalle.tecnica.map((t) => t.l), ['Vueltas (largos)', 'Brazadas', 'Brazadas por largo', 'Movimientos de brazo por largo', 'Metros por brazada', 'Cadencia media / máx.'])
+  assert.equal(v.detalle.tecnica.at(-1).v, '20 / 30 brazadas/min')
+  assert.deepEqual(v.detalle.comparativa, ['Duración: ▲ +1 min', 'Distancia: ▲ +50 m', 'Ritmo: ▼ −10 s/100 m (mejor)', 'SWOLF: ▼ −2,0 (mejor)', 'Brazadas por largo: ▼ −0,5 (mejor)'])
+  assert.deepEqual([v.anterior.fecha, v.siguiente], ['2026-11-15', null])
+  const vacio = m.deporte(DATOS, 'nat', per.periodo('dia', -20, HOY), HOY)
+  assert.deepEqual([vacio.actual, vacio.anterior.fecha, vacio.siguiente.fecha], [null, '2026-11-15', '2026-12-22'])
 })
 
-test('descarga: recorre las páginas y rechaza lo que no cumple el contrato', async () => {
-  const pedidas = []
-  const r = await descargar({
-    leerSesiones: async (p) => { pedidas.push(p); return { sesiones: [p.pagina], hayMas: p.pagina < 3 } },
-    leerDiario: async () => ({ pasos: [], fcReposo: [], hayMas: false }),
-  }, '2026-01-01', HOY)
-  assert.deepEqual(r.sesiones, [1, 2, 3])
-  assert.deepEqual(pedidas[2], { desde: '2026-01-01', hasta: HOY, pagina: 3 })
-  await assert.rejects(descargar({ leerSesiones: async () => '<html>', leerDiario: async () => ({}) }, HOY, HOY))
+test('anterior y siguiente van de sesión en sesión dentro del mismo día', () => {
+  const datos = unir([hc(HOY, { inicio: `${HOY}T07:00:00Z` }), hc(HOY, { inicio: `${HOY}T19:00:00Z`, duracionSeg: 600 })])
+  const v = m.deporte(datos, 'fue', per.periodo('dia', 0, HOY), HOY, 1)
+  assert.deepEqual([v.actual.durSeg, v.anterior.durSeg, v.siguiente, v.filas.length], [600, 1800, null, 2])
 })
 
-test('descarga: tramos de 5 años como mucho, sin huecos ni solapes', async () => {
-  assert.deepEqual(tramos('2015-01-01', HOY), [
-    { desde: '2015-01-01', hasta: '2019-12-31' },
-    { desde: '2020-01-01', hasta: '2024-12-31' },
-    { desde: '2025-01-01', hasta: HOY },
-  ])
-  assert.deepEqual(tramos('2026-03-01', HOY), [{ desde: '2026-03-01', hasta: HOY }])
-  const r = await descargar({
-    leerSesiones: async (p) => ({ sesiones: [p.desde], hayMas: false }),
-    leerDiario: async () => ({ pasos: [], fcReposo: [], hayMas: false }),
-  }, '2015-01-01', HOY)
-  assert.deepEqual(r.sesiones, ['2015-01-01', '2020-01-01', '2025-01-01'])
+test('tiempo de la sesión: tramos del reloj, si no los de la bitácora, si no nada', () => {
+  const t = (tipo, a, b) => ({ tipo, inicio: `${HOY}T08:${a}:00Z`, fin: `${HOY}T08:${b}:00Z` })
+  const conTramos = unir([nado(HOY, { segmentos: [t(62, '00', '06'), t(44, '06', '08'), t(62, '08', '09'), t(39, '09', '10')] })], [bit(1, HOY, { tiempoTotalSeg: 9999 })]).sesiones[0]
+  const a = m.tiempoSesion(conTramos)
+  assert.deepEqual(a.partes.map((p) => [p.clase, p.pct]), [['nado', 60], ['descanso', 20], ['nado', 10], ['pausa', 10]])
+  assert.equal(a.texto, 'Total 10:00 · nadando 7:00 · descanso 2:00 · pausado en el borde 1:00')
+  const deBitacora = unir([], [bit(1, HOY, { tiempoTotalSeg: 2000, pausadoSeg: 200 })]).sesiones[0]
+  assert.deepEqual(m.tiempoSesion(deBitacora).partes.map((p) => [p.clase, p.pct]), [['nado', 90], ['pausa', 10]])
+  assert.equal(m.tiempoSesion(unir([nado(HOY)]).sesiones[0]), null)
+  assert.equal(m.tiempoSesion(unir([hc(HOY, { segmentos: [t(62, '00', '06')] })]).sesiones[0]), null)
 })
 
-test('el ejemplo es determinista y cumple el contrato', async () => {
-  const d = datosDeEjemplo(HOY)
-  assert.deepEqual(d, datosDeEjemplo(HOY))
-  const campos = ['origen', 'inicio', 'fin', 'desfaseSeg', 'fecha', 'tipo', 'titulo', 'etiqueta', 'duracionSeg', 'activoSeg',
-    'distanciaM', 'kcalActivas', 'kcalTotales', 'fcMedia', 'fcMaxima', 'segmentos']
-  for (const x of d.sesiones) {
-    assert.deepEqual(Object.keys(x), campos)
-    assert.ok(x.fecha <= HOY && x.distanciaM !== 0)
-  }
-  const actividades = new Set(d.sesiones.map(e.nombreActividad))
-  for (const a of ['Natación en piscina', 'Senderismo', 'Fuerza', 'Pádel', 'Spinning', 'Entrenamiento libre']) assert.ok(actividades.has(a), a)
-  const semanas = e.periodos(d.sesiones, 'semana', e.primeraFecha(d.sesiones), HOY)
-  assert.ok(semanas.some((w) => w.entero && w.sesiones === 0) && semanas.some((w) => w.sesiones >= 4))
-  const bajado = await descargar(apiDeEjemplo(HOY), '2000-01-01', HOY)
-  assert.equal(bajado.sesiones.length, d.sesiones.length)
+test('nulos: ni 0 ni huecos en la técnica ni en la comparación', () => {
+  const datos = unir([], [bit(1, HOY)])
+  const v = m.deporte(datos, 'nat', per.periodo('dia', 0, HOY), HOY)
+  assert.deepEqual([v.detalle.tecnica, v.detalle.comparativa, v.detalle.tiempo], [[], [], null])
+  assert.deepEqual(v.cifras.map((c) => c.v), ['—', '—', '—'])
+  assert.equal(m.resumen(datos, per.periodo('dia', 0, HOY), HOY).heroe.cifras[2].v, '—')
 })
 
-test('el service worker no guarda nada de ejercicio', () => {
-  const de = (ruta) => seGuarda(new URL(ruta, 'https://api.myafiappdomain.com'))
-  assert.equal(de('/api/ejercicio/sesiones?desde=2026-01-01'), false)
-  assert.equal(de('/api/ejercicio/diario'), false)
-  assert.equal(de('/api/habitos/definiciones'), true)
-  assert.equal(seGuarda(new URL('https://otro.test/api/tareas')), false)
+test('formatos', () => {
+  assert.deepEqual([fm.duracion(4320), fm.duracion(2700), fm.km(1200), fm.km(850), fm.ritmo(132), fm.ritmo(null)],
+    ['1 h 12 min', '45 min', '1,2 km', '850 m', '2:12 /100 m', '—'])
 })
 
-test('leyenda y tabla: por tiempo, de mayor a menor, con «Otras» al final', () => {
-  const lista = [s(HOY, { etiqueta: 'A', duracionSeg: 600 }), s(HOY, { etiqueta: 'B', duracionSeg: 1200 }),
-    s(HOY, { etiqueta: 'C', duracionSeg: 4000 }), s(HOY, { etiqueta: 'D', duracionSeg: 3000 })]
-  // C y D sin color propio: juntas suman más que nadie y aun así van las últimas
-  const serie = (x) => (['A', 'B'].includes(x.etiqueta) ? x.etiqueta : e.OTRAS)
-  const r = e.porActividad(lista, serie)
-  assert.deepEqual(r.map((a) => [a.actividad, a.duracionSeg]), [['B', 1200], ['A', 600], ['Otras', 7000]])
+test('descarga: tramos de 5 años, todas las páginas y sigue sin la bitácora', async () => {
+  assert.deepEqual(tramos('2015-01-01', HOY), [{ desde: '2015-01-01', hasta: '2019-12-31' }, { desde: '2020-01-01', hasta: '2024-12-31' }, { desde: '2025-01-01', hasta: HOY }])
+  const leerSesiones = async ({ pagina }) => ({ sesiones: [pagina], hayMas: pagina < 2 })
+  const falla = async () => { throw new Error('404') }
+  const r = await descargar({ leerSesiones, leerNatacion: falla }, '2026-01-01', HOY)
+  assert.deepEqual(r, { sesiones: [1, 2], bitacora: [] })
+  assert.deepEqual((await descargar({ leerSesiones, leerNatacion: async () => '<html>' }, '2026-01-01', HOY)).bitacora, [])
+  await assert.rejects(descargar({ leerSesiones: falla, leerNatacion: falla }, '2026-01-01', HOY))
 })
 
-test('escala del pulso: ajustada a los datos, con margen y sin empezar en cero', () => {
-  const e1 = escalaAjustada([54, null, 61, 58])
-  assert.ok(e1.min > 0 && e1.min < 54 && e1.max > 61)
-  assert.ok(e1.max - e1.min <= 20)
-  assert.deepEqual([e1.marcas[0], e1.marcas.at(-1)], [e1.min, e1.max])
-  assert.ok(e1.marcas.length >= 3 && e1.marcas.length <= 6 && e1.marcas.every(Number.isInteger))
-  const plano = escalaAjustada([60, 60])
-  assert.ok(plano.min < 60 && plano.max > 60)
-  assert.equal(escalaAjustada([null, null]), null)
-})
-
-test('pulso: una semana sin dato es un hueco, no un cero', () => {
-  const r = e.reposoPorSemana([{ fecha: '2026-12-01', bpm: 60 }, { fecha: '2026-12-15', bpm: 56 }, { fecha: '2026-12-22', bpm: 55 }], '2026-11-30', HOY)
-  assert.deepEqual(r.map((x) => x.bpm), [60, null, 56, 55])
-  assert.deepEqual(trozosLinea(r.map((x) => x.bpm)), [[0], [2, 3]])
-  assert.ok(escalaAjustada(r.map((x) => x.bpm)).min > 40)
-})
-
-test('fechas del eje: ni se salen ni se pisan ni quedan cortadas al abrir', () => {
-  for (const [n, paso, desde] of [[53, 12, 336], [53, 5, 0], [5, 48, 0], [13, 23, 40], [1, 48, 0]]) {
-    let libre = desde
-    for (const [, p] of [...etiquetasEje(n, paso, desde)].sort(([a], [b]) => a - b)) {
-      const x0 = p.textAnchor === 'start' ? p.x : p.textAnchor === 'end' ? p.x - 44 : p.x - 22
-      assert.ok(x0 >= libre && x0 + 44 <= n * paso + 0.001, `${n}/${paso}/${desde}`)
-      libre = x0 + 44
-    }
-  }
-})
-
-test('«Ver más»: 8 y luego 8 más, sobre lo ya cargado, sin peticiones nuevas', async () => {
-  let peticiones = 0
+test('sin bitácora no hay métricas de natación ni bloque de técnica', async () => {
   const api = apiDeEjemplo(HOY)
-  const contar = (f) => (p) => { peticiones++; return f(p) }
-  const { sesiones } = await descargar({ leerSesiones: contar(api.leerSesiones), leerDiario: contar(api.leerDiario) }, '2025-01-01', HOY)
-  const antes = peticiones
-  const primero = e.recientes(sesiones, 8)
-  const segundo = e.recientes(sesiones, 16)
-  assert.deepEqual([primero.visibles.length, segundo.visibles.length, segundo.restantes], [8, 16, sesiones.length - 16])
-  assert.equal(primero.visibles[0], sesiones.at(-1))
-  assert.equal(peticiones, antes)
-  // El componente no tiene por dónde pedir nada: no importa la API, la carga ni el hook
-  const fuente = readFileSync(new URL('../src/components/ejercicio/Sesiones.jsx', import.meta.url), 'utf8')
-  assert.doesNotMatch(fuente, /from '[^']*(api\/|hooks\/|carga)|fetch\(/)
+  const { sesiones } = await descargar({ ...api, leerNatacion: async () => { throw new Error() } }, '2025-01-01', HOY)
+  const datos = unir(sesiones, [])
+  const v = m.deporte(datos, 'nat', per.periodo('anio', 0, HOY), HOY)
+  assert.equal(v.evolucion, undefined)
+  assert.ok(v.marcas.every((x) => !/ritmo|SWOLF/.test(x.l)))
 })
 
-// ── E3c ─────────────────────────────────────────────────────────────────────
-
-test('el rango inicial de Ejercicio es 90 días', () => {
-  assert.equal(v.leerRango(new URLSearchParams()), '90d')
-  assert.equal(v.leerRango(new URLSearchParams('rango=todo')), 'todo')
-  assert.equal(v.leerRango(new URLSearchParams('rango=x')), '90d')
+test('los datos de ejemplo unen las dos fuentes', async () => {
+  const { sesiones, bitacora } = await descargar(apiDeEjemplo(HOY), '2025-01-01', HOY)
+  assert.ok(bitacora.length > 5)
+  assert.ok(unir(sesiones, bitacora).sesiones.some((s) => s.bit && s.deReloj))
 })
 
-test('el detalle cambia con el rango', () => {
-  assert.deepEqual(['30d', '90d', '12m', 'todo'].map(v.agrupacionDetalle), ['sesion', 'semana', 'mes', 'mes'])
-  assert.deepEqual(['30d', '90d', '12m', 'todo'].map(v.agrupacionResumen), ['semana', 'semana', 'mes', 'mes'])
+test('en pantalla no aparece «ciclo»: ni en textos ni en el modelo', () => {
+  const todo = JSON.stringify([m.METRICAS.map((x) => [x.l, x.ayuda, x.largo(2)]), m.tecnica(DATOS.sesiones.at(-1).bit), m.deporte(DATOS, 'nat', mes, HOY).barras.map((b) => [b.l, b.v, b.alt])])
+  assert.ok(!/ciclo/i.test(todo))
+  const carpeta = new URL('../src/components/ejercicio/', import.meta.url)
+  const fuentes = [...readdirSync(carpeta).map((f) => new URL(f, carpeta)), new URL('../src/pages/Ejercicio.jsx', import.meta.url)]
+  for (const f of fuentes) assert.ok(!/ciclo/i.test(readFileSync(f, 'utf8')), String(f))
 })
 
-test('agrupar por sesión, por semana y por mes', () => {
-  const lista = [s('2026-12-10', { distanciaM: 500 }), s('2026-12-10'), s('2026-12-22'), s('2026-09-01')]
-  const porSesion = v.datosEvolucion(lista, 'sesion', '2026-12-01', HOY)
-  assert.deepEqual(porSesion.map((d) => [d.sesion.fecha, d.distanciaM, d.elegible]), [['2026-12-10', 500, true], ['2026-12-10', null, true], ['2026-12-22', null, true]])
-  assert.equal(new Set(porSesion.map((d) => d.clave)).size, 3)
-  const porSemana = v.datosEvolucion(lista, 'semana', '2026-12-07', HOY)
-  assert.deepEqual(porSemana.map((d) => [d.clave, d.sesiones, d.elegible, d.enCurso]), [['2026-12-07', 2, true, false], ['2026-12-14', 0, true, false], ['2026-12-21', 1, false, true]])
-  const porMes = v.datosEvolucion(lista, 'mes', '2026-11-01', HOY)
-  assert.deepEqual(porMes.map((d) => [d.clave, d.sesiones, d.elegible]), [['2026-11-01', 0, true], ['2026-12-01', 3, false]])
-})
-
-test('mejor barra: empates, un solo dato, huecos, ceros y periodo en curso', () => {
-  const d = (valor, elegible = true) => ({ valor, elegible })
-  const r = v.mejores([d(3), d(5), d(null), d(5), d(9, false)])
-  assert.deepEqual([[...r.indices], r.rotulo], [[1, 3], 3])
-  const uno = v.mejores([d(4)])
-  assert.deepEqual([[...uno.indices], uno.rotulo], [[0], 0])
-  for (const nada of [[], [d(0), d(null)], [d(7, false)]]) assert.equal(v.mejores(nada).rotulo, null)
-})
-
-test('hasta 24 barras caben sin desplazamiento', () => {
-  assert.ok(v.pasoBarra(250, 24) * 24 <= 250)
-  assert.equal(v.pasoBarra(250, 40), 12)
-  assert.equal(v.pasoBarra(1000, 3), 48)
-})
-
-test('ritmo: eje ajustado al rango real, con huecos en las sesiones sin distancia', () => {
-  const ritmos = [182, null, 195, 188, null]
-  const eje = escalaAjustada(ritmos)
-  assert.ok(eje.min > 150 && eje.min < 182 && eje.max > 195 && eje.max < 230)
-  assert.deepEqual(trozosLinea(ritmos), [[0], [2, 3]])
-})
-
-test('comparativas compactas: flechas con porcentaje', () => {
-  const t = (sesiones, duracionSeg, distanciaM) => ({ sesiones, duracionSeg, distanciaM })
-  const r = v.diferencias(t(3, 900, null), t(2, 1000, null))
-  assert.deepEqual(r.map(([n2, c]) => [n2, v.flecha(c)]), [['Sesiones', '▲ 50 %'], ['Tiempo', '▼ 10 %']])
-  assert.equal(v.flecha(e.cambio(2, 0)), '▲ (antes 0)')
-  assert.equal(v.flecha(e.cambio(102, 100)), '= 2 %')
-  assert.equal(v.flecha(e.cambio(null, 100)), '—')
-})
-
-test('comparación con la media de la actividad', () => {
-  const nado = (fecha, extra) => s(fecha, { tipo: 74, ...extra })
-  const x = nado('2026-12-01', { duracionSeg: 3600, distanciaM: 1500, activoSeg: 1800, fcMedia: 130 })
-  const lista = [x, nado('2026-12-02', { duracionSeg: 1800, distanciaM: 500, activoSeg: 900, fcMedia: 120 }), nado('2026-12-03', { duracionSeg: 1800 })]
-  const r = v.comparaConMedia(x, lista)
-  assert.deepEqual(r.map((f) => [f.texto, f.valor, Math.round(f.media), v.flecha(f.cambio)]), [
-    ['Duración', 3600, 2400, '▲ 50 %'], ['Distancia', 1500, 1000, '▲ 50 %'], ['Ritmo /100 m', 120, 135, '▼ 11 %'], ['Pulso medio', 130, 127, '= 2 %'],
-  ])
-  const fuerza = v.comparaConMedia(s(HOY), [s(HOY)])
-  assert.deepEqual(fuerza.map((f) => [f.texto, v.flecha(f.cambio)]), [['Duración', '= 0 %'], ['Distancia', '—'], ['Pulso medio', '—']])
-})
-
-test('anterior y siguiente de la misma actividad, con la primera y la última', () => {
-  const a = s('2026-10-01'), otra = s('2026-10-05', { tipo: 74 }), b = s('2026-11-01'), c = s('2026-12-01')
-  const lista = [c, otra, a, b]
-  assert.deepEqual(v.vecinas(lista, a), { anterior: null, siguiente: b })
-  assert.deepEqual(v.vecinas(lista, b), { anterior: a, siguiente: c })
-  assert.deepEqual(v.vecinas(lista, c), { anterior: b, siguiente: null })
-  assert.deepEqual(v.vecinas(lista, otra), { anterior: null, siguiente: null })
-})
-
-test('la dirección de una sesión no lleva datos: van en el estado del historial', () => {
-  const x = s('2026-12-20', { tipo: 0, etiqueta: 'Pádel' })
-  const d = v.destinoSesion(x, '?pestana=actividad&rango=30d', 'm1')
-  assert.equal(d.ruta, '/ejercicio/sesion')
-  assert.doesNotMatch(d.ruta, /[?#]|\d|pádel/i)
-  assert.deepEqual(d.state, { sesion: { origen: 'x', inicio: x.inicio }, busqueda: '?pestana=actividad&rango=30d', montaje: 'm1' })
-  assert.equal(v.buscarSesion([s(HOY), x], d.state.sesion), x)
-  assert.equal(v.buscarSesion([x], undefined), null)
-  // El service worker solo guarda respuestas de la API: la pantalla de sesión, no
-  assert.equal(seGuarda(new URL(d.ruta, 'https://app.test')), false)
-  const sw = readFileSync(new URL('../src/sw.js', import.meta.url), 'utf8')
-  assert.doesNotMatch(sw, /NavigationRoute|request\.mode/)
-})
-
-test('hora local de la sesión', () => {
-  assert.equal(v.horaLocal({ inicio: '2026-06-01T17:30:00Z', desfaseSeg: 7200 }), '19:30')
-  assert.equal(v.horaLocal({ inicio: '2026-06-01T17:30:00Z', desfaseSeg: null }), null)
-})
-
-test('tope del eje de barras: redondo, y los enteros pequeños tal cual', () => {
-  assert.deepEqual([1, 3, 109, 173, 1175, 2900].map(topeBarras), [1, 3, 150, 200, 1500, 3000])
+test('las respuestas de ejercicio no se guardan en la caché del service worker', () => {
+  const url = (ruta) => new URL(ruta, 'https://api.myafiappdomain.com')
+  for (const r of ['/api/ejercicio/sesiones', '/api/ejercicio/diario', '/api/ejercicio/natacion?desde=2026-01-01']) assert.equal(seGuarda(url(r)), false, r)
 })

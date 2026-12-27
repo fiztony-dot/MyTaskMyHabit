@@ -1,12 +1,12 @@
-// Descarga paginada de los dos endpoints. [pedir] hace una petición y devuelve el cuerpo de la respuesta.
+// Descarga paginada. [pedir] hace una petición y devuelve el cuerpo de la respuesta.
 
-async function paginas(pedir, params, campos) {
-  const filas = Object.fromEntries(campos.map((c) => [c, []]))
+async function paginas(pedir, params) {
+  const filas = []
   for (let pagina = 1; ; pagina++) {
     const respuesta = await pedir({ ...params, pagina })
     // Una respuesta que no cumple el contrato (p. ej. el HTML de la web) no es «cero datos»
-    if (!campos.every((c) => Array.isArray(respuesta?.[c]))) throw new Error('Respuesta no válida')
-    for (const c of campos) filas[c].push(...respuesta[c])
+    if (!Array.isArray(respuesta?.sesiones)) throw new Error('Respuesta no válida')
+    filas.push(...respuesta.sesiones)
     if (!respuesta.hayMas) return filas
   }
 }
@@ -22,14 +22,13 @@ export function tramos(desde, hasta) {
   return lista
 }
 
-/** Todo lo que hay entre [desde] y [hasta]. Los pasos vienen en el diario, pero aún no se usan. */
-export async function descargar({ leerSesiones, leerDiario }, desde, hasta) {
-  const partes = await Promise.all(tramos(desde, hasta).map((t) => Promise.all([
-    paginas(leerSesiones, t, ['sesiones']),
-    paginas(leerDiario, t, ['pasos', 'fcReposo']),
-  ])))
-  return {
-    sesiones: partes.flatMap(([a]) => a.sesiones),
-    fcReposo: partes.flatMap(([, b]) => b.fcReposo),
-  }
+const todo = async (pedir, desde, hasta) => (await Promise.all(tramos(desde, hasta).map((t) => paginas(pedir, t)))).flat()
+
+/** Sesiones y bitácora. Si la bitácora falla, se sigue sin ella; si fallan las sesiones, es un error. */
+export async function descargar({ leerSesiones, leerNatacion }, desde, hasta) {
+  const [sesiones, bitacora] = await Promise.all([
+    todo(leerSesiones, desde, hasta),
+    todo(leerNatacion, desde, hasta).catch(() => []),
+  ])
+  return { sesiones, bitacora }
 }

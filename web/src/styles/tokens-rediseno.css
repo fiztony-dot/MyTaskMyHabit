@@ -1,0 +1,66 @@
+/* Tokens del rediseño visual («editorial sobria»). Un solo sitio para colores, tipografías, tamaños,
+   espaciados, radios y sombras. Definir las variables no cambia nada: de momento solo las usa Ejercicio,
+   dentro de su contenedor (styles/ejercicio.css). */
+
+:root {
+  --rd-papel: #F6F4EF;
+  --rd-superficie: #FFFFFF;
+  --rd-superficie-suave: #FBFAF7;
+  --rd-hundido: #EAE6DB;
+  --rd-tinta: #16181D;
+  --rd-apagado: #5F5E5A;
+  --rd-linea: #DDD8CC;
+  --rd-trazo: #B8B2A3;
+  --rd-acento: #D9552B;
+  --rd-acento-texto: #B93E15;
+
+  --rd-dep-nat: #2B6CB0;
+  --rd-dep-fue: #8F2D2D;
+  --rd-dep-pad: #7A9A2E;
+  --rd-dep-sen: #C98A1B;
+  --rd-dep-spi: #1F8A8A;
+  --rd-dep-lib: #8A8F98;
+  --rd-dep-otro1: #6B5B95;
+  --rd-dep-otro2: #A0522D;
+  --rd-dep-otro3: #4A6B52;
+
+  --rd-descanso: #E0B35A;
+  --rd-pausa: #C98A1B;
+
+  --rd-serif: 'Newsreader', Georgia, serif;
+  --rd-sans: 'Inter', system-ui, sans-serif;
+  --rd-texto-xs: 12px;
+  --rd-texto-s: 13px;
+  --rd-texto: 14px;
+  --rd-titulo-s: 20px;
+  --rd-titulo: 28px;
+  --rd-titulo-l: 42px;
+  --rd-heroe: 56px;
+
+  --rd-esp-1: 4px;
+  --rd-esp-2: 8px;
+  --rd-esp-3: 12px;
+  --rd-esp-4: 20px;
+  --rd-esp-5: 32px;
+
+  --rd-radio-s: 6px;
+  --rd-radio: 8px;
+  --rd-radio-l: 10px;
+  --rd-sombra: 0 1px 2px rgba(22, 24, 29, 0.08);
+}
+
+/* Tema oscuro: los mismos papeles, invertidos */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
+    --rd-tinta: #F1EEE7; --rd-apagado: #ABA79D; --rd-linea: #3A3C42; --rd-trazo: #6E6A61; --rd-acento-texto: #FF8A63;
+    --rd-dep-nat: #6FA8E8; --rd-dep-fue: #E07070; --rd-dep-pad: #A9C95A; --rd-dep-sen: #E3A93F;
+    --rd-dep-spi: #4FC2C2; --rd-dep-lib: #AEB3BC; --rd-dep-otro1: #AC9BD8; --rd-dep-otro2: #D8906A; --rd-dep-otro3: #8FB89A;
+  }
+}
+:root[data-theme="dark"] {
+  --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
+  --rd-tinta: #F1EEE7; --rd-apagado: #ABA79D; --rd-linea: #3A3C42; --rd-trazo: #6E6A61; --rd-acento-texto: #FF8A63;
+  --rd-dep-nat: #6FA8E8; --rd-dep-fue: #E07070; --rd-dep-pad: #A9C95A; --rd-dep-sen: #E3A93F;
+  --rd-dep-spi: #4FC2C2; --rd-dep-lib: #AEB3BC; --rd-dep-otro1: #AC9BD8; --rd-dep-otro2: #D8906A; --rd-dep-otro3: #8FB89A;
+}

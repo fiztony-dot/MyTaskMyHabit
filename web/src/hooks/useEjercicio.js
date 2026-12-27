@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { leerDiario, leerSesiones } from '../api/ejercicio'
+import { leerNatacion, leerSesiones } from '../api/ejercicio'
 import { descargar } from '../lib/ejercicio/carga'
-import { ordenarSesiones, primeraFecha } from '../lib/ejercicio/calculo'
+import { unir } from '../lib/ejercicio/sesiones'
 import { apiDeEjemplo } from '../lib/ejercicio/ejemplo'
 import { hoyLocal } from '../lib/habitos/fechas'
 
@@ -24,12 +24,10 @@ export function useEjercicio(ejemplo) {
   const clave = `${ejemplo}·${intento}·${hoy}`
   useEffect(() => {
     let vigente = true
-    const api = ejemplo ? apiDeEjemplo(hoy) : { leerSesiones, leerDiario }
+    const api = ejemplo ? apiDeEjemplo(hoy) : { leerSesiones, leerNatacion }
     descargar(api, DESDE_SIEMPRE, hoy)
-      .then(({ sesiones, fcReposo }) => vigente && setEstado({
-        clave, sesiones: ordenarSesiones(sesiones), fcReposo, primera: primeraFecha(sesiones, fcReposo), fallo: false,
-      }))
-      .catch(() => vigente && setEstado({ clave, sesiones: [], fcReposo: [], primera: null, fallo: true }))
+      .then(({ sesiones, bitacora }) => vigente && setEstado({ clave, datos: unir(sesiones, bitacora), fallo: false }))
+      .catch(() => vigente && setEstado({ clave, datos: unir([]), fallo: true }))
     return () => { vigente = false }
   }, [clave, ejemplo, hoy])
 
@@ -37,9 +35,7 @@ export function useEjercicio(ejemplo) {
   const listo = estado?.clave === clave
 
   return {
-    sesiones: listo ? estado.sesiones : [],
-    fcReposo: listo ? estado.fcReposo : [],
-    primera: listo ? estado.primera : null,
+    datos: listo ? estado.datos : null,
     fallo: listo && estado.fallo,
     cargando: !listo,
     hoy,

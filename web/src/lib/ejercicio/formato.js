@@ -1,10 +1,24 @@
-// Textos de las cifras. Un valor ausente se escribe «—», nunca 0.
-
-import { formatear } from '../habitos/fechas.js'
-import { numero } from '../habitos/textos.js'
+// Textos en castellano. Un valor ausente se escribe «—», nunca 0.
 
 export const SIN = '—'
-export { numero }
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+const partes = (f) => {
+  const [a, m, d] = f.split('-').map(Number)
+  return { dia: d, mes: m - 1, semana: new Date(Date.UTC(a, m - 1, d)).getUTCDay() }
+}
+export const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+export const nombreDia = (f) => DIAS[partes(f).semana]
+/** «sáb 26 dic» */
+export const diaBreve = (f) => { const p = partes(f); return `${DIAS[p.semana].slice(0, 3)} ${p.dia} ${MESES_CORTOS[p.mes]}` }
+/** «sábado 26 de diciembre» */
+export const diaLargo = (f) => { const p = partes(f); return `${DIAS[p.semana]} ${p.dia} de ${MESES[p.mes]}` }
+/** «26 dic» */
+export const diaCorto = (f) => { const p = partes(f); return `${p.dia} ${MESES_CORTOS[p.mes]}` }
+
+export const decimal = (v, n) => v.toFixed(n).replace('.', ',')
 
 /** «45 min», «1 h 05 min». */
 export function duracion(seg) {
@@ -13,25 +27,15 @@ export function duracion(seg) {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`
 }
 
-export function distancia(m) {
-  if (m == null) return SIN
-  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km`
-}
-
-/** «2:05», minutos y segundos. */
+/** «2:05» */
 export function reloj(seg) {
   if (seg == null) return SIN
   const s = Math.round(seg)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-export const calorias = (n) => (n == null ? SIN : `${numero(Math.round(n))} kcal`)
-export const pulso = (n) => (n == null ? SIN : `${Math.round(n)} ppm`)
-export const sesiones = (n) => `${numero(n)} ${n === 1 ? 'sesión' : 'sesiones'}`
-export const conSigno = (n, texto = numero) => (n > 0 ? `+${texto(n)}` : n < 0 ? `−${texto(-n)}` : texto(0))
-
-export const diaCorto = (f) => formatear(f, { day: 'numeric', month: 'short' })
-export const diaLargo = (f) => formatear(f, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-export const nombrePeriodo = (tipo, inicio) => (tipo === 'mes'
-  ? formatear(inicio, { month: 'long', year: 'numeric' })
-  : `Semana del ${formatear(inicio)}`)
+export const ritmo = (seg) => (seg == null ? SIN : `${reloj(seg)} /100 m`)
+/** «1,2 km» o «850 m». */
+export const km = (m) => (m == null ? SIN : m >= 1000 ? `${decimal(m / 1000, 1)} km` : `${Math.round(m)} m`)
+/** En natación, la distancia de una sesión va en metros. */
+export const distanciaSesion = (s) => (s.distM > 0 ? (s.sp === 'nat' ? `${Math.round(s.distM)} m` : km(s.distM)) : SIN)

@@ -1,82 +1,55 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
-import { coloresDe } from '../components/ejercicio/colores'
-import MapaTendencias from '../components/ejercicio/MapaTendencias'
-import PorEjercicio from '../components/ejercicio/PorEjercicio'
+import Cabecera from '../components/ejercicio/Cabecera'
+import Deporte from '../components/ejercicio/Deporte'
 import Resumen from '../components/ejercicio/Resumen'
-import SesionDetalle from '../components/ejercicio/SesionDetalle'
 import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
-import { diaLargo } from '../lib/ejercicio/formato'
-import { enRango, nombreActividad, ventana } from '../lib/ejercicio/calculo'
-import { buscarSesion, destinoSesion, leerRango, RANGO_INICIAL } from '../lib/ejercicio/vista'
-import { RANGOS } from '../lib/habitos/enlaces'
+import { deporte, primerDia, resumen, ultimoConDatos } from '../lib/ejercicio/modelo'
+import { desplazamientoDe, escribirEstado, leerEstado, limites, periodo } from '../lib/ejercicio/periodos'
 import { useAuth } from '../hooks/useAuth'
 import { useEjercicio } from '../hooks/useEjercicio'
-import '../styles/habitos.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/newsreader/latin-400.css'
+import '@fontsource/newsreader/latin-500.css'
+import '../styles/tokens-rediseno.css'
 import '../styles/ejercicio.css'
-
-const PESTANAS = [['resumen', 'Resumen'], ['actividad', 'Por ejercicio'], ['mapa', 'Mapa y tendencias']]
 
 export default function Ejercicio() {
   const { logout } = useAuth()
-  const [paramsUrl, setParams] = useSearchParams()
-  const { vista } = useParams()
+  const { vista: subruta } = useParams()
+  const [params, setParams] = useSearchParams()
   const location = useLocation()
-  const navigate = useNavigate()
-  // La pantalla de una sesión solo vale si se ha llegado desde este panel: tras recargar, no
-  const [montaje] = useState(() => Math.random().toString(36).slice(2))
-  const enSesion = vista === 'sesion' && location.state?.montaje === montaje
-  // Su dirección va sin nada: la pestaña, el rango y el ejemplo del panel viajan en el estado
-  const params = enSesion ? new URLSearchParams(location.state.busqueda) : paramsUrl
-  const pestana = PESTANAS.find(([clave]) => clave === params.get('pestana'))?.[0] ?? 'resumen'
-  const rango = leerRango(params)
-  const ejemplo = params.get('ejemplo') === '1'
-  // La actividad no va en la dirección: es un dato de salud y las direcciones quedan en historiales
-  const [actividad, setActividad] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { sesiones, fcReposo, primera, fallo, cargando, hoy, actualizar } = useEjercicio(ejemplo)
-  const colores = useMemo(() => coloresDe(sesiones), [sesiones])
+  const estado = leerEstado(params)
+  const { datos, fallo, cargando, hoy, actualizar } = useEjercicio(estado.ejemplo)
 
-  // La pestaña y el rango viajan en la dirección; lo que coincide con lo inicial no se escribe
-  const cambiar = (clave, valor, inicial, opciones) => setParams((p) => {
-    const q = new URLSearchParams(p)
-    if (valor === inicial) q.delete(clave)
-    else q.set(clave, valor)
-    return q
-  }, opciones)
+  // La pantalla vive en la dirección: «atrás» y recargar funcionan. El día pulsado, en el historial
+  const ir = (cambios, opciones) => setParams(escribirEstado({ ...estado, ...cambios }), opciones)
 
-  const hayDatos = !cargando && !fallo && (sesiones.length > 0 || fcReposo.length > 0)
-  const sesion = enSesion ? buscarSesion(sesiones, location.state.sesion) : null
+  // Ya no hay subpáginas: la sesión es la vista «día» de un deporte
+  if (subruta) return <Navigate to="/ejercicio" replace />
 
-  // Al volver de una sesión, el panel sigue donde estaba
-  const panel = useRef(null)
-  const vuelta = useRef(null)
-  const abrir = (s) => {
-    vuelta.current = { alto: panel.current?.scrollTop ?? 0, foco: document.activeElement }
-    const { ruta, state } = destinoSesion(s, location.search, montaje)
-    navigate(ruta, { state })
+  const p = periodo(estado.periodo, estado.desplazamiento, hoy)
+  const sesiones = datos?.sesiones ?? []
+  const puede = limites(p, primerDia(sesiones))
+  const enDeporte = estado.vista === 'deporte'
+  const vista = sesiones.length === 0 ? null : enDeporte
+    ? deporte(datos, estado.deporte, p, hoy, estado.sesion, estado.metrica)
+    : resumen(datos, p, hoy, location.state?.dia)
+
+  if (!cargando && !fallo && sesiones.length > 0 && !vista) return <Navigate to="/ejercicio" replace />
+
+  const abrirSesion = (s) => {
+    const delDia = sesiones.filter((x) => x.sp === s.sp && x.fecha === s.fecha)
+    ir({ vista: 'deporte', deporte: s.sp, periodo: 'dia', desplazamiento: desplazamientoDe('dia', s.fecha, hoy), sesion: delDia.indexOf(s) })
   }
-  const cambiarSesion = (s) => {
-    const { ruta, state } = destinoSesion(s, location.state.busqueda, montaje)
-    navigate(ruta, { state, replace: true })
-  }
-  useLayoutEffect(() => {
-    if (enSesion || !vuelta.current) return
-    const { alto, foco } = vuelta.current
-    // Las gráficas se miden de nuevo al volver a verse
-    const id = requestAnimationFrame(() => {
-      vuelta.current = null
-      if (panel.current) panel.current.scrollTop = alto
-      if (foco?.isConnected) foco.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(id)
-  }, [enSesion])
-
-  const comunes = { sesiones, hoy, primera, rango, colores, onAbrir: abrir }
-
-  if ((vista && !enSesion) || (enSesion && !cargando && !sesion)) return <Navigate to="/ejercicio" replace />
+  const ultimo = vista ? ultimoConDatos(sesiones, p, enDeporte ? estado.deporte : null) : null
+  const destino = ultimo ? desplazamientoDe(estado.periodo, ultimo, hoy) : estado.desplazamiento
+  const irADatos = destino === p.off ? null : () => ir({ desplazamiento: destino, sesion: 0 })
+  const verMes = (desplazamiento) => ir({ periodo: 'mes', desplazamiento, sesion: 0 })
 
   return (
     <AppLayout
@@ -86,71 +59,54 @@ export default function Ejercicio() {
       sidebarCollapsed
       sidebar={<SidebarEjercicio onLogout={logout} />}
     >
-      <div className="ej-raiz">
-      <header className="hb-cabecera ej-cabecera">
-        <h1>Ejercicio</h1>
-        {!enSesion && (
-        <nav className="hb-pestanas" role="tablist" aria-label="Vista">
-          {PESTANAS.map(([clave, texto]) => (
-            <button key={clave} role="tab" aria-selected={pestana === clave} onClick={() => cambiar('pestana', clave, 'resumen')}>{texto}</button>
-          ))}
-        </nav>
-        )}
-        {!enSesion && (
-        <div className="hb-rangos" role="group" aria-label="Rango de fechas">
-          {RANGOS.map(([clave, texto]) => (
-            <button key={clave} aria-pressed={rango === clave} onClick={() => cambiar('rango', clave, RANGO_INICIAL, { replace: true })}>{texto}</button>
-          ))}
-        </div>
-        )}
-        <button className={enSesion ? 'hb-icono ej-al-final' : 'hb-icono'} onClick={actualizar} aria-label="Actualizar" title="Actualizar">
-          <span className="material-icons" aria-hidden="true">refresh</span>
-        </button>
-      </header>
+      <main className="ej-raiz">
+        <div className="ej-hoja">
+          <Cabecera
+            estado={estado} p={p} puede={puede} deporte={enDeporte ? vista?.nombre : null}
+            onResumen={() => ir({ vista: 'resumen' })}
+            onPeriodo={(clave) => ir({ periodo: clave, desplazamiento: 0, sesion: 0 })}
+            onMover={(paso) => ir({ desplazamiento: p.off + paso, sesion: 0 })}
+            onActualizar={actualizar}
+          />
 
-      {ejemplo && (
-        <div className="ej-ejemplo" role="status">
-          <strong>Datos de ejemplo, no son tuyos</strong>
-          {!enSesion && <button className="hb-boton" onClick={() => cambiar('ejemplo', '', '', { replace: true })}>Salir del ejemplo</button>}
-        </div>
-      )}
-
-      {enSesion && (
-        <main className="hb-contenido">
-          {cargando || !sesion ? <p className="hb-estado" role="status">Cargando sesión…</p> : (
-            <SesionDetalle sesion={sesion} todas={sesiones} color={colores.color(nombreActividad(sesion))}
-              enElRango={enRango(sesiones, ventana(rango, hoy, primera).desde, hoy).filter((s) => nombreActividad(s) === nombreActividad(sesion))}
-              onAtras={() => navigate(-1)} onCambiar={cambiarSesion} />
+          {estado.ejemplo && (
+            <div className="ej-ejemplo" role="status">
+              <strong>Datos de ejemplo, no son tuyos</strong>
+              <button className="ej-enlace" onClick={() => setParams({}, { replace: true })}>Salir del ejemplo</button>
+            </div>
           )}
-        </main>
-      )}
 
-      {/* Oculto, no desmontado: conserva la agrupación, lo desplegado y «Ver más» */}
-      <main className="hb-contenido" ref={panel} hidden={enSesion}>
-        {cargando && <p className="hb-estado" role="status">Cargando ejercicio…</p>}
-        {!cargando && !hayDatos && (
-          <div className="hb-estado">
-            <p>Aún no hay datos de ejercicio</p>
-            {fallo && <p className="hb-nota">No se ha podido consultar el servidor.</p>}
-            <p className="ej-botones">
-              <button className="hb-boton" onClick={() => cambiar('ejemplo', '1', '', { replace: true })}>Ver con datos de ejemplo</button>
-              {fallo && <button className="hb-boton" onClick={actualizar}>Reintentar</button>}
-            </p>
-          </div>
-        )}
+          {cargando && (
+            <div className="ej-esqueleto" role="status" aria-label="Cargando ejercicio">
+              <div style={{ height: 90 }} /><div style={{ height: 130 }} /><div style={{ height: 260 }} />
+            </div>
+          )}
 
-        {hayDatos && (
-          <>
-            {rango === 'todo' && (
-              <p className="hb-rango">El histórico empieza en la primera importación: el primer dato es del {diaLargo(primera)}.</p>
-            )}
-            {pestana === 'resumen' && <Resumen {...comunes} />}
-            {pestana === 'actividad' && <PorEjercicio {...comunes} actividad={actividad} onActividad={setActividad} />}
-            {pestana === 'mapa' && <MapaTendencias {...comunes} fcReposo={fcReposo} />}
-          </>
-        )}
+          {!cargando && !vista && (
+            <div className="ej-estado">
+              <p>{fallo ? 'No se ha podido cargar el ejercicio. Revisa la conexión.' : 'Aún no hay datos de ejercicio.'}</p>
+              <div className="ej-saltos">
+                {fallo && <button className="ej-boton ej-pulsable" onClick={actualizar}>Reintentar</button>}
+                <button className="ej-boton ej-pulsable" onClick={() => ir({ ejemplo: true })}>Ver con datos de ejemplo</button>
+              </div>
+            </div>
+          )}
+
+          {vista && !enDeporte && (
+            <Resumen
+              vista={vista} tipo={p.tipo} onSesion={abrirSesion} onMes={verMes} onIrADatos={irADatos}
+              onDeporte={(sp) => ir({ vista: 'deporte', deporte: sp, sesion: 0 })}
+              onDia={(dia) => setParams(params, { replace: true, state: { dia } })}
+            />
+          )}
+          {vista && enDeporte && (
+            <Deporte
+              vista={vista} tipo={p.tipo} onSesion={abrirSesion} onMes={verMes} onIrADatos={irADatos}
+              onMetrica={(metrica) => ir({ metrica }, { replace: true })}
+            />
+          )}
+        </div>
       </main>
-      </div>
     </AppLayout>
   )
 }

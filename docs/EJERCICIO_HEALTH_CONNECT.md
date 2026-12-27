@@ -598,84 +598,49 @@ Esperado: 3 filas con `rls = true`, `politicas = 0` y las tres columnas `anon_�
 
 ---
 
-## 15. Panel en la PWA (E3)
+## 15. Panel en la PWA (E3, rediseñado en E3d)
 
-Ruta `/ejercicio`, junto a Hábitos y Travel. **Solo lectura**: no marca, edita ni etiqueta. Sustituye al esbozo de la sección 8, sin el bloque de pasos (fase posterior). Aún no se ha visto con datos reales: la nube no los tiene.
+Ruta `/ejercicio`. **Solo lectura**. Pide `GET /api/ejercicio/sesiones` y `GET /api/ejercicio/natacion`; el diario ya no se pide (la pantalla no muestra pasos ni pulso en reposo).
 
-Rangos 30 días / 90 días (el inicial) / 12 meses / Todo, botón de actualizar y tres pestañas. La pestaña y el rango van en la dirección; la actividad elegida y la sesión abierta no.
+### 15.1 Vistas y periodos
 
-| Pestaña | Qué muestra |
+Dos vistas: **Resumen** y **Deporte**. En Deporte con periodo «Día» se ve el detalle de la sesión; no hay pantalla de sesión aparte. Selector **Día / Semana / Mes / Año** (Mes al entrar) con flechas ‹ ›; Año, sin flechas. No se puede ir antes del primer día con datos ni después de hoy. Cambiar de periodo mantiene el deporte.
+
+El estado va en la dirección (`vista`, `periodo`, `deporte`, `desplazamiento`, `sesion`, `metrica`), sin datos de salud: «atrás» y recargar funcionan. Las actividades sin deporte propio van como `x1`, `x2`…, nunca con su nombre.
+
+| Vista | Qué muestra |
 |---|---|
-| Resumen | Entrenamientos, tiempo, distancia y calorías activas, con la diferencia con el periodo anterior; barras por semana (30 y 90 días) o por mes (12 meses y Todo) de número y de minutos, apiladas por actividad, con selector para cambiarlo; reparto por actividad; los 8 últimos entrenamientos y «Ver más» (de 8 en 8, sin pedir nada) |
-| Por ejercicio | En este orden: selector de actividad; cuatro cifras grandes (sesiones, tiempo total, distancia total si la hay, mejor semana) y el resto en una fila pequeña; en natación, ritmo por 100 m y metros de cada sesión; «Evolución»; comparativas en una franja con ▲▼ y «Ver detalle»; lista de sesiones |
-| Mapa y tendencias | 12 meses, un día por celda, por minutos o por sesiones; últimos 30 días frente a los 90 anteriores; pulso en reposo por semana. El mapa son siempre los últimos 12 meses y lo dice |
+| Resumen | Cifra principal y fila de cifras; tarjetas «Por deporte» ordenadas por tiempo; calendario con puntos (Mes), chips por día (Semana) o barras por mes pulsables (Año); panel del día elegido |
+| Deporte | Cifras del periodo; marcas personales (de todo el histórico); barras por día (Semana y Mes) o por mes (Año); en natación, línea de evolución con Ritmo, SWOLF, Brazadas por largo, Metros por brazada o Cadencia; lista de sesiones |
+| Sesión | Cifras; «Técnica» (natación con bitácora); «Frente a tu media»; «Tiempo de la sesión»; sesión anterior y siguiente del mismo deporte; lista si hay varias ese día |
 
-**Detalle según el rango** («Evolución», con «Agrupar: Sesión · Semana · Mes» para cambiarlo; la elección vale para ese rango):
+### 15.2 Reglas
 
-| Rango | Agrupación | Gráficas |
-|---|---|---|
-| 30 días | Una barra por sesión, con su fecha | Minutos y distancia por sesión |
-| 90 días | Semanas | Sesiones, minutos y distancia |
-| 12 meses y Todo | Meses | Sesiones, minutos y distancia |
+- **Deportes:** Natación, Fuerza, Pádel, Senderismo, Spinning y Entrenamiento libre (`lib/ejercicio/deportes.js`). Manda la etiqueta manual sobre el tipo.
+- **Los valores del reloj no se recalculan** (ritmo, SWOLF, brazadas…). Una natación que solo está en Health Connect muestra el ritmo como «—».
+- **Ausentes:** `null` no suma como 0; los campos vacíos de «Técnica» se omiten.
+- **Gráficas:** «más arriba = mejor», salvo cadencia y brazadas por largo (menos es mejor y lo dice la ayuda).
+- **Objetivo semanal:** 4 entrenamientos, constante fija (`OBJETIVO_SEMANAL`).
+- **Tiempo de la sesión:** con los tramos de Health Connect; si no hay, con los totales de la bitácora (nadando, descanso, pausado en el borde); sin ninguno, no hay barra.
 
-El pulso medio por semana ya no se grafica: queda como cifra secundaria y en cada sesión.
+### 15.3 Unión de Health Connect y bitácora
 
-**Pantalla de una sesión** (`/ejercicio/sesion`). Se abre desde la lista de sesiones, los últimos entrenamientos, las barras por sesión y los puntos de ritmo (también con teclado). Muestra actividad, fecha y hora local, duración, tiempo activo, distancia, calorías activas y totales y pulso medio y máximo («—» si faltan); en natación, ritmo, tramos, descansos, pausa, el dibujo de los tramos y su tabla; la comparación con la media de la misma actividad en el rango (incluida la propia sesión si cae dentro); y «Sesión anterior» y «Sesión siguiente» de la misma actividad, en todo el histórico.
+Una natación puede venir solo de Health Connect, solo de la bitácora (lo anterior al último mes que da Health Connect) o de las dos. Se unen por **fecha** y, si hay varias el mismo día, **por orden**. Con las dos: hora, duración, distancia, kcal, pulso y tramos, de Health Connect; técnica, ritmo, SWOLF, número de sesión y enfoque, de la bitácora. No se avisa de diferencias.
 
-- **Privacidad de la ruta:** la dirección no lleva parámetros. Qué sesión es (`origen` e `inicio`) y la dirección del panel del que se viene van en el estado del historial del navegador, que no aparece en la lista de páginas visitadas. Al recargar, o al llegar sin haber pasado por el panel, se vuelve a `/ejercicio`.
-- **Volver:** «Atrás» o el botón del navegador conservan actividad, pestaña, rango, agrupación, «Ver más» y la posición. Anterior y siguiente no añaden entradas al historial.
-- El service worker no guarda la página de sesión aparte: es la misma aplicación precargada, y `/api/ejercicio` sigue fuera de la caché.
+Si `/natacion` falla (404 o red), la pantalla funciona solo con Health Connect, sin «Técnica» ni métricas de natación, y sin mensaje de error.
 
-### 15.1 Reglas de cálculo
+**Términos:** en pantalla se dice «brazada» (brazada completa de ambos brazos). La API y la base conservan `ciclos`, `ciclos_por_largo`, `m_por_ciclo` y `cadencia_*`. «Movimientos de brazo por largo» cuenta cada brazo por separado.
 
-- **Actividad:** la etiqueta manual y, si no, el nombre del tipo (`Tipo N` para los no listados). El título del reloj no se usa.
-- **Ausentes:** `null` se muestra «—» y no suma como 0. La distancia y las calorías suman solo las sesiones que las traen; la distancia media, solo sesiones con distancia. El pulso medio pesa cada sesión por su duración.
-- **Calorías:** las activas (`kcalActivas`).
-- **Primer dato:** el día más antiguo con sesión o pulso en reposo. Antes no hay inactividad: no salen semanas, y en el mapa se marca aparte. En «Todo» se avisa de que el histórico empieza en la primera importación.
-- **Semanas y meses:** semana de lunes a domingo. La que está en curso se marca; la que empieza antes del rango o del primer dato es parcial. Mejor, peor y racha usan solo semanas cerradas y enteras, y la peor solo las que tienen alguna sesión (si no hay ninguna, «—»); la semana en curso suma a la racha si ya tiene sesión y no la rompe si está vacía.
-- **Comparación del Resumen:** el rango sin hoy frente a los mismos días justo antes. Si ese periodo empieza antes del primer dato, o con «Todo», no hay comparación.
-- **Esta semana / anterior:** solo días terminados y hasta el mismo día en las dos. Si ninguna tiene sesiones, se dice en lugar de la tabla de ceros.
-- **Tendencias:** 30 días frente a los 90 anteriores (hasta ayer), por semana; cambio a partir de un 5 % relativo; hacen falta 14 días de datos en cada tramo. No depende del rango. El pulso en reposo no se colorea como bueno o malo.
-- **Natación** (tipos 73 y 74): ritmo = `activoSeg` × 100 / `distanciaM`, solo con distancia. Tramos = segmentos 62; descansos = 39 y 44. No hay largos ni estilos.
-- **Mapa:** niveles de minutos en 30, 60 y 90; de sesiones en 2, 3 y 4. Un día sin ejercicio, gris.
-- **Mejor barra:** la de valor más alto entre las sesiones, o entre las semanas o meses cerrados y enteros. En un empate se marcan todas y el valor se escribe sobre la más reciente; un 0 nunca es el mejor. El periodo en curso lleva trazo discontinuo.
-- **Comparativas compactas:** ▲▼ con el porcentaje (cambio a partir de un 5 %); si antes era 0, sin porcentaje.
-- **Color:** por actividad, repartido sobre todos los datos (no cambia al filtrar ni entre pestañas); a partir de la octava, «Otras».
-- **Orden:** leyenda, tabla de reparto y tramos apilados van por tiempo total del rango, de mayor a menor, con «Otras» al final.
+### 15.4 Datos y privacidad
 
-### 15.2 Datos y privacidad
-
-- Se pide desde 2015-01-01 **en tramos de 5 años como mucho** (límite de 13.3; resuelve el pendiente de 13.6), paginando cada tramo.
+- Se pide desde 2015-01-01 en tramos de 5 años como mucho, paginando cada tramo.
 - Los datos viven solo en la memoria de la pantalla. El service worker excluye `/api/ejercicio` de su caché (`web/src/lib/cacheApi.js`). Nada va a la consola.
-- **Datos de ejemplo:** si no hay datos o la API no responde, «Aún no hay datos de ejercicio» y «Ver con datos de ejemplo» (`?ejemplo=1`). Son inventados, se generan en el navegador con la forma del contrato y llevan un aviso fijo.
+- **Datos de ejemplo** (`?ejemplo=1`): inventados, generados en el navegador, con aviso fijo. Se ofrecen si no hay datos o la API no responde.
+
+### 15.5 Estilo y código
+
+- Tokens del rediseño (`--rd-*`): `web/src/styles/tokens-rediseno.css`. Por ahora **solo Ejercicio los aplica** (todo `ejercicio.css` cuelga de `.ej-raiz`). Fuentes Newsreader e Inter autoalojadas con `@fontsource`.
 - Código: `web/src/lib/ejercicio/`, `web/src/components/ejercicio/`, `web/src/pages/Ejercicio.jsx`. Pruebas: `web/tests/ejercicio.test.js` (`npm test`).
-
-### 15.3 Colores y gráficas
-
-**Colores** (`--ej-cat-1` a `7` y `--ej-otras` en `ejercicio.css`; Hábitos conserva los suyos):
-
-| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Otras |
-|---|---|---|---|---|---|---|---|---|
-| Claro | `#0098ff` | `#c8212a` | `#c88805` | `#88007f` | `#d45ac6` | `#662800` | `#1643be` | `#6b7280` |
-| Oscuro | `#047aaf` | `#ff7c22` | `#e7d40a` | `#c1347b` | `#ff97ff` | `#98660d` | `#9672fe` | `#9ca3af` |
-
-- **Método:** simulación de deuteranopía y protanopía de Machado y otros (2009) a severidad 1 y distancia en OKLab (×100), en **todos los pares**, no solo los vecinos, porque el orden cambia con el rango. Contraste WCAG contra la superficie.
-- **Resultado (27 dic 2026):** entre los siete colores, el par más parecido queda en 11,0 (claro) y 11,1 (oscuro); contando el gris de «Otras», 11,0 y 10,6 (objetivo: 8 o más). Con visión normal, 19 o más entre los siete. Todos con 3:1 o más. En tritanopía el par peor baja a 5,9 en claro: ahí distinguen la leyenda, la tabla y la lectura al señalar.
-- La claridad varía a propósito (es lo que separa los tonos con daltonismo), así que no cumple la banda de luminosidad uniforme de la guía de gráficos.
-- Los tramos apilados van separados por 2 px del color del fondo.
-
-**Gráficas** (`components/ejercicio/Grafica.jsx` y `BarrasApiladas.jsx`):
-
-- Se reparten el ancho disponible. Hasta 24 barras nunca hay desplazamiento; con más, solo si cada una bajara de 12 px. «Evolución» pone las gráficas en fila si caben (380 px cada una) y en una columna si no.
-- En las gráficas de una sola actividad las barras llevan su color, suave; la mejor, entero y con el valor encima.
-- Una sesión sin dato deja el hueco con una marca vertical «—», explicada bajo la gráfica.
-- El texto de un dato solo aparece al pasar el ratón o al enfocar con el teclado.
-- Las fechas del eje no se salen ni se pisan (`lib/ejercicio/ejes.js`).
-- **Ritmo por 100 m y pulso en reposo** (lo que no es un acumulado): línea con puntos y eje ajustado al mínimo y máximo con margen; avisa de que no empieza en cero. Sin dato, hueco. En el ritmo, lo más rápido va arriba.
-
-### 15.4 Identidad de Ejercicio
-
-Acento verde azulado `#0f766e` (cabecera, pestaña activa, botones y selectores), con texto blanco a 5,5:1. No se confunde con el índigo de Tareas y Hábitos ni con la paleta de actividades. En oscuro la cabecera es `#114541` y los trazos de foco, `#5eead4`. Se aplica con variables CSS solo dentro del contenedor de Ejercicio (y su menú de móvil); la barra de apps no cambia.
 
 ---
 
