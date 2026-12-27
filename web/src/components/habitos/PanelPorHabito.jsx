@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
-import { mensualPorHabito, ordenarPorHabito, textoMes } from '../../lib/habitos/estadisticas'
+import { celdasMes, lecturaMes, mensualPorHabito, ordenarPorHabito, rotuloMes } from '../../lib/habitos/estadisticas'
 import { formatear } from '../../lib/habitos/fechas'
 import Barras from './Barras'
 import EnlaceHabito from './EnlaceHabito'
 import VerDatos from './VerDatos'
-import { tanto } from './comun'
+import { marcaDe, tanto } from './comun'
 
 const mesYAnio = (f) => formatear(f, { month: 'short', year: 'numeric' }).replace('.', '')
 
@@ -25,8 +25,11 @@ function Tarjeta({ h, color, rango }) {
         datos={h.meses.map((m) => ({
           clave: m.inicio,
           etiqueta: mesYAnio(m.inicio),
-          texto: textoMes(h, m),
+          texto: lecturaMes(h, m),
           valor: m.valor == null ? null : Math.round(m.valor * 100),
+          rotulo: rotuloMes(m),
+          pausa: m.enPausa > 0,
+          marca: marcaDe(m),
         }))} />
     </li>
   )
@@ -47,6 +50,10 @@ export default function PanelPorHabito({ habitos, categorias, colores, desde, ho
           <option value="peor">Peor primero</option>
         </select>
       </div>
+      <p className="hb-nota">
+        Cada barra es el % de periodos cumplidos del mes: días, semanas o meses según el hábito. Si alguno se quedó a
+        medias, cuenta la parte hecha.
+      </p>
       {parciales && <p className="hb-nota">Los meses de los extremos son parciales.</p>}
       {grupos.map((g) => (
         <div key={g.id ?? 'sin'}>
@@ -61,11 +68,15 @@ export default function PanelPorHabito({ habitos, categorias, colores, desde, ho
         </div>
       ))}
       <div className="hb-mh-datos">
-        <VerDatos cabeceras={['Hábito', 'Rango', ...(lista[0]?.meses.map((m) => mesYAnio(m.inicio)) ?? [])]}
-          filas={enOrden.map((h) => [
-            h.id, <EnlaceHabito id={h.id} nombre={h.nombre} rango={rango} />, tanto(h.pct),
-            ...h.meses.map((m) => (m.valor == null ? '—' : `${Math.round(m.valor * 100)} %`)),
-          ])} />
+        <VerDatos cabeceras={['Hábito', 'Mes', 'Evaluables', 'Cumplidos', 'En pausa', '%']}
+          filas={enOrden.flatMap((h) => {
+            const enlace = <EnlaceHabito id={h.id} nombre={h.nombre} rango={rango} />
+            const suma = (campo) => h.meses.reduce((t, m) => t + m[campo], 0)
+            return [
+              [`${h.id}-rango`, enlace, 'En el rango', suma('total'), suma('cumplidos'), suma('enPausa'), h.sinDatos ? '—' : tanto(h.pct)],
+              ...h.meses.map((m) => [`${h.id}-${m.inicio}`, enlace, mesYAnio(m.inicio), ...celdasMes(m)]),
+            ]
+          })} />
       </div>
     </section>
   )

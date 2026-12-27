@@ -284,7 +284,11 @@
 .hb-mh-cuadricula .hb-grafico { margin: 0; }
 .hb-foco:focus { outline: none; }
 .hb-foco:focus-visible { stroke: var(--color-primary); stroke-width: 2; }
-.hb-lectura { min-height: 1.5em; font-size: var(--text-xs); color: var(--color-text-muted); }
+.hb-rotulo { font-size: 9px; fill: var(--color-text); }
+.hb-base-pausa { stroke: none; pointer-events: none; }
+.hb-trama-fondo { fill: var(--color-surface); }
+.hb-mh-cuadricula .hb-lectura { min-height: 3em; }
+.hb-lectura { text-wrap: pretty; min-height: 1.5em; font-size: var(--text-xs); color: var(--color-text-muted); }
 /* La tabla hábito × mes es ancha: la columna del nombre queda fija y puede partir líneas */
 .hb-mh-datos th, .hb-mh-datos td { white-space: nowrap; }
 .hb-mh-datos th:first-child { position: sticky; left: 0; white-space: normal; min-width: 110px; max-width: 220px; background: var(--color-surface); }

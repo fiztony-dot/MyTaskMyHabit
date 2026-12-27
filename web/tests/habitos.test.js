@@ -756,3 +756,72 @@ test('H6f: la nota solo sale cuando lo hecho de más compensa, y las cifras no c
   assert.equal(p.notaCompensa(conTope, '2026-09-07'), null)
   assert.deepEqual(p.resultadosPorPeriodo(analizadoH6f(habito(), [], '2026-09-12', '2026-09-01'), '2026-09-01'), [])
 })
+
+// ── H6i: el cumplimiento mensual se explica a sí mismo ──────────────────────
+
+const HOY_I = '2026-11-02'
+const mensualH6i = (h, registros, pausas = []) => e.mensualPorHabito([analizadoH6f(h, registros, HOY_I, '2026-08-01', pausas)], '2026-08-01', HOY_I)[0]
+const mesI = (h, inicio) => h.meses.find((m) => m.inicio === inicio)
+
+test('H6i: semanal con pausa: 1/2 en septiembre, 3/4 en octubre, y antes del alta', () => {
+  // Septiembre: una semana fallada, una hecha y dos en pausa. Octubre: una fallada de cuatro
+  const h = mensualH6i(natacion, ['2026-09-15', '2026-10-06', '2026-10-20', '2026-10-27'].map((d) => hecho(d)),
+    [{ fecha_inicio: '2026-09-21', fecha_fin: '2026-10-05' }])
+  const sept = mesI(h, '2026-09-01')
+  assert.deepEqual([sept.cumplidos, sept.total, sept.enPausa, sept.valor], [1, 2, 2, 0.5])
+  assert.equal(e.rotuloMes(sept), '1/2')
+  assert.match(e.lecturaMes(h, sept), /^sept? 2026: 1 de 2 semanas cumplidas · 2 semanas en pausa · 50 %$/)
+  assert.equal(e.rotuloMes(mesI(h, '2026-10-01')), '3/4')
+  assert.match(e.lecturaMes(h, mesI(h, '2026-10-01')), /: 3 de 4 semanas cumplidas · 75 %$/)
+  const antes = mesI(h, '2026-08-01')
+  assert.equal(antes.hueco, 'alta')
+  assert.match(e.lecturaMes(h, antes), /: sin datos aún$/)
+  assert.deepEqual(e.celdasMes(antes), ['—', '—', '—', 'sin datos aún'])
+})
+
+test('H6i: en sí/no, la etiqueta dividida es el porcentaje de la barra (diario, semanal y mensual)', () => {
+  const casos = [
+    habito({ fecha_inicio: '2026-09-01' }),
+    natacion,
+    habito({ frecuencia: 'MENSUAL', veces_por_dia: 1, fecha_inicio: '2026-08-01' }),
+  ]
+  for (const caso of casos) {
+    const h = mensualH6i(caso, ['2026-09-02', '2026-09-15', '2026-10-06'].map((d) => hecho(d)))
+    const conBarra = h.meses.filter((m) => m.valor != null)
+    assert.ok(conBarra.length > 0)
+    for (const m of conBarra) {
+      assert.ok(Math.abs(m.cumplidos / m.total - m.valor) < 1e-9, `${caso.frecuencia} ${m.inicio}`)
+      assert.ok(e.lecturaMes(h, m).includes(`${m.cumplidos} de ${m.total} `))
+      assert.ok(!e.lecturaMes(h, m).includes('avance medio'))
+    }
+  }
+})
+
+test('H6i: mes entero en pausa', () => {
+  const h = mensualH6i(habito({ fecha_inicio: '2026-09-01' }), [], [{ fecha_inicio: '2026-10-01', fecha_fin: '2026-11-01' }])
+  const oct = mesI(h, '2026-10-01')
+  assert.deepEqual([oct.valor, oct.total, oct.enPausa, oct.hueco], [null, 0, 31, 'pausa'])
+  assert.match(e.lecturaMes(h, oct), /: mes entero en pausa$/)
+  assert.deepEqual(e.celdasMes(oct), [0, 0, 31, 'pausa'])
+})
+
+test('H6i: por cantidad, lo sumado, los periodos cumplidos y el aviso de avance medio', () => {
+  const h = mensualH6i(habito({ frecuencia: 'SEMANAL', tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 100, unidad: 'km', tipo_medicion: 'PROPORCIONAL_SIN_TOPE', fecha_inicio: '2026-09-07' }),
+    [cantidad('2026-09-08', 100), cantidad('2026-09-15', 50), cantidad('2026-09-22', 100), cantidad('2026-09-29', 100)])
+  const sept = mesI(h, '2026-09-01')
+  assert.equal(e.rotuloMes(sept), '3/4')
+  assert.match(e.lecturaMes(h, sept), /: 350 de 400 km · 3 de 4 semanas cumplidas · 88 % de avance medio$/)
+})
+
+test('H6i: la categoría suma sus hábitos sin tocar sus cifras', () => {
+  const datos = [analizadoH6f({ ...natacion, categoria_id: 7 }, [hecho('2026-09-15')], HOY_I, '2026-08-01')]
+  const categorias = [{ id: 7, nombre: 'x' }]
+  const [cat] = e.porCategoria(datos, categorias, '2026-08-01', HOY_I)
+  const antes = JSON.stringify([cat, datos[0].pct, datos[0].periodos])
+  const meses = e.desgloseCategoria(cat.meses, e.mensualPorHabito(datos, '2026-08-01', HOY_I))
+  assert.equal(JSON.stringify([cat, datos[0].pct, datos[0].periodos]), antes)
+  for (const m of meses) assert.equal(m.valor, cat.meses.find((x) => x.inicio === m.inicio)?.valor ?? null)
+  assert.equal(meses[0].hueco, 'alta')
+  const sept = meses.find((m) => m.inicio === '2026-09-01')
+  assert.match(e.lecturaCategoria(sept), /: 25 % · media ponderada de 1 hábito · 1 de 4 periodos cumplidos$/)
+})

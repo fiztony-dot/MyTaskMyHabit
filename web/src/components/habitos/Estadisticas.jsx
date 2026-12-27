@@ -2,7 +2,7 @@ import { Fragment, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { porcentajeGeneral } from '../../lib/habitos/calculo'
 import {
-  MINIMO_DIAS, UMBRAL_TENDENCIA, comparativa, mapaCalor, porCategoria, ranking, resumenPausas, tendencia, ventanasTendencia,
+  MINIMO_DIAS, UMBRAL_TENDENCIA, celdasMes, comparativa, desgloseCategoria, lecturaCategoria, mapaCalor, mensualPorHabito, porCategoria, ranking, resumenPausas, tendencia, ventanasTendencia,
 } from '../../lib/habitos/estadisticas'
 import { urlHabito } from '../../lib/habitos/enlaces'
 import { formatear } from '../../lib/habitos/fechas'
@@ -12,7 +12,7 @@ import EnlaceHabito from './EnlaceHabito'
 import MapaCalor, { LeyendaMapa } from './MapaCalor'
 import PanelPorHabito from './PanelPorHabito'
 import VerDatos from './VerDatos'
-import { tanto } from './comun'
+import { marcaDe, tanto } from './comun'
 
 const corta = (f) => formatear(f, { day: 'numeric', month: 'short' })
 const conSigno = (n) => (n > 0 ? `+${n}` : `${n}`)
@@ -37,13 +37,22 @@ function Mapa({ dias }) {
   )
 }
 
-function Categorias({ lista, colores, parciales }) {
+function Categorias({ lista, mensual, colores, parciales }) {
+  const conocidas = new Set(lista.map((c) => c.id).filter((id) => id != null))
+  const conDesglose = lista.map((c) => ({
+    ...c,
+    desglose: desgloseCategoria(c.meses, mensual.filter((h) => (c.id == null ? !conocidas.has(h.categoriaId) : h.categoriaId === c.id))),
+  }))
   return (
     <section className="hb-tarjeta hb-ancho">
       <h3>Cumplimiento mensual por categoría</h3>
+      <p className="hb-nota">
+        Cada barra es la media ponderada de los hábitos de la categoría; en cada uno, el % de periodos cumplidos del mes:
+        días, semanas o meses según el hábito.
+      </p>
       {parciales && <p className="hb-nota">Los meses de los extremos son parciales.</p>}
       <div className="hb-multiples">
-        {lista.map((c) => (
+        {conDesglose.map((c) => (
           <Barras key={c.id ?? 'sin'} titulo={`${c.nombre}: cumplimiento mensual`} mensual color={colores.get(c.id)}
             cabecera={(
               <span className="hb-cat-titulo">
@@ -52,12 +61,20 @@ function Categorias({ lista, colores, parciales }) {
                 <span className="hb-cat-pct">{c.pct == null ? '—' : tanto(c.pct)}</span>
               </span>
             )}
-            maximo={100} formato={(v) => `${v} %`}
-            datos={c.meses.map((m) => ({
+            maximo={100} formato={(v) => `${v} %`} navegable
+            datos={c.desglose.map((m) => ({
               clave: m.inicio,
-              etiqueta: `${formatear(m.inicio, { month: 'long', year: 'numeric' })}${m.enCurso ? ' (en curso)' : ''}`,
-              valor: Math.round(m.valor * 100),
-            }))} />
+              texto: lecturaCategoria(m),
+              valor: m.valor == null ? null : Math.round(m.valor * 100),
+              pausa: m.enPausa > 0,
+              marca: marcaDe(m),
+            }))}
+            tabla={{
+              cabeceras: ['Mes', 'Evaluables', 'Cumplidos', 'En pausa', '%'],
+              filas: [...c.desglose].reverse().map((m) => [
+                m.inicio, `${formatear(m.inicio, { month: 'long', year: 'numeric' })}${m.enCurso ? ' (en curso)' : ''}`, ...celdasMes(m),
+              ]),
+            }} />
         ))}
       </div>
     </section>
@@ -220,6 +237,7 @@ export default function Estadisticas({ habitos, categorias, colores, desde, hoy,
   const global = useMemo(() => porcentajeGeneral(habitos, hoy), [habitos, hoy])
   const dias = useMemo(() => mapaCalor(habitos, desde, hoy), [habitos, desde, hoy])
   const grupos = useMemo(() => porCategoria(habitos, categorias, desde, hoy), [habitos, categorias, desde, hoy])
+  const mensual = useMemo(() => mensualPorHabito(habitos, desde, hoy), [habitos, desde, hoy])
   const tendencias = useMemo(() => tendencia(habitos, hoy), [habitos, hoy])
   const semana = useMemo(() => comparativa(habitos, hoy, 'semana'), [habitos, hoy])
   const mes = useMemo(() => comparativa(habitos, hoy, 'mes'), [habitos, hoy])
@@ -249,7 +267,7 @@ export default function Estadisticas({ habitos, categorias, colores, desde, hoy,
           <Tendencia tendencias={tendencias} hoy={hoy} rango={rango} />
           <Pausas lista={pausas} rango={rango} />
         </div>
-        <Categorias lista={grupos} colores={colores} parciales={mesesParciales(desde, hoy)} />
+        <Categorias lista={grupos} mensual={mensual} colores={colores} parciales={mesesParciales(desde, hoy)} />
         <PanelPorHabito habitos={habitos} categorias={categorias} colores={colores} desde={desde} hoy={hoy} rango={rango}
           parciales={mesesParciales(desde, hoy)} orden={orden} onOrden={onOrden} />
         <Mapa dias={dias} />

@@ -2,7 +2,7 @@
 // lo que devuelve analizar(); las cifras salen de las reglas de calculo.js.
 import {
   aplicaEn, enTantoPorCiento, estaPausada, estadoDia, evolucion, periodoActual, periodosCerrados,
-  porcentaje, porcentajeGeneral, porcentajeLimite, unidadPeriodo,
+  porcentaje, porcentajeGeneral, porcentajeLimite, unidadPeriodo, finHistorico, periodoDe,
 } from './calculo.js'
 import { diasEntre, inicioMes, lunes, maxF, minF, rango, sumarDias, sumarMeses, finMes, formatear } from './fechas.js'
 import { numero } from './textos.js'
@@ -222,6 +222,28 @@ export function textoMes(h, m) {
   return `${mes}: ${cifras} · ${Math.round(m.valor * 100)} %`
 }
 
+// Periodos cerrados de cada mes que el cálculo se salta porque todos sus días están en pausa
+function pausadosPorMes({ habito, pausas, hoy }, desde) {
+  const { frecuencia, fecha_inicio: alta } = habito
+  const meses = new Map()
+  const fin = finHistorico(frecuencia, hoy)
+  if (alta > fin) return meses
+  for (let p = periodoDe(frecuencia, maxF(alta, desde)); p.inicio <= fin; p = periodoDe(frecuencia, sumarDias(p.fin, 1))) {
+    const s = maxF(p.inicio, alta)
+    if (!rango(s, minF(p.fin, fin)).every((f) => estaPausada(pausas, f))) continue
+    // Un día que no tocaba no cuenta como pausa; el límite máximo no mira los días de la semana
+    if (frecuencia === 'DIARIA' && habito.tipo_objetivo !== 'LIMITE_MAXIMO' && !aplicaEn(habito, s)) continue
+    meses.set(inicioMes(s), (meses.get(inicioMes(s)) ?? 0) + 1)
+  }
+  return meses
+}
+
+/** Por qué un mes no tiene barra: 'alta' (aún no existía), 'pausa' (entero) o 'sinDatos'. */
+function sinBarra({ habito, pausas, hoy }, inicio, enPausa) {
+  if (finMes(inicio) < habito.fecha_inicio) return 'alta'
+  return enPausa > 0 && (inicio !== inicioMes(hoy) || estaPausada(pausas, hoy)) ? 'pausa' : 'sinDatos'
+}
+
 /**
  * Cumplimiento del rango y de cada mes de cada hábito: los mismos periodos y la misma media mensual
  * que el panel por categoría. Un mes sin periodos cerrados (antes del alta o en pausa) queda en null.
@@ -231,6 +253,7 @@ export function mensualPorHabito(datos, desde, hoy) {
   for (let m = inicioMes(desde); m <= hoy; m = sumarMeses(m, 1)) meses.push(m)
   return datos.map((d) => {
     const valores = new Map(evolucion(d.periodos, 'mes', Infinity).map((g) => [g.inicio, g.valor]))
+    const pausados = pausadosPorMes(d, desde)
     return {
       id: d.habito.id,
       nombre: d.habito.nombre,
@@ -243,9 +266,13 @@ export function mensualPorHabito(datos, desde, hoy) {
       sinDatos: d.periodos.length === 0,
       meses: meses.map((inicio) => {
         const periodos = d.periodos.filter((p) => inicioMes(p.inicio) === inicio)
+        const enPausa = pausados.get(inicio) ?? 0
+        const valor = valores.get(inicio) ?? null
         return {
           inicio,
-          valor: valores.get(inicio) ?? null,
+          valor,
+          enPausa,
+          hueco: valor == null ? sinBarra(d, inicio, enPausa) : null,
           cumplidos: periodos.filter((p) => p.cumplido).length,
           total: periodos.length,
           // Lo sumado y los objetivos de los mismos periodos, para los hábitos por cantidad
@@ -257,6 +284,61 @@ export function mensualPorHabito(datos, desde, hoy) {
     }
   })
 }
+
+const HUECOS = { alta: 'sin datos aún', pausa: 'mes entero en pausa', sinDatos: 'sin datos' }
+const enPausaDe = (frecuencia, n) => `${n} ${unidadPeriodo(frecuencia, n)} en pausa`
+
+/**
+ * La lectura de [textoMes] con lo que explica la barra: cuántos periodos se cumplieron, cuántos hubo en
+ * pausa y, si la barra no es esa fracción porque cuentan las partes hechas, que es un avance medio.
+ */
+export function lecturaMes(h, m) {
+  if (m.valor == null) return `${mesYAnio(m.inicio)}: ${HUECOS[m.hueco]}`
+  const base = textoMes(h, m)
+  const corte = base.lastIndexOf(' · ')
+  const cumplidas = h.frecuencia === 'SEMANAL' ? 'cumplidas' : 'cumplidos'
+  let cifras = base.slice(0, corte)
+  if (h.porCantidad) cifras += ` · ${m.cumplidos} de ${m.total} ${unidadPeriodo(h.frecuencia, m.total)} ${cumplidas}`
+  else if (h.frecuencia !== 'DIARIA') cifras += ` ${cumplidas}`
+  if (m.enPausa > 0) cifras += ` · ${enPausaDe(h.frecuencia, m.enPausa)}`
+  const media = Math.round(m.valor * 100) !== Math.round(m.cumplidos / m.total * 100)
+  return `${cifras}${base.slice(corte)}${media ? ' de avance medio' : ''}`
+}
+
+/**
+ * Los meses de una categoría con lo que hay detrás de cada barra. [meses] son los de [porCategoria],
+ * que no cambian; [habitos], los de [mensualPorHabito] que pertenecen a la categoría.
+ */
+export function desgloseCategoria(meses, habitos) {
+  const valores = new Map(meses.map((m) => [m.inicio, m]))
+  return (habitos[0]?.meses ?? []).map(({ inicio, enCurso }, i) => {
+    const suyos = habitos.map((h) => h.meses[i])
+    const suma = (campo) => suyos.reduce((t, m) => t + m[campo], 0)
+    const valor = valores.get(inicio)?.valor ?? null
+    const enPausa = suma('enPausa')
+    let hueco = null
+    if (valor == null) {
+      if (suyos.every((m) => m.hueco === 'alta')) hueco = 'alta'
+      else hueco = suyos.some((m) => m.hueco === 'pausa') && suma('total') === 0 ? 'pausa' : 'sinDatos'
+    }
+    return { inicio, enCurso, valor, hueco, enPausa, total: suma('total'), cumplidos: suma('cumplidos'), habitos: suyos.filter((m) => m.total > 0).length }
+  })
+}
+
+export function lecturaCategoria(m) {
+  const mes = `${mesYAnio(m.inicio)}${m.enCurso ? ' (en curso)' : ''}`
+  if (m.valor == null) return `${mes}: ${HUECOS[m.hueco]}`
+  const pausa = m.enPausa > 0 ? ` · ${m.enPausa} ${m.enPausa === 1 ? 'periodo' : 'periodos'} en pausa` : ''
+  return `${mes}: ${Math.round(m.valor * 100)} % · media ponderada de ${m.habitos} ${m.habitos === 1 ? 'hábito' : 'hábitos'} · ${m.cumplidos} de ${m.total} ${m.total === 1 ? 'periodo cumplido' : 'periodos cumplidos'}${pausa}`
+}
+
+/** «3/4» sobre las barras de un hábito que no llegan al 100 %. */
+export const rotuloMes = (m) => (m.valor != null && Math.round(m.valor * 100) < 100 ? `${m.cumplidos}/${m.total}` : null)
+
+/** «Evaluables», «Cumplidos», «En pausa» y «%» de un mes, para las tablas. */
+export const celdasMes = (m) => (m.hueco === 'alta'
+  ? ['—', '—', '—', HUECOS.alta]
+  : [m.total, m.cumplidos, m.enPausa, m.valor == null ? (m.hueco === 'pausa' ? 'pausa' : '—') : `${Math.round(m.valor * 100)} %`])
 
 /**
  * Las tarjetas en grupos: uno por categoría con hábitos o, con «peor», uno solo de menor a mayor

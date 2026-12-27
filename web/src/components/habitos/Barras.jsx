@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { etiquetasDiarias, etiquetasMensuales } from '../../lib/habitos/ejes'
 import { numero } from './comun'
 import { useAncho } from './useAncho'
@@ -12,9 +12,11 @@ const ARRIBA = 8
  * [datos]: { clave, etiqueta, corta, valor, detalle? }. Con [mensual], [clave] es el mes;
  * con [diaria], el día, y la tabla solo se construye al desplegarla.
  * Con [navegable], cada barra se recorre con el teclado y su [texto] se lee debajo; un [valor] null
- * deja el hueco vacío. [sinTabla] para cuando la tabla va aparte.
+ * deja el hueco vacío. [sinTabla] para cuando la tabla va aparte y [tabla] ({cabeceras, filas}) para una propia.
+ * En cada dato, [rotulo] va sobre la barra si cabe, [pausa] raya su base y [marca] se lee en vertical en el hueco.
  */
-export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, diaria, cabecera, color, compacta, navegable, sinTabla }) {
+export default function Barras({ datos, objetivo, titulo, maximo, formato = numero, mensual, diaria, cabecera, color, compacta, navegable, sinTabla, tabla }) {
+  const trama = useId()
   const [ref, ancho] = useAncho()
   const [activa, setActiva] = useState(null)
   const [parada, setParada] = useState(null)
@@ -28,7 +30,11 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
   const paso = Math.min(Math.max(Math.floor((ancho - anchoEje - 4) / datos.length), compacta && ancho >= 360 ? 9 : 16), 48)
   const anchoBarra = Math.max(paso - 8, Math.min(8, paso - 3))
   const total = datos.length * paso
-  const y = (v) => ALTO - (v / max) * (ALTO - ARRIBA)
+  // Sitio para el rótulo encima de una barra casi llena
+  // En horizontal si cabe en su columna; si no, en vertical, que pide más alto
+  const vertical = (d) => d.rotulo.length * 4.6 > paso + 2
+  const arriba = datos.some((d) => d.rotulo && vertical(d)) ? 28 : datos.some((d) => d.rotulo) ? 14 : ARRIBA
+  const y = (v) => ALTO - (v / max) * (ALTO - arriba)
   const cada = Math.ceil(44 / paso)
   // Sin meses: una etiqueta cada [cada] barras, y el año debajo cuando cambia
   const conTexto = datos.map((_, i) => i).filter((i) => (datos.length - 1 - i) % cada === 0)
@@ -58,6 +64,14 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
         </svg>
         <div className="hb-scroll-x" ref={navegable ? alFinal : (el) => { if (el) el.scrollLeft = el.scrollWidth }}>
           <svg width={total} height={ALTO + 28} role={navegable ? 'group' : 'img'} aria-label={titulo}>
+            {datos.some((d) => d.pausa) && (
+              <defs>
+                <pattern id={trama} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect className="hb-trama-fondo" width="4" height="4" />
+                  <line className="hb-trama" x1="1" x2="1" y1="0" y2="4" />
+                </pattern>
+              </defs>
+            )}
             {marcas.map((m) => <line key={m} className={m === 0 ? 'hb-eje' : 'hb-guia'} x1="0" x2={total} y1={y(m)} y2={y(m)} />)}
             {datos.map((d, i) => {
               const h = ALTO - y(d.valor)
@@ -75,6 +89,14 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
                     <path className="hb-barra" style={color ? { fill: color } : undefined}
                       d={`M${x},${ALTO}V${y(d.valor) + r}q0,${-r} ${r},${-r}h${anchoBarra - 2 * r}q${r},0 ${r},${r}V${ALTO}Z`} />
                   )}
+                  {d.pausa && <rect className="hb-base-pausa" style={{ fill: `url(#${trama})` }} x={x} y={ALTO - 6} width={anchoBarra} height="6" />}
+                  {d.rotulo && paso >= 10 && (() => {
+                    const base = Math.min(y(d.valor), ALTO - (d.pausa ? 6 : 0)) - 3
+                    return vertical(d)
+                      ? <text className="hb-rotulo" transform={`translate(${centro + 3} ${base}) rotate(-90)`}>{d.rotulo}</text>
+                      : <text className="hb-rotulo" x={centro} y={base} textAnchor="middle">{d.rotulo}</text>
+                  })()}
+                  {d.marca && paso >= 10 && <text className="hb-eje-texto" transform={`translate(${centro + 3} ${ALTO - 9}) rotate(-90)`}>{d.marca}</text>}
                   <rect x={i * paso} y="0" width={paso} height={ALTO} fill="transparent" {...(navegable && {
                     className: 'hb-foco',
                     tabIndex: i === enTabulador ? 0 : -1,
@@ -108,7 +130,7 @@ export default function Barras({ datos, objetivo, titulo, maximo, formato = nume
       </div>
       {objetivo != null && <p className="hb-nota">Línea discontinua: objetivo {formato(objetivo)}</p>}
       {navegable && <p className="hb-lectura" aria-hidden="true">{datos.find((d) => d.clave === activa)?.texto}</p>}
-      {sinTabla ? null : diaria ? (
+      {tabla ? <VerDatos {...tabla} /> : sinTabla ? null : diaria ? (
         <VerDatos cabeceras={['Día', 'Valor']} filas={[...datos].reverse().map((d) => [d.clave, d.etiqueta, formato(d.valor)])} />
       ) : (
       <details>

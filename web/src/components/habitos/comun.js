@@ -12,3 +12,6 @@ export function textoObjetivo(v) {
   if (v.objetivo_porcentaje_dias != null && v.frecuencia !== 'DIARIA') return `${v.objetivo_porcentaje_dias} % de los días, ${cada}`
   return `${v.veces_por_dia} ${v.veces_por_dia === 1 ? 'vez' : 'veces'} ${cada}`
 }
+
+// Lo que se lee en el hueco de un mes sin barra
+export const marcaDe = (m) => ({ alta: 'sin datos aún', pausa: 'pausa' })[m.hueco] ?? null
