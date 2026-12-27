@@ -13,7 +13,7 @@ export default function SeccionCategoria({ categoria, tareas, catData, onEdit, o
 
   const nombre = categoria?.titulo ?? 'Sin categoría'
   const icono = categoria?.icono ?? 'label_off'
-  const color = categoria ? '#6366f1' : '#9ca3af'
+  const color = categoria ? 'var(--color-primary)' : '#9ca3af'
 
   return (
     <section className="t-section">

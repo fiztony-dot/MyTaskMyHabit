@@ -15,7 +15,7 @@ export default defineConfig({
         name: 'MyTaskMyHabit',
         short_name: 'MTMH',
         description: 'Gestión de tareas y hábitos',
-        theme_color: '#6366f1',
+        theme_color: '#F6F4EF',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',

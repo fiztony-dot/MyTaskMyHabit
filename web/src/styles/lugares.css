@@ -776,11 +776,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 14px rgba(99,102,241,0.40);
+  box-shadow: 0 4px 14px rgba(185,62,21,0.40);
   transition: background var(--t-fast), box-shadow var(--t-fast);
   font-family: inherit;
 }
-.travel-fab:hover { background: var(--color-primary-hover); box-shadow: 0 6px 18px rgba(99,102,241,0.55); }
+.travel-fab:hover { background: var(--color-primary-hover); box-shadow: 0 6px 18px rgba(185,62,21,0.55); }
 .travel-fab:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
 .travel-fab .material-icons { font-size: 24px; }
 
@@ -1151,7 +1151,7 @@
 .travel-fab-menu-item:focus-visible,
 .lugares-lista-vacia-btn:focus-visible,
 button.mapa-opcion:focus-visible { box-shadow: none; }
-.travel-fab:focus-visible { box-shadow: 0 4px 14px rgba(99,102,241,0.40); }
+.travel-fab:focus-visible { box-shadow: 0 4px 14px rgba(185,62,21,0.40); }
 
 /* MyTravel es una sola página: en escritorio no hay menú lateral */
 @media (min-width: 768px) {

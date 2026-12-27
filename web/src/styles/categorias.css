@@ -83,7 +83,7 @@
   transition: box-shadow var(--t-fast), border-color var(--t-fast);
 }
 .c-item:hover {
-  box-shadow: 0 1px 4px rgba(99,102,241,0.08);
+  box-shadow: 0 1px 4px rgba(185,62,21,0.08);
   border-color: var(--color-primary-tint);
 }
 .c-item.inactiva {

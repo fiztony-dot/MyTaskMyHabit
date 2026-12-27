@@ -17,7 +17,7 @@ function applyTheme(pref) {
   if (meta) {
     const dark = pref === 'dark' ||
       (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    meta.content = dark ? '#1E2144' : '#6366f1'
+    meta.content = dark ? '#17181B' : '#F6F4EF'
   }
 }
 

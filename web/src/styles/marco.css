@@ -39,7 +39,7 @@
 
 /* La barra secundaria ya no repite el nombre del módulo */
 @media (min-width: 768px) {
-  .app-fila .app-sidebar { height: auto; }
+  .app-fila .app-sidebar { height: auto; scrollbar-width: thin; scrollbar-color: var(--rd-trazo) transparent; }
   .app-layout:has(.cm) .app-sidebar .sidebar-header { --color-header-bg: var(--color-surface); --color-header-fg: var(--color-text-muted); --color-header-fg-full: var(--color-text); --color-header-hover: var(--color-surface-2); justify-content: flex-end; height: 40px; }
   .app-layout:has(.cm) .app-sidebar .sidebar-logo { visibility: hidden; }
 }
