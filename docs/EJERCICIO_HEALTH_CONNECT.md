@@ -521,7 +521,7 @@ Respuesta (200 aunque haya operaciones rechazadas):
 
 ### 13.6 Pendiente para E2b y E3
 
-- **E3:** el cliente de la PWA que había en desarrollo al cerrar E2a pedía desde `2000-01-01`; con el límite de 5 años recibiría un 400. Debe pedir por tramos.
+- **E3:** resuelto; la PWA pide el histórico en tramos de 5 años como máximo.
 - **E2b:** en Android las etiquetas van en su tabla y `repeticiones` no admite nulos; al enviar hay que unir la etiqueta a la sesión y decidir si 0 repeticiones se manda como `null`.
 
 ---
@@ -537,7 +537,7 @@ El orden importa: **primero el SQL, después el Worker**.
 3. Pega entero `server/migrations/014_ejercicio.sql` y pulsa **Run**.
 4. Debe terminar sin errores y devolver **4 filas** (3 tablas y la función), con `anon_puede = false`, `authenticated_puede = false` y `service_role_puede = true`. Si sale un error `014: …`, no se ha aplicado nada.
 
-El SQL no se ha ejecutado en ninguna base antes de entregarlo (no había PostgreSQL local). Si falla, no despliegues el Worker y pasa el mensaje de error.
+Antes de entregarlo se probó con PGlite (PostgreSQL 15, 17 y 19 compilados a WebAssembly) con datos inventados: aplicación repetida, idempotencia, borrado lógico, aislamiento y permisos. No se ha ejecutado en Supabase ni en un PostgreSQL de servidor. Si falla, no despliegues el Worker y pasa el mensaje de error.
 
 ### 14.2 Desplegar el Worker
 

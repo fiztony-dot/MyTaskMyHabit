@@ -75,8 +75,8 @@ CREATE INDEX IF NOT EXISTS idx_ejercicio_fc_reposo_actualizado
   ON ejercicio_fc_reposo (usuario_id, actualizado_en);
 
 -- ── 3. RLS y permisos ────────────────────────────────────────────────────────
--- RLS sin políticas: solo entra la service_role del Worker. No se concede DELETE:
--- el borrado es lógico.
+-- RLS sin políticas: solo entra la service_role del Worker. El borrado es lógico y
+-- no necesita DELETE (en Supabase service_role lo tiene igualmente por defecto).
 
 ALTER TABLE ejercicio_sesiones      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ejercicio_pasos_diarios ENABLE ROW LEVEL SECURITY;
