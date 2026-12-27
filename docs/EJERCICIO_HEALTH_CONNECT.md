@@ -1,6 +1,6 @@
 # Ejercicio desde Amazfit vía Health Connect: análisis (E0)
 
-Estado: análisis (E0) y prueba de acceso en el móvil real (E1a), 27 dic 2026. E1a añadió código Android que solo lee y no guarda nada; no se ha cambiado SQL, Worker ni PWA. Los ejemplos son inventados; los recuentos de 1.4 son los de la prueba.
+Estado: análisis (E0) y prueba de acceso en el móvil real (E1a), 27 dic 2026. E1a añadió código Android que solo lee y no guarda nada; no se ha cambiado SQL, Worker ni PWA. Los ejemplos son inventados; los recuentos de 1.4 son los de la prueba. Lo implementado después está en las secciones 13 a 16.
 
 Camino de los datos: reloj → Zepp → Health Connect → MyTaskMyHabit (Android) → Room → Supabase → PWA. Como en hábitos, **Android es el único que lee y escribe; la PWA solo muestra**. Sueño y marcado automático de hábitos quedan fuera. Las decisiones del usuario están en la sección 12.
 
@@ -420,7 +420,7 @@ Tomadas por el usuario el 27 dic 2026.
 | 3 | Copia automática de Android | Excluir los datos de salud |
 | 4 | Origen | Solo sesiones de Zepp; pasos agregados con Zepp como prioridad |
 | 5 | Objetivo de pasos | 7.000 al día, editable, guardado con cada día |
-| 6 | Frecuencia en reposo | No calcularla si Zepp no la escribe |
+| 6 | Frecuencia en reposo | Se guarda, porque Zepp la escribe (revisada en E1b) |
 | 7 | Muestras de pulso | No se guardan: solo media y máxima |
 | 8 | Actividades habituales | Natación, fuerza, caminata, senderismo, running, pádel y spinning (tipos en 2.3) |
 
@@ -618,6 +618,48 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 - Los datos viven solo en la memoria de la pantalla. El service worker excluye `/api/ejercicio` de su caché (`web/src/lib/cacheApi.js`). Nada va a la consola.
 - **Datos de ejemplo:** si no hay datos o la API no responde, «Aún no hay datos de ejercicio» y «Ver con datos de ejemplo» (`?ejemplo=1`). Son inventados, se generan en el navegador con la forma del contrato y llevan un aviso fijo.
 - Código: `web/src/lib/ejercicio/`, `web/src/components/ejercicio/`, `web/src/pages/Ejercicio.jsx`. Pruebas: `web/tests/ejercicio.test.js` (`npm test`).
+
+---
+
+## 16. Lo implementado en Android (E1b)
+
+`salud_db` (versión 1), importador y pantalla «Ejercicio». Sin nube. `tareas_db` sigue en la versión 33.
+
+### 16.1 Qué hay
+
+| Parte | Ficheros | Notas |
+|---|---|---|
+| Base | `data/health/` | Las cuatro tablas de la sección 4 y `ejercicio_etiquetas` (`origen`, `inicioMs` → `etiqueta`), aparte para que reimportar no la pise. Sin `REPLACE`. Apertura sin borrado |
+| Importador | `core/health/ImportadorEjercicio.kt`, `FuenteSalud.kt`, `FuenteHealthConnect.kt` | Estado y token en `ejercicio_estado.json`, fuera de Room |
+| Segundo plano | `core/health/EjercicioWorker.kt` | Cada 4 h; solo con permiso, función disponible y primera importación hecha |
+| Pantalla | `ui/screens/health/` | Configuración → «Ejercicio». El diagnóstico de E1a queda plegado al final |
+| Copias | `core/backup/CopiasSalud.kt` | «Copias de Seguridad» → «Ejercicio (datos de salud)». También se ofrece al usar «Exportar a archivo» y «Guardar fuera» |
+
+### 16.2 Cambios respecto al análisis
+
+- **Frecuencia en reposo:** se guarda, porque Zepp la escribe (revierte la decisión 6).
+- **Un valor que deja de llegar no borra el guardado** (métricas, pasos, distancia y reposo), no solo cuando falta el permiso.
+- La primera importación avanza en bloques de 30 días hasta el registro más antiguo legible. Si después se concede un permiso nuevo o el de historial, se repite sin duplicar.
+- **Restaurar `salud_db`** guarda antes la actual en `backups_salud/` y reinicia el estado de lectura; el objetivo se conserva.
+- **Exclusiones** de la copia en la nube y del traspaso entre móviles: `salud_db` y sus auxiliares, el estado, `backups_salud/` y `bases_danadas_salud/` (las copias de una base de salud dañada van en esa carpeta propia).
+- **«Guardar fuera» y «Exportar a archivo»** no escriben dos ficheros de una vez: después de la suya, la app pregunta dónde guardar la de ejercicio.
+- **Pruebas:** Robolectric (dependencia solo de pruebas) para probar Room en el PC sin instalar en ningún móvil.
+- **Fuente falsa:** solo en la versión de desarrollo, en un emulador y con el fichero `files/fuente_falsa`.
+
+### 16.3 Límites conocidos
+
+- Si una sesión cambia de hora de inicio es otra sesión, y la antigua solo se va con su aviso de borrado (3.2).
+- Una etiqueta va ligada a `(origen, inicio)`: si cambia el inicio, no la sigue.
+- Con `salud_db` dañada y sin ninguna copia, «Ejercicio» queda bloqueada: la base se conserva y no hay botón para empezar de cero.
+- La app fuerza el tema oscuro: el claro no se ha podido ver.
+- TalkBack no se ha probado; la pantalla usa controles estándar, encabezados y etiquetas de acción.
+
+### 16.4 Verificación (27 dic 2026)
+
+- **Pruebas en el PC:** importación, repetición, cambios, borrado por aviso, ausencia, token caducado, métricas tardías, pasos con dos orígenes, desfase, tiempo activo, etiquetas, copias y exclusiones.
+- **Emulador** (datos inventados, sin red): crear e importar; repetir y reimportar sin cambios; etiquetar; exportar y restaurar con el mismo contenido; base dañada conservada, con aviso, y recuperada al restaurar. Las tablas de `tareas_db` tienen los mismos recuentos y huellas antes y después.
+- **Móvil real: pendiente.** No estaba conectado. Falta comparar con E1a (1.4), repetir la importación, ver los tramos de una natación, etiquetar un «Entrenamiento libre» y reimportar, comparar `tareas_db` y «Verificar sin subir» de hábitos. La lectura en segundo plano y el permiso real tampoco se han probado.
+- **Para E2b:** cambiar una etiqueta no toca la fila de la sesión; el envío tiene que detectarlo comparando las dos tablas (ver 13.6).
 
 ---
 
