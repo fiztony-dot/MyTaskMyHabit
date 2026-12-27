@@ -842,6 +842,7 @@ RLS activado y sin políticas; `anon` y `authenticated` sin permisos; `service_r
 - La piscina mide 25 m y una «vuelta» es un largo.
 - «Tiempo» = tiempo total menos el pausado en el borde.
 - «BPM» en la bitácora es cadencia de brazada en ciclos por minuto, no pulso: va a `cadencia_media` y `cadencia_max`.
+- «ciclo» (nombre interno) = «brazada» (nombre visible) = brazada completa de ambos brazos; «movimientos de brazo» cuenta cada brazo por separado (el doble).
 - Un ciclo son dos movimientos de brazo (movimientos = ciclos × 2). Cada columna guarda lo anotado; no se calcula una a partir de otra.
 - **Excepciones:** en las sesiones #03 y #07 los valores «BPM» no cuadran con esa definición; `cadencia_media`, `cadencia_max`, `pulso_medio` y `pulso_max` quedan `NULL`. El texto original sigue en `observaciones`.
 
