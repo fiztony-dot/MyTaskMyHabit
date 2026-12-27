@@ -45,3 +45,20 @@
 @media (max-width: 479px) {
   .ej-cabecera .hb-pestanas button { font-size: var(--text-sm); padding: 0 var(--sp-2); }
 }
+
+/* Colores de actividad: propios de Ejercicio, distinguibles entre todos también con daltonismo (15.3) */
+:root { --ej-cat-1: #0098ff; --ej-cat-2: #c8212a; --ej-cat-3: #c88805; --ej-cat-4: #88007f; --ej-cat-5: #d45ac6; --ej-cat-6: #662800; --ej-cat-7: #1643be; --ej-otras: #6b7280; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ej-cat-1: #047aaf; --ej-cat-2: #ff7c22; --ej-cat-3: #e7d40a; --ej-cat-4: #c1347b; --ej-cat-5: #ff97ff; --ej-cat-6: #98660d; --ej-cat-7: #9672fe; --ej-otras: #9ca3af; }
+}
+:root[data-theme="dark"] { --ej-cat-1: #047aaf; --ej-cat-2: #ff7c22; --ej-cat-3: #e7d40a; --ej-cat-4: #c1347b; --ej-cat-5: #ff97ff; --ej-cat-6: #98660d; --ej-cat-7: #9672fe; --ej-otras: #9ca3af; }
+
+/* Evolución: 2×2 sin desplazamiento en ancho, una columna en estrecho */
+.ej-evolucion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--sp-4); }
+.ej-evolucion > * { min-width: 0; }
+@media (min-width: 1100px) { .ej-evolucion { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ej-linea { fill: none; stroke: var(--color-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ej-punto-linea { fill: var(--color-primary); stroke: var(--color-surface); stroke-width: 1; }
+
+/* El hueco de la barra vertical, siempre reservado: las gráficas no cambian de ancho cuando aparece */
+.ej-cabecera ~ .hb-contenido { scrollbar-gutter: stable; }

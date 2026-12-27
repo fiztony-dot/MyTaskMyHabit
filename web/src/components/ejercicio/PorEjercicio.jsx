@@ -6,8 +6,8 @@ import {
   calorias, conSigno, diaCorto, diaLargo, distancia, duracion, nombrePeriodo, numero, pulso, SIN,
 } from '../../lib/ejercicio/formato'
 import { inicioRango } from '../../lib/habitos/calculo'
-import Barras from '../habitos/Barras'
 import Cifra from '../habitos/Cifra'
+import Grafica from './Grafica'
 import Natacion from './Natacion'
 import Sesiones from './Sesiones'
 
@@ -45,7 +45,7 @@ function Evolucion({ lista, desde, hoy }) {
   const [tipo, setTipo] = useState('semana')
   const trozos = periodos(lista, tipo, desde, hoy)
   const unidad = tipo === 'semana' ? 'semana' : 'mes'
-  const grafica = (titulo, valor, formato) => {
+  const grafica = (titulo, valor, formato, linea) => {
     const nombre = (p) => `${nombrePeriodo(tipo, p.inicio)}${p.enCurso ? ' (en curso)' : p.parcial ? ' (parcial)' : ''}`
     const datos = trozos.map((p) => {
       const v = valor(p)
@@ -55,7 +55,7 @@ function Evolucion({ lista, desde, hoy }) {
       }
     })
     return (
-      <Barras key={`${titulo}-${tipo}`} navegable titulo={`${titulo} por ${unidad}`} mensual={tipo === 'mes'} datos={datos} formato={formato}
+      <Grafica key={`${titulo}-${tipo}`} linea={linea} titulo={`${titulo} por ${unidad}`} mensual={tipo === 'mes'} datos={datos} formato={formato}
         tabla={{
           cabeceras: ['Periodo', titulo],
           filas: [...datos].reverse().map((d) => [d.clave, d.etiqueta, d.valor == null ? SIN : formato(d.valor)]),
@@ -71,11 +71,11 @@ function Evolucion({ lista, desde, hoy }) {
           <button aria-pressed={tipo === 'mes'} onClick={() => setTipo('mes')}>Meses</button>
         </div>
       </div>
-      <div className="ej-dos">
+      <div className="ej-evolucion">
         {grafica('Sesiones', (p) => p.sesiones, numero)}
         {grafica('Minutos', (p) => Math.round(p.duracionSeg / 60), (v) => `${numero(v)} min`)}
         {trozos.some((p) => p.distanciaM != null) && grafica('Distancia', (p) => p.distanciaM, distancia)}
-        {trozos.some((p) => p.fcMedia != null) && grafica('Pulso medio', (p) => p.fcMedia, pulso)}
+        {trozos.some((p) => p.fcMedia != null) && grafica('Pulso medio', (p) => p.fcMedia, pulso, true)}
       </div>
     </section>
   )
@@ -126,10 +126,10 @@ export default function PorEjercicio({ sesiones, hoy, primera, rango, colores, a
           <Cifra valor={calorias(t.kcal)} texto="calorías activas" />
           <Cifra valor={pulso(t.fcMedia)} texto="pulso medio" />
           <Cifra valor={mejor ? duracion(mejor.duracionSeg) : SIN} texto="mejor semana" detalle={resumenSemana(mejor)} />
-          <Cifra valor={peor ? duracion(peor.duracionSeg) : SIN} texto="peor semana" detalle={resumenSemana(peor)} />
+          <Cifra valor={peor ? duracion(peor.duracionSeg) : SIN} texto="peor semana con sesión" detalle={resumenSemana(peor)} />
           <Cifra valor={semanas(racha.actual)} texto="racha actual" detalle={`mejor: ${semanas(racha.mejor)}`} />
         </div>
-        <p className="hb-nota">Mejor y peor semana (por tiempo) cuentan semanas cerradas y enteras; la racha, semanas seguidas con alguna sesión.</p>
+        <p className="hb-nota">Mejor y peor semana (por tiempo) cuentan semanas cerradas y enteras, y la peor solo las que tienen alguna sesión; la racha, semanas seguidas con alguna sesión.</p>
       </section>
 
       <section className="hb-tarjeta">
@@ -137,7 +137,9 @@ export default function PorEjercicio({ sesiones, hoy, primera, rango, colores, a
         <div className="hb-comparativas">
           <div>
             <h4>Esta semana frente a la anterior</h4>
-            {semana ? (
+            {semana && semana.actual.sesiones === 0 && semana.anterior.sesiones === 0 ? (
+              <p>Sin sesiones en ninguna de las dos semanas</p>
+            ) : semana ? (
               <TablaComparativa actual={semana.actual} anterior={semana.anterior} cabeceras={['Actual', 'Anterior']}
                 filas={[
                   ['Sesiones', semana.actual.sesiones, semana.anterior.sesiones, numero],

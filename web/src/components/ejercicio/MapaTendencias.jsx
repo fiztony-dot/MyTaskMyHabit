@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { mapaCalor, NIVELES, nivel, reposoPorSemana, tendencia, tendenciaReposo, ventana } from '../../lib/ejercicio/calculo'
 import { conSigno, diaCorto, diaLargo, distancia, duracion, sesiones as nSesiones, SIN } from '../../lib/ejercicio/formato'
+import { RANGOS } from '../../lib/habitos/enlaces'
 import { MINIMO_DIAS, UMBRAL_TENDENCIA, ventanasTendencia } from '../../lib/habitos/estadisticas'
-import Barras from '../habitos/Barras'
 import { LeyendaMapa } from '../habitos/MapaCalor'
 import VerDatos from '../habitos/VerDatos'
+import Grafica from './Grafica'
 import MapaEjercicio from './MapaEjercicio'
 
 const MEDIDAS = [['minutos', 'Minutos de ejercicio'], ['sesiones', 'Número de sesiones']]
@@ -40,6 +41,7 @@ function Mapa({ sesiones, hoy, primera }) {
           {MEDIDAS.map(([clave, texto]) => <button key={clave} aria-pressed={medida === clave} onClick={() => setMedida(clave)}>{texto}</button>)}
         </div>
       </div>
+      <p className="hb-nota">El mapa muestra siempre los últimos 12 meses; el selector de rango no lo cambia.</p>
       <MapaEjercicio fechas={fechas} titulo="Ejercicio de cada día" clase={clase} texto={(f) => textoDelDia(porFecha.get(f))} />
       <LeyendaMapa clases={[['hb-n-nada', 'Sin ejercicio'], ...LEYENDAS[medida].map((t, i) => [`hb-n-${i + 1}`, t]),
         ['hb-n-curso', 'Hoy, en curso'], ['hb-m-fuera', 'Antes del primer dato']]} />
@@ -92,18 +94,21 @@ export default function MapaTendencias({ sesiones, fcReposo, hoy, primera, rango
           </div>
         ) : <p className="hb-nota">Datos insuficientes: hacen falta al menos {MINIMO_DIAS} días en cada tramo.</p>}
       </section>
-      {semanas.length > 0 && (
+      {semanas.some((s) => s.bpm != null) && (
         <section className="hb-tarjeta">
           <h3>Frecuencia cardíaca en reposo</h3>
-          <p className="hb-nota">Media de cada semana con algún dato, dentro del rango.</p>
-          <Barras navegable titulo="Pulso en reposo por semana" formato={(v) => `${v} ppm`}
+          <p className="hb-nota">
+            Media de cada semana. Rango «{RANGOS.find(([k]) => k === rango)?.[1]}»: del {diaLargo(desde)} al {diaLargo(hoy)}.
+            Las semanas sin dato quedan en blanco.
+          </p>
+          <Grafica linea titulo="Pulso en reposo por semana" formato={(v) => `${v} ppm`}
             datos={semanas.map((s) => ({
               clave: s.inicio, corta: diaCorto(s.inicio), etiqueta: `Semana del ${diaLargo(s.inicio)}`, valor: s.bpm,
-              texto: `Semana del ${diaLargo(s.inicio)}${s.enCurso ? ' (en curso)' : ''}: ${s.bpm} ppm (${s.dias} ${s.dias === 1 ? 'día' : 'días'})`,
+              texto: `Semana del ${diaLargo(s.inicio)}${s.enCurso ? ' (en curso)' : ''}: ${s.bpm == null ? 'sin dato' : `${s.bpm} ppm (${s.dias} ${s.dias === 1 ? 'día' : 'días'})`}`,
             }))}
             tabla={{
               cabeceras: ['Semana', 'Pulso medio', 'Días con dato'],
-              filas: [...semanas].reverse().map((s) => [s.inicio, `${diaLargo(s.inicio)}${s.enCurso ? ' (en curso)' : ''}`, `${s.bpm} ppm`, s.dias]),
+              filas: [...semanas].reverse().map((s) => [s.inicio, `${diaLargo(s.inicio)}${s.enCurso ? ' (en curso)' : ''}`, s.bpm == null ? SIN : `${s.bpm} ppm`, s.dias]),
             }} />
         </section>
       )}

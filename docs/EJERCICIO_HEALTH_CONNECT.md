@@ -594,9 +594,9 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 
 | Pestaña | Qué muestra |
 |---|---|
-| Resumen | Entrenamientos, tiempo, distancia y calorías activas, con la diferencia con el periodo anterior; barras por semana o por mes de número y de minutos, apiladas por actividad; reparto por actividad; últimos entrenamientos |
+| Resumen | Entrenamientos, tiempo, distancia y calorías activas, con la diferencia con el periodo anterior; barras por semana o por mes de número y de minutos, apiladas por actividad; reparto por actividad; los 8 últimos entrenamientos y «Ver más» (de 8 en 8, sin pedir nada) |
 | Por ejercicio | Selector de actividad; tiempo total y medio, distancia total y media, calorías, pulso, mejor y peor semana y racha; comparativas; evolución por semana o mes; lista de sesiones. En natación: metros y ritmo por 100 m de cada sesión, tiempo activo y en pausa, tramos, descansos y el dibujo de los tramos de una sesión |
-| Mapa y tendencias | 12 meses, un día por celda, por minutos o por sesiones; últimos 30 días frente a los 90 anteriores; pulso en reposo por semana |
+| Mapa y tendencias | 12 meses, un día por celda, por minutos o por sesiones; últimos 30 días frente a los 90 anteriores; pulso en reposo por semana. El mapa son siempre los últimos 12 meses y lo dice |
 
 ### 15.1 Reglas de cálculo
 
@@ -604,13 +604,14 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 - **Ausentes:** `null` se muestra «—» y no suma como 0. La distancia y las calorías suman solo las sesiones que las traen; la distancia media, solo sesiones con distancia. El pulso medio pesa cada sesión por su duración.
 - **Calorías:** las activas (`kcalActivas`).
 - **Primer dato:** el día más antiguo con sesión o pulso en reposo. Antes no hay inactividad: no salen semanas, y en el mapa se marca aparte. En «Todo» se avisa de que el histórico empieza en la primera importación.
-- **Semanas y meses:** semana de lunes a domingo. La que está en curso se marca; la que empieza antes del rango o del primer dato es parcial. Mejor, peor y racha usan solo semanas cerradas y enteras; la semana en curso suma a la racha si ya tiene sesión y no la rompe si está vacía.
+- **Semanas y meses:** semana de lunes a domingo. La que está en curso se marca; la que empieza antes del rango o del primer dato es parcial. Mejor, peor y racha usan solo semanas cerradas y enteras, y la peor solo las que tienen alguna sesión (si no hay ninguna, «—»); la semana en curso suma a la racha si ya tiene sesión y no la rompe si está vacía.
 - **Comparación del Resumen:** el rango sin hoy frente a los mismos días justo antes. Si ese periodo empieza antes del primer dato, o con «Todo», no hay comparación.
-- **Esta semana / anterior:** solo días terminados y hasta el mismo día en las dos.
+- **Esta semana / anterior:** solo días terminados y hasta el mismo día en las dos. Si ninguna tiene sesiones, se dice en lugar de la tabla de ceros.
 - **Tendencias:** 30 días frente a los 90 anteriores (hasta ayer), por semana; cambio a partir de un 5 % relativo; hacen falta 14 días de datos en cada tramo. No depende del rango. El pulso en reposo no se colorea como bueno o malo.
 - **Natación** (tipos 73 y 74): ritmo = `activoSeg` × 100 / `distanciaM`, solo con distancia. Tramos = segmentos 62; descansos = 39 y 44. No hay largos ni estilos.
 - **Mapa:** niveles de minutos en 30, 60 y 90; de sesiones en 2, 3 y 4. Un día sin ejercicio, gris.
-- **Color:** por actividad, repartido sobre todos los datos (no cambia al filtrar); a partir de la octava, «Otras».
+- **Color:** por actividad, repartido sobre todos los datos (no cambia al filtrar ni entre pestañas); a partir de la octava, «Otras».
+- **Orden:** leyenda, tabla de reparto y tramos apilados van por tiempo total del rango, de mayor a menor, con «Otras» al final.
 
 ### 15.2 Datos y privacidad
 
@@ -618,6 +619,26 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 - Los datos viven solo en la memoria de la pantalla. El service worker excluye `/api/ejercicio` de su caché (`web/src/lib/cacheApi.js`). Nada va a la consola.
 - **Datos de ejemplo:** si no hay datos o la API no responde, «Aún no hay datos de ejercicio» y «Ver con datos de ejemplo» (`?ejemplo=1`). Son inventados, se generan en el navegador con la forma del contrato y llevan un aviso fijo.
 - Código: `web/src/lib/ejercicio/`, `web/src/components/ejercicio/`, `web/src/pages/Ejercicio.jsx`. Pruebas: `web/tests/ejercicio.test.js` (`npm test`).
+
+### 15.3 Colores y gráficas
+
+**Colores** (`--ej-cat-1` a `7` y `--ej-otras` en `ejercicio.css`; Hábitos conserva los suyos):
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | Otras |
+|---|---|---|---|---|---|---|---|---|
+| Claro | `#0098ff` | `#c8212a` | `#c88805` | `#88007f` | `#d45ac6` | `#662800` | `#1643be` | `#6b7280` |
+| Oscuro | `#047aaf` | `#ff7c22` | `#e7d40a` | `#c1347b` | `#ff97ff` | `#98660d` | `#9672fe` | `#9ca3af` |
+
+- **Método:** simulación de deuteranopía y protanopía de Machado y otros (2009) a severidad 1 y distancia en OKLab (×100), en **todos los pares**, no solo los vecinos, porque el orden cambia con el rango. Contraste WCAG contra la superficie.
+- **Resultado (27 dic 2026):** entre los siete colores, el par más parecido queda en 11,0 (claro) y 11,1 (oscuro); contando el gris de «Otras», 11,0 y 10,6 (objetivo: 8 o más). Con visión normal, 19 o más entre los siete. Todos con 3:1 o más. En tritanopía el par peor baja a 5,9 en claro: ahí distinguen la leyenda, la tabla y la lectura al señalar.
+- La claridad varía a propósito (es lo que separa los tonos con daltonismo), así que no cumple la banda de luminosidad uniforme de la guía de gráficos.
+- Los tramos apilados van separados por 2 px del color del fondo.
+
+**Gráficas** (`components/ejercicio/Grafica.jsx` y `BarrasApiladas.jsx`):
+
+- Se reparten el ancho disponible; solo hay desplazamiento si cada dato bajara de 4 px. «Evolución» va en 2×2 desde 1100 px y en una columna por debajo.
+- Las fechas del eje no se salen ni se pisan (`lib/ejercicio/ejes.js`).
+- **Pulso** (en reposo y medio): línea con puntos y eje ajustado al mínimo y máximo con margen; avisa de que no empieza en cero. Una semana sin dato es un hueco.
 
 ---
 

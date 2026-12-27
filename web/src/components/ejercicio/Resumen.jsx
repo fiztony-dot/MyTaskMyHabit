@@ -17,7 +17,8 @@ export default function Resumen({ sesiones, hoy, primera, rango, colores }) {
   const lista = useMemo(() => enRango(sesiones, desde, hoy), [sesiones, desde, hoy])
   const t = totales(lista)
   const comparativa = comparativaAnterior(sesiones, rango, hoy, primera)
-  const actividades = useMemo(() => porActividad(lista), [lista])
+  // Una sola lista manda en el orden de la leyenda, la tabla y los tramos apilados
+  const actividades = useMemo(() => porActividad(lista, (s) => colores.serie(nombreActividad(s))), [lista, colores])
   const trozos = useMemo(() => periodos(sesiones, tipo, desde, hoy), [sesiones, tipo, desde, hoy])
 
   const apilar = (valor) => trozos.map((p) => {
@@ -32,7 +33,7 @@ export default function Resumen({ sesiones, hoy, primera, rango, colores }) {
 
   const c = comparativa?.disponible ? comparativa : null
   const frente = (campo, formato) => c && `${diferencia(c.actual[campo], c.anterior[campo], formato)} vs. anterior`
-  const series = colores.series.filter((s) => lista.some((x) => colores.serie(nombreActividad(x)) === s))
+  const series = actividades.map((a) => a.actividad)
   const unidad = tipo === 'semana' ? 'semana' : 'mes'
 
   return (
@@ -97,7 +98,7 @@ export default function Resumen({ sesiones, hoy, primera, rango, colores }) {
         </section>
         <section className="hb-tarjeta">
           <h3>Últimos entrenamientos</h3>
-          <Sesiones key={rango} lista={lista} colores={colores} conActividad />
+          <Sesiones key={rango} lista={lista} colores={colores} conActividad inicial={8} mas={8} />
         </section>
       </div>
     </>

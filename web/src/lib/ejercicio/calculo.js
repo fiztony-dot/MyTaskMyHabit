@@ -85,14 +85,17 @@ export function periodos(sesiones, tipo, desde, hoy) {
   return lista
 }
 
-/** Más y menos minutos entre las semanas enteras; en un empate, por número de sesiones. */
+/**
+ * Más y menos minutos entre las semanas enteras; en un empate, por número de sesiones. La peor es la que
+ * tiene alguna sesión: una semana vacía no cuenta, y sin ninguna con sesión es null.
+ */
 export function mejorPeor(semanas) {
   const enteras = semanas.filter((s) => s.entero)
   if (enteras.length === 0) return { mejor: null, peor: null }
   const orden = (a, b) => a.duracionSeg - b.duracionSeg || a.sesiones - b.sesiones
   return {
     mejor: enteras.reduce((m, s) => (orden(s, m) > 0 ? s : m)),
-    peor: enteras.reduce((m, s) => (orden(s, m) < 0 ? s : m)),
+    peor: enteras.filter((s) => s.sesiones > 0).reduce((m, s) => (m == null || orden(s, m) < 0 ? s : m), null),
   }
 }
 
@@ -110,11 +113,14 @@ export function rachaSemanas(semanas) {
 
 // ── Actividades ─────────────────────────────────────────────────────────────
 
-/** Reparto por actividad, de más a menos tiempo. [pct]: parte del tiempo total. */
-export function porActividad(lista) {
+/** La serie de color que junta a las actividades sin color propio: va siempre la última. */
+export const OTRAS = 'Otras'
+
+/** Reparto por actividad (o por lo que diga [de]), de más a menos tiempo y «Otras» al final. [pct]: parte del tiempo total. */
+export function porActividad(lista, de = nombreActividad) {
   const grupos = new Map()
   for (const s of lista) {
-    const nombre = nombreActividad(s)
+    const nombre = de(s)
     if (!grupos.has(nombre)) grupos.set(nombre, [])
     grupos.get(nombre).push(s)
   }
@@ -124,7 +130,8 @@ export function porActividad(lista) {
       const t = totales(suyas)
       return { actividad, ...t, pct: tiempo ? t.duracionSeg / tiempo : null }
     })
-    .sort((a, b) => b.duracionSeg - a.duracionSeg || a.actividad.localeCompare(b.actividad, 'es'))
+    .sort((a, b) => (a.actividad === OTRAS) - (b.actividad === OTRAS)
+      || b.duracionSeg - a.duracionSeg || a.actividad.localeCompare(b.actividad, 'es'))
 }
 
 /** Los nombres de todas las actividades, de la más repetida a la menos: el orden en que reciben color. */
@@ -132,6 +139,11 @@ export function actividadesPorUso(sesiones) {
   const cuenta = new Map()
   for (const s of sesiones) cuenta.set(nombreActividad(s), (cuenta.get(nombreActividad(s)) ?? 0) + 1)
   return [...cuenta].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([nombre]) => nombre)
+}
+
+/** Las [cuantas] más recientes, de la última a la primera, y cuántas quedan sin mostrar. */
+export function recientes(lista, cuantas) {
+  return { visibles: [...lista].reverse().slice(0, cuantas), restantes: Math.max(lista.length - cuantas, 0) }
 }
 
 // ── Comparativas ────────────────────────────────────────────────────────────
@@ -202,18 +214,13 @@ export function tendenciaReposo(fcReposo, hoy, primera) {
   return ahora == null && antes == null ? null : cambio(ahora, antes)
 }
 
-/** Pulso en reposo medio de cada semana que tenga algún dato. */
+/** Pulso en reposo medio de todas las semanas que tocan [desde, hoy]; bpm null en las que no hay dato. */
 export function reposoPorSemana(fcReposo, desde, hoy) {
-  const semanas = new Map()
-  for (const x of enRango(fcReposo, desde, hoy)) {
-    if (x.bpm == null) continue
-    const inicio = lunes(x.fecha)
-    if (!semanas.has(inicio)) semanas.set(inicio, [])
-    semanas.get(inicio).push(x.bpm)
-  }
-  return [...semanas].sort(([a], [b]) => a.localeCompare(b)).map(([inicio, lista]) => ({
-    inicio, bpm: Math.round(lista.reduce((t, n) => t + n, 0) / lista.length), dias: lista.length, enCurso: inicio === lunes(hoy),
-  }))
+  const dentro = enRango(fcReposo, desde, hoy).filter((x) => x.bpm != null)
+  return periodos([], 'semana', desde, hoy).map(({ inicio, fin, enCurso }) => {
+    const lista = enRango(dentro, inicio, fin).map((x) => x.bpm)
+    return { inicio, bpm: lista.length ? Math.round(lista.reduce((t, n) => t + n, 0) / lista.length) : null, dias: lista.length, enCurso }
+  })
 }
 
 // ── Mapa de calor ───────────────────────────────────────────────────────────

@@ -1,18 +1,19 @@
 import { useState } from 'react'
-import { nombreActividad } from '../../lib/ejercicio/calculo'
+import { nombreActividad, recientes } from '../../lib/ejercicio/calculo'
 import { calorias, diaLargo, distancia, duracion, pulso } from '../../lib/ejercicio/formato'
 
-const PASO = 10
-
-/** Entrenamientos de más reciente a más antiguo, de diez en diez. */
-export default function Sesiones({ lista, colores, conActividad }) {
-  const [cuantas, setCuantas] = useState(PASO)
+/**
+ * Entrenamientos de más reciente a más antiguo: [inicial] y «Ver más» añade [mas]. Todos están ya
+ * cargados: desplegar no pide nada.
+ */
+export default function Sesiones({ lista, colores, conActividad, inicial = 10, mas = 30 }) {
+  const [cuantas, setCuantas] = useState(inicial)
   if (lista.length === 0) return <p className="hb-nota">Sin entrenamientos en este rango.</p>
-  const recientes = [...lista].reverse().slice(0, cuantas)
+  const { visibles, restantes } = recientes(lista, cuantas)
   return (
     <>
       <ul className="ej-sesiones">
-        {recientes.map((s) => (
+        {visibles.map((s) => (
           <li key={`${s.origen}-${s.inicio}`}>
             <span className="ej-quien">
               {conActividad && <span className="hb-punto" style={{ background: colores.color(nombreActividad(s)) }} />}
@@ -28,9 +29,9 @@ export default function Sesiones({ lista, colores, conActividad }) {
           </li>
         ))}
       </ul>
-      {lista.length > cuantas && (
-        <button className="hb-boton" onClick={() => setCuantas(cuantas + PASO * 3)}>
-          Ver más ({lista.length - cuantas} restantes)
+      {restantes > 0 && (
+        <button className="hb-boton" onClick={() => setCuantas(cuantas + mas)}>
+          Ver más ({restantes} restantes)
         </button>
       )}
     </>

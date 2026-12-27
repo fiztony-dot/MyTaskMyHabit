@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react'
+import { etiquetasEje } from '../../lib/ejercicio/ejes'
 import { etiquetasMensuales } from '../../lib/habitos/ejes'
 import { useAncho } from '../habitos/useAncho'
 import VerDatos from '../habitos/VerDatos'
 
 const ALTO = 140
 const ARRIBA = 8
+const MARGEN = 4 // a los lados, para que la última barra no quede al borde
 
 // El tope del eje, redondeado hacia arriba: 596 → 600
 const redondo = (n) => {
@@ -28,12 +30,14 @@ export default function BarrasApiladas({ titulo, datos, series, color, formato, 
   // La marca central solo si es un número entero
   const marcas = [0, ...(max % 2 === 0 || max > 20 ? [Math.round(max / 2)] : []), max]
   const anchoEje = Math.max(...marcas.map((m) => formato(m).length)) * 6 + 6
-  const paso = Math.min(Math.max(Math.floor((ancho - anchoEje - 4) / datos.length), 12), 48)
-  const anchoBarra = Math.max(paso - 6, 7)
+  // Las barras se reparten el ancho; solo hay desplazamiento si no caben
+  const visible = Math.max(ancho - anchoEje - 4, 0)
+  const paso = Math.min(Math.max((visible - 2 * MARGEN) / datos.length, 4), 48)
+  const anchoBarra = Math.max(paso * 0.7, Math.min(paso - 1, 4))
   const anchoTotal = datos.length * paso
   const y = (v) => ALTO - (v / max) * (ALTO - ARRIBA)
-  const cada = Math.ceil(46 / paso)
-  const meses = mensual ? etiquetasMensuales(datos.map((d) => d.clave), paso) : null
+  const fechas = etiquetasEje(datos.length, paso, Math.max(0, anchoTotal + MARGEN - visible))
+  const meses = mensual && paso >= 14 ? etiquetasMensuales(datos.map((d) => d.clave), paso) : null
   const enTabulador = Math.min(parada ?? datos.length - 1, datos.length - 1)
 
   const marca = (d) => (d.enCurso ? ' (en curso)' : d.parcial ? ' (parcial)' : '')
@@ -56,16 +60,15 @@ export default function BarrasApiladas({ titulo, datos, series, color, formato, 
           {marcas.map((m) => <text key={m} className="hb-eje-texto" x={anchoEje - 4} y={y(m) + 3} textAnchor="end">{formato(m)}</text>)}
         </svg>
         <div className="hb-scroll-x" ref={alFinal}>
-          <svg width={anchoTotal} height={ALTO + 28} role="group" aria-label={titulo}>
+          <svg width={Math.ceil(anchoTotal + 2 * MARGEN)} height={ALTO + 28} role="group" aria-label={titulo}>
+            <g transform={`translate(${MARGEN} 0)`}>
             {marcas.map((m) => <line key={m} className={m === 0 ? 'hb-eje' : 'hb-guia'} x1="0" x2={anchoTotal} y1={y(m)} y2={y(m)} />)}
             {datos.map((d, i) => {
               const x = i * paso + (paso - anchoBarra) / 2
               const centro = i * paso + paso / 2
               const trozos = series.filter((s) => d.partes.get(s) > 0)
               let base = 0
-              const conTexto = (datos.length - 1 - i) % cada === 0
-              const fecha = centro < 22 ? { x: 0, textAnchor: 'start' }
-                : centro > anchoTotal - 22 ? { x: anchoTotal, textAnchor: 'end' } : { x: centro, textAnchor: 'middle' }
+              const fecha = fechas.get(i)
               return (
                 <g key={d.clave}>
                   {trozos.map((s, n) => {
@@ -95,7 +98,7 @@ export default function BarrasApiladas({ titulo, datos, series, color, formato, 
                       <text className="hb-eje-texto" x={centro} y={ALTO + 13} textAnchor="middle">{meses[i].arriba}</text>
                       <text className="hb-eje-texto" x={centro} y={ALTO + 25} textAnchor="middle">{meses[i].abajo}</text>
                     </>
-                  ) : conTexto && (
+                  ) : fecha && (
                     <>
                       <text className="hb-eje-texto" {...fecha} y={ALTO + 13}>{d.corta}</text>
                       <text className="hb-eje-texto" {...fecha} y={ALTO + 25}>{d.enCurso ? 'en curso' : d.clave.slice(0, 4)}</text>
@@ -104,6 +107,7 @@ export default function BarrasApiladas({ titulo, datos, series, color, formato, 
                 </g>
               )
             })}
+            </g>
           </svg>
         </div>
       </div>

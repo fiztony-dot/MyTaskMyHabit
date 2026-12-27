@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { natacion, ritmoMedio } from '../../lib/ejercicio/calculo'
 import { diaCorto, diaLargo, distancia, duracion, numero, reloj, SIN } from '../../lib/ejercicio/formato'
-import Barras from '../habitos/Barras'
 import VerDatos from '../habitos/VerDatos'
+import Grafica from './Grafica'
 
 const CLASES = { nado: 'Tramo nadando', parada: 'Descanso o pausa', otro: 'Otro' }
 const cuenta = (n) => (n == null ? SIN : numero(n))
@@ -10,7 +10,7 @@ const cuenta = (n) => (n == null ? SIN : numero(n))
 // Una barra por sesión; un valor ausente deja el hueco
 function PorSesion({ titulo, filas, valor, formato }) {
   return (
-    <Barras navegable titulo={titulo} formato={formato}
+    <Grafica titulo={titulo} formato={formato}
       datos={filas.map(({ s, n }, i) => ({
         clave: `${s.fecha}#${i}`,
         corta: diaCorto(s.fecha),

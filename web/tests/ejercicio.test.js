@@ -1,7 +1,9 @@
 // Todos los datos son inventados. Hoy es miércoles 23-12-2026.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import * as e from '../src/lib/ejercicio/calculo.js'
+import { escalaAjustada, etiquetasEje, trozosLinea } from '../src/lib/ejercicio/ejes.js'
 import * as fm from '../src/lib/ejercicio/formato.js'
 import { descargar, tramos } from '../src/lib/ejercicio/carga.js'
 import { apiDeEjemplo, datosDeEjemplo } from '../src/lib/ejercicio/ejemplo.js'
@@ -63,10 +65,14 @@ test('ventana: nada antes del primer dato', () => {
   assert.equal(e.ventana('todo', HOY, '2025-01-01').desde, '2025-01-01')
 })
 
-test('mejor y peor semana: solo enteras; la vacía puede ser la peor', () => {
-  const sem = e.periodos([s('2026-12-07', { duracionSeg: 3600 }), s('2026-12-21', { duracionSeg: 9000 })], 'semana', '2026-12-07', HOY)
-  const { mejor, peor } = e.mejorPeor(sem)
-  assert.deepEqual([mejor.inicio, peor.inicio, peor.sesiones], ['2026-12-07', '2026-12-14', 0])
+test('mejor y peor semana: solo enteras; la peor, solo con sesión', () => {
+  // La del 14 está vacía y la del 21, en curso: ninguna puede ser la peor
+  const lista = [s('2026-11-30', { duracionSeg: 7200 }), s('2026-12-07', { duracionSeg: 3600 }), s('2026-12-21', { duracionSeg: 60 })]
+  const { mejor, peor } = e.mejorPeor(e.periodos(lista, 'semana', '2026-11-30', HOY))
+  assert.deepEqual([mejor.inicio, peor.inicio], ['2026-11-30', '2026-12-07'])
+  const vacias = e.mejorPeor(e.periodos([s('2026-12-22')], 'semana', '2026-12-07', HOY))
+  assert.equal(vacias.peor, null)
+  assert.equal(vacias.mejor.sesiones, 0)
   assert.deepEqual(e.mejorPeor(e.periodos([], 'semana', '2026-12-21', HOY)), { mejor: null, peor: null })
 })
 
@@ -138,7 +144,7 @@ test('natación: ritmo, tramos, descansos y ausentes', () => {
 
 test('pulso en reposo por semana', () => {
   const r = e.reposoPorSemana([{ fecha: '2026-12-14', bpm: 60 }, { fecha: '2026-12-15', bpm: 57 }, { fecha: '2026-12-22', bpm: 55 }], '2026-12-01', HOY)
-  assert.deepEqual(r.map((x) => [x.inicio, x.bpm, x.enCurso]), [['2026-12-14', 59, false], ['2026-12-21', 55, true]])
+  assert.deepEqual(r.map((x) => [x.inicio, x.bpm, x.enCurso]), [['2026-11-30', null, false], ['2026-12-07', null, false], ['2026-12-14', 59, false], ['2026-12-21', 55, true]])
 })
 
 test('descarga: recorre las páginas y rechaza lo que no cumple el contrato', async () => {
@@ -189,4 +195,58 @@ test('el service worker no guarda nada de ejercicio', () => {
   assert.equal(de('/api/ejercicio/diario'), false)
   assert.equal(de('/api/habitos/definiciones'), true)
   assert.equal(seGuarda(new URL('https://otro.test/api/tareas')), false)
+})
+
+test('leyenda y tabla: por tiempo, de mayor a menor, con «Otras» al final', () => {
+  const lista = [s(HOY, { etiqueta: 'A', duracionSeg: 600 }), s(HOY, { etiqueta: 'B', duracionSeg: 1200 }),
+    s(HOY, { etiqueta: 'C', duracionSeg: 4000 }), s(HOY, { etiqueta: 'D', duracionSeg: 3000 })]
+  // C y D sin color propio: juntas suman más que nadie y aun así van las últimas
+  const serie = (x) => (['A', 'B'].includes(x.etiqueta) ? x.etiqueta : e.OTRAS)
+  const r = e.porActividad(lista, serie)
+  assert.deepEqual(r.map((a) => [a.actividad, a.duracionSeg]), [['B', 1200], ['A', 600], ['Otras', 7000]])
+})
+
+test('escala del pulso: ajustada a los datos, con margen y sin empezar en cero', () => {
+  const e1 = escalaAjustada([54, null, 61, 58])
+  assert.ok(e1.min > 0 && e1.min < 54 && e1.max > 61)
+  assert.ok(e1.max - e1.min <= 20)
+  assert.deepEqual([e1.marcas[0], e1.marcas.at(-1)], [e1.min, e1.max])
+  assert.ok(e1.marcas.length >= 3 && e1.marcas.length <= 6 && e1.marcas.every(Number.isInteger))
+  const plano = escalaAjustada([60, 60])
+  assert.ok(plano.min < 60 && plano.max > 60)
+  assert.equal(escalaAjustada([null, null]), null)
+})
+
+test('pulso: una semana sin dato es un hueco, no un cero', () => {
+  const r = e.reposoPorSemana([{ fecha: '2026-12-01', bpm: 60 }, { fecha: '2026-12-15', bpm: 56 }, { fecha: '2026-12-22', bpm: 55 }], '2026-11-30', HOY)
+  assert.deepEqual(r.map((x) => x.bpm), [60, null, 56, 55])
+  assert.deepEqual(trozosLinea(r.map((x) => x.bpm)), [[0], [2, 3]])
+  assert.ok(escalaAjustada(r.map((x) => x.bpm)).min > 40)
+})
+
+test('fechas del eje: ni se salen ni se pisan ni quedan cortadas al abrir', () => {
+  for (const [n, paso, desde] of [[53, 12, 336], [53, 5, 0], [5, 48, 0], [13, 23, 40], [1, 48, 0]]) {
+    let libre = desde
+    for (const [, p] of [...etiquetasEje(n, paso, desde)].sort(([a], [b]) => a - b)) {
+      const x0 = p.textAnchor === 'start' ? p.x : p.textAnchor === 'end' ? p.x - 44 : p.x - 22
+      assert.ok(x0 >= libre && x0 + 44 <= n * paso + 0.001, `${n}/${paso}/${desde}`)
+      libre = x0 + 44
+    }
+  }
+})
+
+test('«Ver más»: 8 y luego 8 más, sobre lo ya cargado, sin peticiones nuevas', async () => {
+  let peticiones = 0
+  const api = apiDeEjemplo(HOY)
+  const contar = (f) => (p) => { peticiones++; return f(p) }
+  const { sesiones } = await descargar({ leerSesiones: contar(api.leerSesiones), leerDiario: contar(api.leerDiario) }, '2025-01-01', HOY)
+  const antes = peticiones
+  const primero = e.recientes(sesiones, 8)
+  const segundo = e.recientes(sesiones, 16)
+  assert.deepEqual([primero.visibles.length, segundo.visibles.length, segundo.restantes], [8, 16, sesiones.length - 16])
+  assert.equal(primero.visibles[0], sesiones.at(-1))
+  assert.equal(peticiones, antes)
+  // El componente no tiene por dónde pedir nada: no importa la API, la carga ni el hook
+  const fuente = readFileSync(new URL('../src/components/ejercicio/Sesiones.jsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(fuente, /from '[^']*(api\/|hooks\/|carga)|fetch\(/)
 })
