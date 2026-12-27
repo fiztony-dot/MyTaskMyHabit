@@ -610,9 +610,17 @@ El estado va en la dirección (`vista`, `periodo`, `deporte`, `desplazamiento`, 
 
 | Vista | Qué muestra |
 |---|---|
-| Resumen | Cifra principal y fila de cifras; tarjetas «Por deporte» ordenadas por tiempo; calendario con puntos (Mes), chips por día (Semana) o barras por mes pulsables (Año); panel del día elegido |
+| Resumen | Cifra principal, tres cifras y una línea de nota; «Por deporte» en una fila de tarjetas; calendario (Semana y Mes) y panel del día (Día, Semana y Mes); en Año, barras por mes apiladas por deporte |
 | Deporte | Cifras del periodo; marcas personales (de todo el histórico); barras por día (Semana y Mes) o por mes (Año); en natación, línea de evolución con Ritmo, SWOLF, Brazadas por largo, Metros por brazada o Cadencia; lista de sesiones |
 | Sesión | Cifras; «Técnica» (natación con bitácora); «Frente a tu media»; «Tiempo de la sesión»; sesión anterior y siguiente del mismo deporte; lista si hay varias ese día |
+
+**Disposición del Resumen (E3e, solo escritorio).** Contenedor de 1600 px como máximo; cabecera, cifras, nota y «Por deporte» no cambian de sitio entre periodos.
+
+- **Tarjetas:** 6 columnas, 3 por debajo de 1500 px, todas del mismo tamaño haya 1 o 6 deportes. Ordenadas por tiempo: % del tiempo, sesiones, Tiempo, Distancia, Pulso medio (media de las sesiones con pulso) y SWOLF medio (natación) o Calorías, mini-gráfica (por sesión, día o mes) y última sesión.
+- **Variación** (no en Año): tiempo frente al día, semana o mes anterior: «▲ +…», «▼ −…», «= igual», «Nuevo» (sin sesiones antes) o «—» (el periodo anterior es previo al primer dato de su fuente: natación por un lado, el resto por otro).
+- **Calendario del Mes:** número y puntos en una fila y el total debajo; la celda mide `clamp(46px, (100vh − 560px) / 6, 72px)`.
+- **Año:** 12 barras apiladas con el total encima; pulsar un mes abre ese mes. Sin panel ni lista de sesiones.
+- **Pantalla baja** (menos de 900 px de alto y de 1500 de ancho): tarjetas y cifras compactas, para que quepa a 1280×800.
 
 ### 15.2 Reglas
 

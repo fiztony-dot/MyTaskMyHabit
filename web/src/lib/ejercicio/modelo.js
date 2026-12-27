@@ -2,7 +2,8 @@
 // cálculos siguen el diseño aprobado. Los gráficos solo cambian de escala aquí.
 
 import { DIAS, MESES, MESES_CORTOS, SIN, decimal, diaBreve, diaCorto, diaLargo, distanciaSesion, duracion, km, mayuscula, nombreDia, reloj, ritmo } from './formato.js'
-import { desplazamientoDe } from './periodos.js'
+import { desplazamientoDe, periodo } from './periodos.js'
+import { DEPORTES } from './deportes.js'
 
 export const OBJETIVO_SEMANAL = 4
 
@@ -62,25 +63,82 @@ function heroe(sesiones, ps, p, hoy) {
   }
 }
 
-function tarjetas(ps, deportes) {
+// Primer día de cada fuente: la natación llega desde antes que el resto de deportes
+const inicioDe = (sesiones, sp) => sesiones.find((s) => (s.sp === 'nat') === (sp === 'nat'))?.fecha ?? null
+
+/** La variación de tiempo frente al periodo anterior; «—» si ese periodo es anterior a los datos. */
+function variacion(sesiones, sp, tiempo, antes) {
+  const inicio = inicioDe(sesiones, sp)
+  if (inicio == null || antes.hasta < inicio) return { texto: SIN, signo: 0 }
+  const previas = enPeriodo(sesiones, antes).filter((s) => s.sp === sp)
+  if (previas.length === 0) return { texto: 'Nuevo', signo: 0 }
+  const min = Math.round((tiempo - suma(previas, (s) => s.durSeg)) / 60)
+  if (min === 0) return { texto: '= igual', signo: 0 }
+  return { texto: `${min > 0 ? '▲ +' : '▼ −'}${duracion(Math.abs(min) * 60)}`, signo: Math.sign(min) }
+}
+
+const FRENTE_A = { dia: 'frente a ayer', semana: 'frente a la semana anterior', mes: 'frente al mes anterior' }
+
+/** Una barra por sesión (día), por día (semana y mes) o por mes (año), en tanto por uno de la mayor. */
+function mini(lista, p) {
+  const grupos = p.tipo === 'dia' ? lista.map((s) => [s])
+    : p.tipo === 'anio' ? MESES.map((_, i) => lista.filter((s) => Number(s.fecha.slice(5, 7)) === i + 1))
+      : p.dias.map((d) => del(lista, d))
+  const tiempos = grupos.map((g) => suma(g, (s) => s.durSeg))
+  const max = Math.max(1, ...tiempos)
+  return tiempos.map((t) => t / max)
+}
+
+function tarjetas(sesiones, ps, deportes, p, hoy) {
   const total = suma(ps, (s) => s.durSeg)
+  const antes = p.tipo === 'anio' ? null : periodo(p.tipo, p.off - 1, hoy)
   const grupos = [...new Set(ps.map((s) => s.sp))].map((sp) => ({ sp, lista: ps.filter((s) => s.sp === sp) }))
   return grupos
     .map((g) => ({ ...g, tiempo: suma(g.lista, (s) => s.durSeg) }))
     .sort((a, b) => b.tiempo - a.tiempo)
     .map(({ sp, lista, tiempo }) => {
       const metros = suma(lista, (s) => s.distM)
+      const fc = media(lista, (s) => s.fc)
       const swolf = media(lista, (s) => s.bit?.swolf)
-      const clave = sp === 'nat'
-        ? `${metros ? km(metros) : SIN}${swolf ? ` · SWOLF ${Math.round(swolf)}` : ''}`
-        : metros > 0 ? `${km(metros)} en total` : `media ${duracion(tiempo / lista.length)}`
+      const kcal = suma(lista, (s) => s.kcal)
       const parte = total ? Math.round((tiempo / total) * 100) : 0
       return {
         sp, nombre: deportes[sp].nombre, color: deportes[sp].color, cuantas: lista.length,
-        unidad: unidad(lista.length, 'sesión', 'sesiones'), tiempo: duracion(tiempo), clave,
-        ultima: `Última: ${diaBreve(lista.at(-1).fecha)}`, parte,
+        unidad: unidad(lista.length, 'sesión', 'sesiones'), parte,
+        datos: [
+          { l: 'Tiempo', v: duracion(tiempo) },
+          { l: 'Distancia', v: metros > 0 ? km(metros) : SIN },
+          { l: 'Pulso medio', v: fc ? `${Math.round(fc)} ppm` : SIN },
+          sp === 'nat' ? { l: 'SWOLF medio', v: swolf ? String(Math.round(swolf)) : SIN } : { l: 'Calorías', v: kcal > 0 ? `${Math.round(kcal)} kcal` : SIN },
+        ],
+        mini: mini(lista, p),
+        ultima: `Última: ${diaBreve(lista.at(-1).fecha)}`,
+        cambio: antes && variacion(sesiones, sp, tiempo, antes),
+        titulo: `${parte} % del tiempo total del periodo${antes ? ` · variación ${FRENTE_A[p.tipo]}` : ''}`,
       }
     })
+}
+
+/** El año: una barra por mes, partida por deporte. [parte] es la altura frente al mes con más tiempo. */
+function porMeses(ps, deportes, hoy) {
+  const orden = Object.keys(DEPORTES)
+  const posicion = (sp) => (orden.includes(sp) ? orden.indexOf(sp) : orden.length)
+  const presentes = [...new Set(ps.map((s) => s.sp))].sort((a, b) => posicion(a) - posicion(b) || a.localeCompare(b))
+  const grupos = MESES.map((_, i) => ps.filter((s) => Number(s.fecha.slice(5, 7)) === i + 1))
+  const max = Math.max(1, ...grupos.map((l) => suma(l, (s) => s.durSeg)))
+  const meses = grupos.map((lista, i) => {
+    const segmentos = presentes
+      .map((sp) => ({ sp, t: suma(lista.filter((s) => s.sp === sp), (s) => s.durSeg) }))
+      .filter((g) => g.t > 0)
+      .map((g) => ({ sp: g.sp, color: deportes[g.sp].color, parte: g.t / max, titulo: `${deportes[g.sp].nombre} · ${duracion(g.t)}` }))
+    const total = lista.length ? duracion(suma(lista, (s) => s.durSeg)) : ''
+    return {
+      l: MESES_CORTOS[i], v: total, segmentos,
+      alt: `${MESES[i]}: ${lista.length ? [total, ...segmentos.map((g) => g.titulo)].join(', ') : 'sin datos'}`,
+      desplazamiento: lista.length ? desplazamientoDe('mes', lista[0].fecha, hoy) : null,
+    }
+  })
+  return { meses, leyenda: presentes.map((sp) => ({ sp, nombre: deportes[sp].nombre, color: deportes[sp].color })) }
 }
 
 /** [elegido]: el día pulsado en el calendario; si no vale, el último con sesiones. */
@@ -95,6 +153,7 @@ export function resumen({ sesiones, deportes }, p, hoy, elegido = null) {
     return {
       fecha: d, num: Number(d.slice(8)), elegido: d === dia, hoy: d === hoy, futuro: d > hoy,
       alt: `${diaLargo(d)}: ${suyas.length ? `${suyas.length} ${unidad(suyas.length, 'sesión', 'sesiones')}, ${[...new Set(suyas.map((s) => deportes[s.sp].nombre))].join(', ')}` : 'sin ejercicio'}`,
+      total: suyas.length ? duracion(suma(suyas, (s) => s.durSeg)) : '',
       items: suyas.map((s) => ({
         id: s.id, color: deportes[s.sp].color,
         texto: `${s.sp === 'lib' ? 'Libre' : deportes[s.sp].nombre} · ${duracion(s.durSeg)}`,
@@ -103,28 +162,17 @@ export function resumen({ sesiones, deportes }, p, hoy, elegido = null) {
   }) : []
   const hueco = p.tipo === 'mes' ? (DIAS.indexOf(nombreDia(p.desde)) + 6) % 7 : 0
 
-  let meses = []
-  if (p.tipo === 'anio') {
-    const tiempos = MESES.map((_, i) => ps.filter((s) => Number(s.fecha.slice(5, 7)) === i + 1))
-    const max = Math.max(1, ...tiempos.map((l) => suma(l, (s) => s.durSeg)))
-    meses = tiempos.map((lista, i) => {
-      const t = suma(lista, (s) => s.durSeg)
-      return {
-        l: MESES_CORTOS[i], v: lista.length ? duracion(t) : '', corto: lista.length ? `${Math.round(t / 3600)} h` : '', alto: lista.length ? Math.max(0.08, t / max) : 0,
-        alt: `${MESES[i]}: ${lista.length ? duracion(t) : 'sin datos'}`,
-        desplazamiento: lista.length ? desplazamientoDe('mes', lista[0].fecha, hoy) : null,
-      }
-    })
-  }
+  const anio = p.tipo === 'anio' ? porMeses(ps, deportes, hoy) : null
 
   return {
     heroe: heroe(sesiones, ps, p, hoy),
-    deportes: tarjetas(ps, deportes),
-    hueco, celdas, meses,
-    lateral: {
-      titulo: p.tipo === 'anio' ? 'Histórico' : dia ? mayuscula(diaLargo(dia)) : 'Elige un día',
-      vacio: p.tipo === 'anio' ? 'Cuando haya más meses con datos, aquí verás cómo evoluciona cada uno.'
-        : dia ? 'Sin ejercicio este día.' : 'No hay sesiones en este periodo.',
+    deportes: tarjetas(sesiones, ps, deportes, p, hoy),
+    ayuda: `Ordenado por tiempo${FRENTE_A[p.tipo] ? ` · ▲▼ ${FRENTE_A[p.tipo]}` : ''}. Pulsa uno para ver su evolución.`,
+    hueco, celdas, anio,
+    // En el año no hay panel: la gráfica ocupa todo el ancho
+    lateral: anio ? null : {
+      titulo: dia ? mayuscula(diaLargo(dia)) : 'Elige un día',
+      vacio: dia ? 'Sin ejercicio este día.' : 'No hay sesiones en este periodo.',
       items: delDia.map((s) => ({
         id: s.id, sesion: s, color: deportes[s.sp].color, nombre: deportes[s.sp].nombre,
         detalle: [duracion(s.durSeg), s.distM > 0 ? distanciaSesion(s) : null, s.fc ? `${s.fc} ppm` : null].filter(Boolean).join(' · '),

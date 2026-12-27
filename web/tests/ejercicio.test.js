@@ -76,7 +76,7 @@ test('solo bitácora: es una sesión normal con las cifras anotadas', () => {
   assert.deepEqual([s.sp, s.durSeg, s.distM, s.kcal, s.fc, s.deReloj, s.tramos.length], ['nat', 1200, 800, 150, null, false, 0])
   const r = m.resumen(datos, per.periodo('mes', -1, HOY), HOY)
   assert.equal(r.heroe.n, 1)
-  assert.equal(r.deportes[0].clave, '800 m · SWOLF 44')
+  assert.deepEqual(r.deportes[0].datos.map((x) => x.v).slice(1), ['800 m', '—', '44'])
 })
 
 test('las dos fuentes: se unen por día y mandan según el dato', () => {
@@ -107,8 +107,9 @@ test('resumen: cifras del periodo y tarjetas ordenadas por tiempo', () => {
   const r = m.resumen(DATOS, mes, HOY)
   assert.deepEqual([r.heroe.n, r.heroe.etiqueta], [4, 'entrenamientos en diciembre'])
   assert.deepEqual(r.heroe.cifras.map((c) => c.v), ['3 h 55 min', '10,0 km', '3 de 23'])
-  assert.deepEqual(r.deportes.map((d) => [d.sp, d.cuantas, d.clave]), [
-    ['sen', 1, '9,0 km en total'], ['fue', 2, 'media 45 min'], ['nat', 1, '1,0 km · SWOLF 44']])
+  assert.deepEqual(r.deportes.map((d) => [d.sp, d.cuantas, d.datos.map((x) => x.v).join(' | ')]), [
+    ['sen', 1, '2 h 00 min | 9,0 km | — | —'], ['fue', 2, '1 h 30 min | — | — | —'], ['nat', 1, '25 min | 1,0 km | — | 44']])
+  assert.deepEqual(r.deportes.map((d) => d.datos[3].l), ['Calorías', 'Calorías', 'SWOLF medio'])
   assert.equal(r.heroe.nota, 'Natación desde el 15 nov (bitácora). El resto de deportes, desde el 1 dic (Health Connect).')
   assert.deepEqual([r.celdas.length, r.hueco, r.lateral.items.length], [31, 1, 2])
   assert.equal(m.resumen(DATOS, mes, HOY, '2026-12-01').lateral.items.length, 1)
@@ -118,10 +119,35 @@ test('resumen: día, semana, año y periodo vacío', () => {
   assert.equal(m.resumen(DATOS, per.periodo('dia', 0, HOY), HOY).heroe.nota, 'Sin ejercicio este día.')
   assert.match(m.resumen(DATOS, per.periodo('semana', 0, HOY), HOY).heroe.nota, /Llevas 3; la semana sigue en curso/)
   const anio = m.resumen(DATOS, per.periodo('anio', 0, HOY), HOY)
-  assert.deepEqual([anio.meses.length, anio.meses[10].desplazamiento, anio.meses[0].alto, anio.lateral.titulo], [12, -1, 0, 'Histórico'])
+  assert.deepEqual([anio.anio.meses.length, anio.anio.meses[10].desplazamiento, anio.anio.meses[0].segmentos.length, anio.lateral], [12, -1, 0, null])
+  assert.deepEqual(anio.anio.meses[11].segmentos.map((g) => g.sp), ['nat', 'fue', 'sen'])
+  assert.equal(anio.anio.meses[11].segmentos[2].titulo, 'Senderismo · 2 h 00 min')
+  assert.deepEqual(anio.anio.leyenda.map((d) => d.sp), ['nat', 'fue', 'sen'])
   const vacio = m.resumen(DATOS, per.periodo('mes', -3, HOY), HOY)
   assert.deepEqual([vacio.heroe.n, vacio.deportes.length, vacio.lateral.items.length], [0, 0, 0])
   assert.equal(m.ultimoConDatos(DATOS.sesiones, per.periodo('mes', -3, HOY)), '2026-12-22')
+})
+
+test('tarjetas: variación frente al periodo anterior y subtítulo', () => {
+  const de = (p) => Object.fromEntries(m.resumen(DATOS, p, HOY).deportes.map((d) => [d.sp, d.cambio?.texto ?? null]))
+  // Natación y el resto empiezan en fechas distintas: antes de su inicio no hay comparación
+  assert.deepEqual(de(mes), { sen: '—', fue: '—', nat: '▲ +2 min' })
+  assert.deepEqual(de(per.periodo('anio', 0, HOY)), { sen: null, fue: null, nat: null })
+  const semanas = unir([hc('2026-12-14', { duracionSeg: 3600 }), hc('2026-12-15', { tipo: 37, duracionSeg: 600 }), hc('2026-12-16', { tipo: 79, duracionSeg: 600 }),
+    hc('2026-12-21', { duracionSeg: 600 }), hc('2026-12-22', { tipo: 37, duracionSeg: 9600 }), hc('2026-12-22', { tipo: 79, duracionSeg: 600 }),
+    hc('2026-12-22', { etiqueta: 'Spinning', duracionSeg: 300 })])
+  const r = m.resumen(semanas, per.periodo('semana', 0, HOY), HOY)
+  assert.deepEqual(r.deportes.map((d) => d.cambio.texto).sort(), ['= igual', 'Nuevo', '▲ +2 h 30 min', '▼ −50 min'])
+  assert.equal(r.ayuda, 'Ordenado por tiempo · ▲▼ frente a la semana anterior. Pulsa uno para ver su evolución.')
+  assert.equal(r.deportes[0].titulo, `${r.deportes[0].parte} % del tiempo total del periodo · variación frente a la semana anterior`)
+  assert.match(m.resumen(semanas, mes, HOY).ayuda, /▲▼ frente al mes anterior\./)
+  assert.match(m.resumen(semanas, per.periodo('dia', 0, HOY), HOY).ayuda, /▲▼ frente a ayer\./)
+  assert.equal(m.resumen(semanas, per.periodo('anio', 0, HOY), HOY).ayuda, 'Ordenado por tiempo. Pulsa uno para ver su evolución.')
+})
+
+test('tarjetas: la mini-gráfica es por sesión, por día o por mes', () => {
+  const largo = (tipo, off) => m.resumen(DATOS, per.periodo(tipo, off, HOY), HOY).deportes[0].mini.length
+  assert.deepEqual([largo('dia', -1), largo('semana', 0), largo('mes', 0), largo('anio', 0)], [1, 7, 31, 12])
 })
 
 test('deporte: barras diarias, marcas y métricas', () => {
