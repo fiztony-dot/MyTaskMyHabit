@@ -1,6 +1,6 @@
 # Ejercicio desde Amazfit vía Health Connect: análisis (E0)
 
-Estado: **solo análisis** (27 dic 2026). No se ha cambiado código, SQL, Worker, móvil, emulador ni datos. Los ejemplos son inventados.
+Estado: análisis (E0) y prueba de acceso en el móvil real (E1a), 27 dic 2026. E1a añadió código Android que solo lee y no guarda nada; no se ha cambiado SQL, Worker ni PWA. Los ejemplos son inventados; los recuentos de 1.4 son los de la prueba.
 
 Camino de los datos: reloj → Zepp → Health Connect → MyTaskMyHabit (Android) → Room → Supabase → PWA. Como en hábitos, **Android es el único que lee y escribe; la PWA solo muestra**. Sueño y marcado automático de hábitos quedan fuera. Las decisiones del usuario están en la sección 12.
 
@@ -18,7 +18,7 @@ Cómo leer las afirmaciones:
 1. Es viable sin tocar `tareas_db` (hábitos y tareas): **base nueva `salud_db`**, cola propia y endpoints propios.
 2. **Obliga a subir `compileSdk` de 35 a 36**: la librería estable lo exige ([doc], [repo]).
 3. A diferencia de H3b, **la nube nunca borra por ausencia**. Health Connect no garantiza el histórico (tras reinstalar solo se leen unos 30 días), así que que algo falte en Room no significa que se haya borrado. Solo se borra ante un aviso de borrado de Health Connect.
-4. Antes de construir E1 hay que mirar varias cosas en el móvil (sección 2.3). La más dudosa es la **frecuencia cardíaca en reposo**: no está entre los datos que se han visto llegar de Zepp.
+4. Antes de construir E1 hay que mirar varias cosas en el móvil (sección 2.3). La que más dudas daba, la **frecuencia cardíaca en reposo**, sí llega (1.4).
 5. Conviene empezar pronto: lo anterior a 30 días antes de conceder el permiso solo se puede leer con un permiso aparte.
 
 ---
@@ -35,7 +35,7 @@ Cómo leer las afirmaciones:
 | Compilación | 1.1.0 y posteriores: `compileSdk 36` y AGP ≥ 8.9.1 | [doc] |
 | Proyecto hoy | `minSdk 26`, `targetSdk 35`, `compileSdk 35`, AGP 8.13.2, Kotlin 2.1.0 | [repo] |
 
-Propuesta: librería **1.1.0** (no la alpha), subir `compileSdk` a 36 y mantener `minSdk 26`; por debajo de Android 9, ocultar «Ejercicio». Que 1.1.0 compile con Kotlin 2.1.0 es [supuesto].
+Propuesta: librería **1.1.0** (no la alpha), subir `compileSdk` a 36 y mantener `minSdk 26`; por debajo de Android 9, ocultar «Ejercicio». 1.1.0 compila con Kotlin 2.1.0 [repo] (comprobado en E1a, ya con `compileSdk 36`).
 
 ### 1.2 Registros que usaremos
 
@@ -70,7 +70,7 @@ Todos empiezan por `android.permission.health.` [doc].
 | `READ_DISTANCE` | Distancia | Sí |
 | `READ_ACTIVE_CALORIES_BURNED`, `READ_TOTAL_CALORIES_BURNED` | Calorías | Sí |
 | `READ_HEART_RATE` | Frecuencia media y máxima | Sí |
-| `READ_RESTING_HEART_RATE` | Reposo | Sí, si la comprobación 5 de 2.3 da datos |
+| `READ_RESTING_HEART_RATE` | Reposo | Sí: hay datos (1.4) |
 | `READ_HEALTH_DATA_IN_BACKGROUND` | Leer con la app cerrada | Sí, **opcional**: sin él se lee al abrir |
 | `READ_HEALTH_DATA_HISTORY` | Leer más allá de los 30 días | Sí, **opcional**: sin él se importan 30 días |
 
@@ -85,12 +85,32 @@ No se piden velocidad, desnivel ni rutas (`READ_EXERCISE_ROUTE`): no se usan.
 
 | Requisito | App publicada en Google Play | App personal instalada directamente |
 |---|---|---|
-| Actividad que explica los permisos (`ACTION_SHOW_PERMISSIONS_RATIONALE` para ≤ 13; `activity-alias` con `VIEW_PERMISSION_USAGE` y categoría `HEALTH_PERMISSIONS` para 14+) | Obligatoria [doc] | **Incluirla igual**: es parte de la integración técnica [supuesto: sin ella el diálogo no funciona] |
+| Actividad que explica los permisos (`ACTION_SHOW_PERMISSIONS_RATIONALE` para ≤ 13; `activity-alias` con `VIEW_PERMISSION_USAGE` y categoría `HEALTH_PERMISSIONS` para 14+) | Obligatoria [doc] | **Incluirla igual**: es parte de la integración técnica incluida en E1a, con la que el diálogo funciona [móvil]; no se probó sin ella |
 | `<queries>` con `com.google.android.apps.healthdata` | Obligatorio [doc] | Igual |
 | Política de privacidad pública | Obligatoria, la misma que muestra la actividad [doc] | Basta el texto en la actividad [supuesto] |
 | Declaración de apps de salud y sección de seguridad de datos en Play Console | Obligatorias, con justificación por tipo de dato [doc] | No aplican: no hay ficha en Play |
 
-La documentación consultada **no dice expresamente** que una app instalada directamente pueda usar los permisos sin declaración. Es [supuesto] y es lo primero que E1 debe probar en el móvil.
+La documentación consultada **no dice expresamente** que una app instalada directamente pueda usar los permisos sin declaración. E1a lo ha comprobado: **funciona** [móvil].
+
+#### Resultado de la prueba E1a (27 dic 2026) [móvil]
+
+Móvil real con Android 16, app instalada directamente (`installDebug`), sin Google Play.
+
+- **Permisos:** el diálogo funcionó y quedaron todos concedidos, incluidos los opcionales de historial y segundo plano, ambos «disponibles en este móvil».
+- **Origen de los datos:** `com.huami.watch.hmwatchmanager` (Zepp).
+- **Entrenamientos, últimos 30 días:** 9.
+
+| Tipo | Sesiones | Distancia | Pulso | Tramos |
+|---|---|---|---|---|
+| Natación en piscina (74) | 5 | Sí | Sí | Sí (p. ej. 19 y 27, de ellos unos 9 y 13 pausas o descansos) |
+| Senderismo (37) | 1 | Sí | Sí | Sí |
+| «Otro» (0): modo «Entrenamiento libre» del reloj | 3 | No | Sí | De 1 a 3 |
+
+- **Registros, últimos 7 días:** 47 de distancia, 5.585 de frecuencia cardíaca (5.657 muestras) y 7 de frecuencia en reposo.
+- **Pasos:** el agregado por día es correcto.
+- **Dato más antiguo legible:** unos 30 días, aun con el permiso de historial concedido. Health Connect solo contiene el último mes de Zepp.
+
+**Límites:** no se ha probado la lectura en segundo plano (solo la concesión del permiso), ni revocar o rechazar permisos. Las distancias no se han comparado con las cifras de Zepp. Pádel, spinning, fuerza, caminata y running no tenían sesiones en el periodo.
 
 ---
 
@@ -101,18 +121,20 @@ La documentación consultada **no dice expresamente** que una app instalada dire
 - Zepp escribe en Health Connect, en un solo sentido.
 - Health Connect recibe de Zepp: ejercicio, pasos, distancia, velocidad, desnivel ganado, calorías activas y totales, y frecuencia cardíaca.
 - Una natación en piscina de 31 minutos aparece como «Natación en piscina», origen Zepp, con segmentos que alternan «Natación en piscina» y «Pausa».
+- E1a (1.4): la natación llega como tipo 74 y el senderismo como 37, con distancia, pulso y tramos; «Entrenamiento libre» llega como «Otro» (0), sin distancia.
+- E1a: Zepp escribe la frecuencia cardíaca en reposo.
+- E1a: el paquete de Zepp es `com.huami.watch.hmwatchmanager`.
 
 ### 2.2 Supuesto, sin comprobar
 
-- Que la natación traiga distancia en metros y frecuencia cardíaca en el mismo intervalo.
-- Qué tipo llega para fuerza, caminata, senderismo, running, pádel y spinning.
-- Que Zepp escriba frecuencia cardíaca en reposo.
+- Qué tipo llega para fuerza, caminata, running, pádel y spinning (**sigue abierto**: sin sesiones en el periodo de E1a).
 - Qué hace Zepp al resincronizar: actualizar la misma sesión, o borrar y crear otra.
 - Cuánto tarda un entrenamiento en aparecer y si exige abrir Zepp.
-- Nombre de paquete de Zepp (se leerá del origen de los datos).
 - Número de largos y estilo de nado: no contar con ellos.
 
 ### 2.3 Comprobaciones en el móvil (antes de E1)
+
+Tras E1a: la 5 está resuelta y la 12 es Android 16. De la 1, 2 y 7 se sabe que hay distancia, pulso y tramos, pero no si las cifras coinciden con Zepp. De la 4, solo el senderismo. Siguen abiertas la 3, la 4 (caminata y carrera), la 13 y la 14.
 
 En Health Connect → «Datos y acceso» (los nombres de menú pueden variar según la versión de Android):
 
@@ -137,14 +159,15 @@ Tipos que se esperan:
 
 | Actividad | Constante de Health Connect [doc] | Lo que envíe Zepp |
 |---|---|---|
-| Natación en piscina | 74 | Visto [móvil] |
+| Natación en piscina | 74 | 74 [móvil] |
 | Fuerza | 70 (o 81, halterofilia) | [supuesto] |
-| Caminata / senderismo | 79 / 37 | [supuesto] |
+| Senderismo | 37 | 37 [móvil] |
+| Caminata | 79 | [supuesto] |
 | Running | 56 (o 57, en cinta) | [supuesto] |
 | Pádel | **No existe constante de pádel.** Puede llegar como tenis (76) u «Otro» (0) | [supuesto] |
 | Spinning | Bicicleta estática (9); quizá ciclismo (8) | [supuesto] |
 
-La app mostrará 9 como «Spinning» y, si la comprobación 13 confirma que Zepp envía el pádel como tenis, 76 como «Pádel». Si llega como «Otro» solo se podrá distinguir si trae título.
+La app mostrará 9 como «Spinning» y, si la comprobación 13 confirma que Zepp envía el pádel como tenis, 76 como «Pádel». Si llega como «Otro» solo se podrá distinguir si trae título: el modo «Entrenamiento libre» del reloj ya usa ese tipo [móvil].
 
 ---
 
@@ -194,7 +217,7 @@ El token caduca si no se usa en unos 30 días y se detecta con `changesTokenExpi
 1. Pedir permisos, incluido el de historial (opcional).
 2. Leer hacia atrás por bloques de un mes, paginando (`pageToken`; 1.000 por página por defecto [doc]). Sin historial, desde hoy menos 30 días.
 3. Hay cuotas de lectura, más estrictas en segundo plano [doc]: hacer la primera importación con la app abierta, guardando el avance por bloque para reanudar.
-4. Mostrar «datos desde el …». Cuánto conserva Health Connect y desde cuándo ha escrito Zepp es [supuesto]; si Zepp tiene más histórico, traerlo queda fuera.
+4. Mostrar «datos desde el …». En E1a, con el permiso de historial, el dato más antiguo tenía unos 30 días [móvil]: Health Connect solo contiene el último mes de Zepp. Si Zepp tiene más histórico, traerlo queda fuera.
 
 ---
 
