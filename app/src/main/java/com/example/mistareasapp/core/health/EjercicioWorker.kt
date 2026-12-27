@@ -8,8 +8,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.example.mistareasapp.data.baseDanadaPendiente
-import com.example.mistareasapp.data.health.NOMBRE_BASE_SALUD
+import com.example.mistareasapp.data.health.saludSana
 import com.example.mistareasapp.data.health.SaludDatabase
 import java.util.concurrent.TimeUnit
 
@@ -29,7 +28,7 @@ class EjercicioWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val almacen = AlmacenEjercicio.de(ctx)
             val estado = almacen.leer()
             if (estado.importados.isEmpty() || estado.avance != null) return Result.success()
-            if (baseDanadaPendiente(ctx, NOMBRE_BASE_SALUD) != null || !segundoPlanoDisponible(ctx)) {
+            if (!saludSana(ctx) || !segundoPlanoDisponible(ctx)) {
                 return Result.success()
             }
             val fuente = fuenteSalud(ctx) ?: return Result.success()

@@ -2,25 +2,13 @@ package com.example.mistareasapp.ui.screens.health
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,13 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.navigation.NavController
 import com.example.mistareasapp.core.health.EstadoHealthConnect
 import com.example.mistareasapp.core.health.Lectura
 import com.example.mistareasapp.core.health.PermisosSalud
@@ -51,34 +37,9 @@ import kotlinx.coroutines.CancellationException
 private val DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private val DIA_HORA = DateTimeFormatter.ofPattern("dd/MM HH:mm")
 
-/** Pantalla temporal de E1a. Nada de lo que muestra se guarda (ni siquiera al girar el móvil). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** El diagnóstico de E1a: lee Health Connect directamente y no guarda nada. */
 @Composable
-fun PantallaEjercicioPrueba(navController: NavController, modifier: Modifier = Modifier) {
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text("Ejercicio (prueba)") },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Atrás")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Contenido()
-        }
-    }
-}
-
-@Composable
-private fun Contenido() {
+internal fun DiagnosticoEjercicio() {
     val context = LocalContext.current
     var estado by remember { mutableStateOf(estadoHealthConnect(context)) }
     var vuelta by remember { mutableIntStateOf(0) }

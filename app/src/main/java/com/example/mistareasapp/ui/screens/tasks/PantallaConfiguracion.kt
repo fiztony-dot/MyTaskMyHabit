@@ -123,12 +123,11 @@ fun PantallaConfiguracion(
 
             Spacer(modifier = Modifier.Companion.height(24.dp))
 
-            // Temporal (E1a): prueba de acceso a Health Connect
             ListItem(
-                headlineContent = { Text("Ejercicio (prueba)") },
-                supportingContent = { Text("Comprueba la lectura de Health Connect. No guarda nada") },
+                headlineContent = { Text("Ejercicio") },
+                supportingContent = { Text("Entrenamientos y pasos desde Health Connect") },
                 trailingContent = {
-                    TextButton(onClick = { navController.navigate("ejercicio_prueba") }) {
+                    TextButton(onClick = { navController.navigate("ejercicio") }) {
                         Text("Abrir")
                     }
                 }

@@ -66,22 +66,6 @@ data class ResultadoPrueba(
     val masAntiguos: List<MasAntiguo>
 )
 
-fun nombreTipoEjercicio(tipo: Int): String = when (tipo) {
-    ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "Natación en piscina"
-    ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER -> "Natación en aguas abiertas"
-    ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> "Fuerza"
-    ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "Halterofilia"
-    ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Caminata"
-    ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> "Senderismo"
-    ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Running"
-    ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "Running en cinta"
-    ExerciseSessionRecord.EXERCISE_TYPE_TENNIS -> "Tenis"
-    ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "Ciclismo"
-    ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "Bicicleta estática"
-    ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT -> "Otro"
-    else -> "Sin nombre"
-}
-
 private suspend fun <T> intentar(permitido: Boolean, leer: suspend () -> T): Lectura<T> {
     if (!permitido) return Lectura.SinPermiso
     return try {
