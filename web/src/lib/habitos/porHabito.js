@@ -1,7 +1,8 @@
 // Cálculos de la pestaña «Por hábito» (docs/HABITOS_MIGRACION.md, sección 14). Funciones puras.
-import { cumplimientoTareas, estadoDia, periodosCerrados } from './calculo.js'
+import { cumplimientoTareas, enTantoPorCiento, estadoDia, finHistorico, periodoDe, periodosCerrados } from './calculo.js'
 import { comparativa, tendencia } from './estadisticas.js'
 import { diasEntre, inicioMes, lunes, maxF, rango, sumarDias } from './fechas.js'
+import { esPeriodico, numero } from './textos.js'
 
 /** Los mensuales van por mes; los semanales y los diarios, por semana. */
 export const periodoDeHabito = (habito) => (habito.frecuencia === 'MENSUAL' ? 'mes' : 'semana')
@@ -133,6 +134,82 @@ export function mapaHabito(d, desde, hoy) {
       valor: campo ? d.registros.get(fecha)?.[campo] ?? null : null,
     }
   })
+}
+
+// ── Semanas y meses cumplidos, fallados y superados (H6f): solo cómo se dibujan ──
+
+/**
+ * En los semanales y mensuales, un resultado por periodo cerrado del rango. [real] es lo hecho frente
+ * al objetivo sin limitar; [pct], el que ya contaba, hasta 1. Un periodo sin ningún día activo, que el
+ * cálculo se salta, sale como «pausa».
+ */
+export function resultadosPorPeriodo(d, desde) {
+  const { habito, hoy } = d
+  if (!esPeriodico(habito)) return []
+  const por = habito.frecuencia
+  const fin = finHistorico(por, hoy)
+  if (habito.fecha_inicio > fin) return []
+  const cerrados = new Map(d.periodos.map((p) => [periodoDe(por, p.inicio).inicio, p]))
+  const lista = []
+  for (let p = periodoDe(por, maxF(habito.fecha_inicio, desde)); p.inicio <= fin; p = periodoDe(por, sumarDias(p.fin, 1))) {
+    const base = { clave: p.inicio, inicio: maxF(p.inicio, habito.fecha_inicio) }
+    const c = cerrados.get(p.inicio)
+    if (!c) {
+      lista.push({ ...base, estado: 'pausa' })
+      continue
+    }
+    const real = c.objetivo > 0 ? c.progreso / c.objetivo : c.pct
+    const estado = real < 1 - 1e-9 ? 'fallada' : real > 1 + 1e-9 ? 'superada' : 'cumplida'
+    lista.push({ ...base, estado, real, progreso: c.progreso, objetivo: c.objetivo, pct: Math.min(c.pct, 1) })
+  }
+  return lista
+}
+
+/** El tanto por ciento real, sin que el redondeo convierta en 100 lo que no llega o se pasa. */
+export function porCienReal(real) {
+  const entero = Math.round(real * 100)
+  if (real < 1 - 1e-9) return Math.min(entero, 99)
+  return real > 1 + 1e-9 ? Math.max(entero, 101) : 100
+}
+
+/** «1 vez de 1», «27.893 de 49.000 Pasos». */
+export function textoValorReal(habito, { progreso, objetivo }) {
+  if (habito.tipo_objetivo === 'CUANTITATIVO') {
+    return `${numero(progreso)} de ${numero(objetivo)}${habito.unidad ? ` ${habito.unidad}` : ''}`
+  }
+  return `${numero(progreso)} ${progreso === 1 ? 'vez' : 'veces'} de ${numero(objetivo)}`
+}
+
+/**
+ * El mapa de un semanal o mensual: un día con actividad se pinta según cómo acabó su periodo.
+ * [clase] es la del dibujo; [resultado], el estado del periodo («enCurso» si no ha terminado) o null.
+ */
+export function mapaPorPeriodos(d, desde, hoy) {
+  const por = d.habito.frecuencia
+  const resultados = new Map(resultadosPorPeriodo(d, desde).map((r) => [r.clave, r]))
+  const actual = periodoDe(por, hoy).inicio
+  return mapaHabito(d, desde, hoy).map((dia) => {
+    // Hoy sale «en curso» en el mapa: para saber si hubo actividad hace falta su estado
+    const estado = dia.fecha === hoy ? estadoDia(d, hoy) : dia.estado
+    if (estado !== 'cumplido') return { ...dia, resultado: null, clase: dia.estado }
+    const { inicio } = periodoDe(por, dia.fecha)
+    if (inicio === actual) return { ...dia, estado, resultado: { estado: 'enCurso' }, clase: 'semanaCurso' }
+    const resultado = resultados.get(inicio)
+    return { ...dia, estado, resultado, clase: resultado.estado === 'fallada' ? 'semanaNo' : 'cumplido' }
+  })
+}
+
+/**
+ * {total, periodos} en tanto por ciento cuando lo hecho de más en unos periodos compensa otros y el
+ * total difiere del porcentaje de periodos cumplidos; si no, null. Solo pasa en los «sin tope».
+ */
+export function notaCompensa(d, desde) {
+  if (!esPeriodico(d.habito) || d.habito.tipo_medicion !== 'PROPORCIONAL_SIN_TOPE') return null
+  const completos = periodosCompletos(d, desde)
+  if (completos.length === 0 || !d.periodos.some((p) => p.pct > 1)) return null
+  const total = enTantoPorCiento(d.pct)
+  const periodos = enTantoPorCiento(completos.filter((p) => p.cumplido).length / completos.length)
+  return total > periodos ? { total, periodos } : null
 }
 
 /**

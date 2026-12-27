@@ -165,6 +165,16 @@
 .hb-m-noCumplido { fill: var(--pill-vencida-bg); stroke: var(--section-vencidas); stroke-width: 2; }
 .hb-m-sinRegistroCumplido { fill: var(--pill-ok-bg); stroke: var(--section-semana); stroke-dasharray: 2 2; }
 .hb-m-sinActividad { fill: var(--pill-neutro-bg); }
+/* H6f: el resultado de la semana o del mes. Ámbar, nunca rojo, si no se cumplió */
+.hb-m-semanaNo, .hb-g-fallada { fill: var(--section-hoy); }
+.hb-m-semanaCurso { fill: color-mix(in srgb, var(--section-semana) 35%, var(--color-surface)); }
+.hb-g-exceso { fill: color-mix(in srgb, var(--color-primary) 55%, #000); }
+.hb-g-pausa { fill: url(#hb-trama-barras); stroke: var(--color-border); }
+.hb-g-cien { stroke: var(--color-text); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
+.hb-g-recorte { font-weight: var(--fw-semibold); }
+.hb-ph .hb-franja .hb-compensa { flex-basis: 100%; line-height: 1.2; text-align: right; }
+/* En ancho, pegada a su cifra para no añadir scroll */
+@media (min-width: 900px) { .hb-ph .hb-franja .hb-compensa { margin-top: calc(-1 * var(--sp-2)); } }
 .hb-m-pausa { fill: url(#hb-trama); stroke: var(--color-border); }
 .hb-m-fuera { fill: transparent; stroke: var(--color-border); stroke-dasharray: 3 2; }
 .hb-trama { stroke: var(--color-text-muted); stroke-width: 1.5; }

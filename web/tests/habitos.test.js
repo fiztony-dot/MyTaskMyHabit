@@ -669,3 +669,75 @@ test('mensual por hábito: por cantidad, la lectura da lo sumado frente al objet
   assert.match(e.textoMes(veces[0], veces[0].meses[0]), /: \d+ de \d+ días · \d+ %$/)
   assert.match(e.textoMes(veces[1], veces[1].meses[0]), /: sin datos$/)
 })
+
+// ── H6f: semanas cumplidas, falladas y superadas ────────────────────────────
+
+const analizadoH6f = (h, registros, hoy, desde, pausas = []) => c.analizar(
+  { habitos: [h], versiones: [], pausas: pausas.map((x) => ({ habito_id: h.id, ...x })) },
+  registros.map(([fecha, r]) => ({ habito_id: h.id, ...r, fecha })), desde, hoy)[0]
+const natacion = habito({ frecuencia: 'SEMANAL', veces_por_dia: 1, tipo_medicion: 'PROPORCIONAL_SIN_TOPE', fecha_inicio: '2026-09-07' })
+
+// Semanas desde el lunes 7 de septiembre: nada, dos veces, una vez, pausa entera, partida por pausa y en curso
+const sesiones = ['2026-09-14', '2026-09-16', '2026-09-21', '2026-10-05', '2026-10-14'].map((d) => hecho(d))
+const pausas = [{ fecha_inicio: '2026-09-28', fecha_fin: '2026-10-05' }, { fecha_inicio: '2026-10-07', fecha_fin: '2026-10-12' }]
+const semanas = () => analizadoH6f(natacion, sesiones, '2026-10-15', '2026-09-07', pausas)
+
+test('H6f: fallada, superada, exacta, en pausa y partida por pausa; la semana en curso no se juzga', () => {
+  assert.deepEqual(p.resultadosPorPeriodo(semanas(), '2026-09-07').map((r) => [r.clave, r.estado, r.real]), [
+    ['2026-09-07', 'fallada', 0], ['2026-09-14', 'superada', 2], ['2026-09-21', 'cumplida', 1],
+    ['2026-09-28', 'pausa', undefined], ['2026-10-05', 'cumplida', 1],
+  ])
+})
+
+test('H6f: semana a medias por cantidad, semana al 205 % y mes', () => {
+  const h = habito({ frecuencia: 'SEMANAL', tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 49000, unidad: 'Pasos', tipo_medicion: 'PROPORCIONAL_SIN_TOPE', fecha_inicio: '2026-09-07' })
+  const d = analizadoH6f(h, [cantidad('2026-09-08', 27893), cantidad('2026-09-15', 100450)], '2026-09-22', '2026-09-07')
+  const [media, doble] = p.resultadosPorPeriodo(d, '2026-09-07')
+  assert.equal(media.estado, 'fallada')
+  assert.equal(p.porCienReal(media.real), 57)
+  assert.equal(p.textoValorReal(h, media), '27.893 de 49.000 Pasos')
+  assert.equal(doble.estado, 'superada')
+  assert.equal(p.porCienReal(doble.real), 205)
+
+  const mensual = habito({ frecuencia: 'MENSUAL', veces_por_dia: 2, fecha_inicio: '2026-09-01' })
+  const m = analizadoH6f(mensual, [hecho('2026-09-03')], '2026-11-02', '2026-09-01')
+  assert.deepEqual(p.resultadosPorPeriodo(m, '2026-09-01').map((r) => [r.clave, r.estado, r.real]),
+    [['2026-09-01', 'fallada', 0.5], ['2026-10-01', 'fallada', 0]])
+})
+
+test('H6f: el redondeo no convierte en 100 % lo que no llega ni lo que se pasa', () => {
+  assert.deepEqual([0.999, 1, 1.001].map(p.porCienReal), [99, 100, 101])
+})
+
+test('H6f: el eje va de 100 % como mínimo a 300 % como máximo', async () => {
+  const { readFileSync } = await import('node:fs')
+  const fuente = readFileSync(new URL('../src/components/habitos/GraficaPeriodos.jsx', import.meta.url), 'utf8')
+  assert.match(fuente, /TOPE_EJE = 3\b/)
+  assert.match(fuente, /Math\.min\(Math\.max\(1, \.\.\.datos\.map\(\(d\) => d\.real \?\? 0\)\), TOPE_EJE\)/)
+})
+
+test('H6f: cada día con actividad del mapa coincide con lo que dibuja la gráfica en su semana', () => {
+  const d = semanas()
+  const porSemana = new Map(p.resultadosPorPeriodo(d, '2026-09-07').map((r) => [r.clave, r.estado]))
+  const mapa = p.mapaPorPeriodos(d, '2026-09-07', '2026-10-15')
+  for (const dia of mapa.filter((x) => x.resultado)) {
+    const estado = porSemana.get(f.lunes(dia.fecha)) ?? 'enCurso'
+    assert.equal(dia.resultado.estado, estado, dia.fecha)
+    assert.equal(dia.clase, { fallada: 'semanaNo', enCurso: 'semanaCurso' }[estado] ?? 'cumplido', dia.fecha)
+  }
+  assert.equal(mapa.filter((x) => x.resultado).length, 5)
+  assert.equal(mapa.find((x) => x.fecha === '2026-09-30').clase, 'pausa')
+  assert.equal(mapa.find((x) => x.fecha === '2026-09-08').clase, 'sinActividad')
+})
+
+test('H6f: la nota solo sale cuando lo hecho de más compensa, y las cifras no cambian', () => {
+  const d = semanas()
+  const antes = JSON.stringify([d.pct, d.periodos, d.racha, p.cifrasDeHabito(d, '2026-09-07', '2026-10-15'), p.mapaHabito(d, '2026-09-07', '2026-10-15')])
+  assert.deepEqual(p.notaCompensa(d, '2026-09-07'), { total: 100, periodos: 75 })
+  p.resultadosPorPeriodo(d, '2026-09-07')
+  p.mapaPorPeriodos(d, '2026-09-07', '2026-10-15')
+  assert.equal(JSON.stringify([d.pct, d.periodos, d.racha, p.cifrasDeHabito(d, '2026-09-07', '2026-10-15'), p.mapaHabito(d, '2026-09-07', '2026-10-15')]), antes)
+  const conTope = analizadoH6f({ ...natacion, tipo_medicion: 'PROPORCIONAL_CON_TOPE' }, sesiones, '2026-10-15', '2026-09-07', pausas)
+  assert.equal(p.notaCompensa(conTope, '2026-09-07'), null)
+  assert.deepEqual(p.resultadosPorPeriodo(analizadoH6f(habito(), [], '2026-09-12', '2026-09-01'), '2026-09-01'), [])
+})

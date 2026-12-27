@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
-import { evolucion } from '../../lib/habitos/calculo'
+import { evolucion, periodoDe } from '../../lib/habitos/calculo'
 import { MINIMO_DIAS, UMBRAL_TENDENCIA } from '../../lib/habitos/estadisticas'
 import { formatear, inicioMes } from '../../lib/habitos/fechas'
 import {
-  cifrasDeHabito, comparativaDeHabito, historialDeHabito, mapaHabito, mesesParciales, notaExtremos, periodoDeHabito,
-  periodosDeHabito, tareasDeHabito, tendenciaDeHabito, tipoDeHabito, valoresDiarios,
+  cifrasDeHabito, comparativaDeHabito, historialDeHabito, mapaHabito, mapaPorPeriodos, mesesParciales, notaCompensa,
+  notaExtremos, periodoDeHabito, periodosDeHabito, porCienReal, resultadosPorPeriodo, tareasDeHabito, tendenciaDeHabito,
+  textoValorReal, tipoDeHabito, valoresDiarios,
 } from '../../lib/habitos/porHabito'
-import { etiquetaEstado, leyendaDe, textoDia } from '../../lib/habitos/textos'
+import { esPeriodico, etiquetaEstado, leyendaDe, textoDia } from '../../lib/habitos/textos'
 import Barras from './Barras'
 import Cifra from './Cifra'
+import GraficaPeriodos from './GraficaPeriodos'
 import MapaCalor, { LeyendaMapa } from './MapaCalor'
 import VerDatos from './VerDatos'
 import { numero, tanto, textoObjetivo } from './comun'
@@ -116,22 +118,44 @@ function Tendencia({ t }) {
   )
 }
 
+// Cómo se dice el resultado de una semana o de un mes en el mapa de calor y en su tabla
+const RESULTADO = {
+  semana: { cumplida: 'Semana cumplida', superada: 'Semana superada', fallada: 'Semana no cumplida', enCurso: 'Semana en curso' },
+  mes: { cumplida: 'Mes cumplido', superada: 'Mes superado', fallada: 'Mes no cumplido', enCurso: 'Mes en curso' },
+}
+const CUMPLIDO = { cumplida: 'Sí', superada: 'Sí', fallada: 'No', enCurso: 'En curso' }
+
 function Mapa({ d, desde, hoy }) {
-  const dias = useMemo(() => mapaHabito(d, desde, hoy), [d, desde, hoy])
+  const periodico = esPeriodico(d.habito)
+  const nombres = RESULTADO[periodoDeHabito(d.habito)]
+  const dias = useMemo(() => (periodico ? mapaPorPeriodos(d, desde, hoy) : mapaHabito(d, desde, hoy)), [d, desde, hoy, periodico])
   const porFecha = useMemo(() => new Map(dias.map((x) => [x.fecha, x])), [dias])
   const fechas = useMemo(() => dias.map((x) => x.fecha), [dias])
-  const texto = (f) => textoDia(d, f, porFecha.get(f).estado)
+  const resultado = (x) => {
+    if (!x.resultado) return ''
+    const pct = x.resultado.real == null ? '' : ` (${porCienReal(x.resultado.real)} %)`
+    return ` · ${nombres[x.resultado.estado]}${pct}`
+  }
+  const texto = (f) => textoDia(d, f, porFecha.get(f).estado) + resultado(porFecha.get(f))
   const leyenda = [...leyendaDe(d.habito).filter((e) => e !== 'pendiente'), 'enCurso']
+    .flatMap((e) => (periodico && e === 'cumplido'
+      ? [['hb-m-cumplido', nombres.cumplida], ['hb-m-semanaNo', nombres.fallada], ['hb-m-semanaCurso', nombres.enCurso]]
+      : [[`hb-m-${e}`, etiquetaEstado(d.habito, e)]]))
   return (
     <section className="hb-tarjeta">
       <div className="hb-titulo-linea">
         <h3>Mapa de calor</h3>
-        <p className="hb-nota">Cada celda es un día; el color dice cómo fue ese día.</p>
+        <p className="hb-nota">
+          {periodico
+            ? `Cada celda es un día; si hubo actividad, el color dice cómo acabó su ${NOMBRE[periodoDeHabito(d.habito)][0]}.`
+            : 'Cada celda es un día; el color dice cómo fue ese día.'}
+        </p>
       </div>
-      <MapaCalor maxCelda={20} fechas={fechas} titulo={`Mapa de calor de ${d.habito.nombre}`} texto={texto} clase={(f) => `hb-m-${porFecha.get(f).estado}`} />
-      <LeyendaMapa clases={leyenda.map((e) => [`hb-m-${e}`, etiquetaEstado(d.habito, e)])} />
-      <VerDatos cabeceras={['Día', 'Estado', 'Valor']}
-        filas={[...dias].reverse().map((x) => [x.fecha, formatear(x.fecha), etiquetaEstado(d.habito, x.estado), x.valor == null ? '—' : numero(x.valor)])} />
+      <MapaCalor maxCelda={20} fechas={fechas} titulo={`Mapa de calor de ${d.habito.nombre}`} texto={texto} clase={(f) => `hb-m-${porFecha.get(f).clase ?? porFecha.get(f).estado}`} />
+      <LeyendaMapa clases={leyenda} />
+      <VerDatos cabeceras={['Día', 'Estado', 'Valor', ...(periodico ? ['Periodo cumplido'] : [])]}
+        filas={[...dias].reverse().map((x) => [x.fecha, formatear(x.fecha), etiquetaEstado(d.habito, x.estado), x.valor == null ? '—' : numero(x.valor),
+          ...(periodico ? [x.resultado ? CUMPLIDO[x.resultado.estado] : '—'] : [])])} />
     </section>
   )
 }
@@ -233,8 +257,31 @@ function Panel({ d, desde, hoy, tareas, registrosTareas }) {
         detalle: `${numero(p.progreso)} de ${numero(p.objetivo)}${unidad}`,
       }))
   }, [d, desde, habito, tipo])
+  // Semanales y mensuales: la altura real de cada periodo, y las pausas en su hueco
+  const periodos = useMemo(() => resultadosPorPeriodo(d, desde).map((r) => {
+    const nombre = tipo === 'mes' ? formatear(r.inicio, { month: 'long', year: 'numeric' }) : `Semana ${corta(r.inicio)}`
+    const pausa = r.estado === 'pausa'
+    const valorReal = pausa ? '—' : `${textoValorReal(habito, r)} · ${porCienReal(r.real)} %`
+    return {
+      ...r,
+      etiqueta: textoPeriodo(tipo, r.inicio),
+      corta: corta(r.inicio),
+      texto: `${nombre}: ${pausa ? 'en pausa' : valorReal}`,
+      cumplimiento: pausa ? '—' : `${Math.round(r.pct * 100)} %`,
+      valorReal,
+    }
+  }), [d, desde, habito, tipo])
+  // La semana o el mes en curso no se dibuja ni se juzga: solo sale en la tabla
+  const enCurso = esPeriodico(habito) && habito.fecha_inicio <= hoy ? {
+    clave: periodoDe(habito.frecuencia, hoy).inicio,
+    etiqueta: textoPeriodo(tipo, periodoDe(habito.frecuencia, hoy).inicio),
+    cumplimiento: '—',
+    valorReal: habito.pausado ? '—' : textoValorReal(habito, d.actual),
+    estado: habito.pausado ? 'pausa' : 'en curso',
+  } : null
   const porTarea = useMemo(() => tareasDeHabito(d, tareas, registrosTareas, desde), [d, tareas, registrosTareas, desde])
   const extremos = notaExtremos(barras.map((b) => b.clave), tipo, desde, d.hoy, habito.fecha_inicio)
+  const titulo = `Cumplimiento por ${NOMBRE[tipo][0]}`
 
   return (
     <>
@@ -251,7 +298,9 @@ function Panel({ d, desde, hoy, tareas, registrosTareas }) {
             <Comparativa d={d} datos={comparativa} />
             <div>
               <Tendencia t={tendencia} />
-              <Barras compacta titulo={`Cumplimiento por ${NOMBRE[tipo][0]}`} datos={barras} mensual={tipo === 'mes'} maximo={100} formato={(v) => `${v} %`} />
+              {esPeriodico(habito)
+                ? <GraficaPeriodos titulo={titulo} datos={periodos} enCurso={enCurso} mensual={tipo === 'mes'} />
+                : <Barras compacta titulo={titulo} datos={barras} mensual={tipo === 'mes'} maximo={100} formato={(v) => `${v} %`} />}
               {extremos && <p className="hb-nota">{extremos}</p>}
             </div>
           </div>
@@ -272,6 +321,8 @@ export default function PorHabito({ grupos, elegido, onElegir, desde, hoy, tarea
   const d = elegido
   const { habito } = d
   const estado = habito.pausado ? 'En pausa' : d.critico ? 'Crítico hoy' : 'Activo'
+  const compensa = notaCompensa(d, desde)
+  const mensual = periodoDeHabito(habito) === 'mes'
   return (
     <div className="hb-ph">
       {/* La franja no lleva key: así el desplegable conserva el foco al cambiar de hábito */}
@@ -297,6 +348,12 @@ export default function PorHabito({ grupos, elegido, onElegir, desde, hoy, tarea
           Del {formatear(desde)} al {formatear(hoy)}{periodoDeHabito(habito) === 'mes' && mesesParciales(desde, hoy) && ' · los meses de los extremos son parciales'}
         </p>
         <p className="hb-grande"><strong>{tanto(d.pct)}</strong><span>cumplimiento en el rango</span></p>
+        {compensa && (
+          <p className="hb-nota hb-compensa">
+            El total cuenta {tipoDeHabito(habito) === 'cantidad' ? 'la cantidad' : 'las sesiones'} del rango, y lo hecho de más compensa {mensual ? 'meses flojos' : 'semanas flojas'}.
+            {' '}Por {mensual ? 'meses' : 'semanas'}, el cumplimiento es del {compensa.periodos} %.
+          </p>
+        )}
       </header>
       <Panel key={habito.id} d={d} desde={desde} hoy={hoy} tareas={tareas} registrosTareas={registrosTareas} />
     </div>
