@@ -445,7 +445,7 @@ Solo semanales y mensuales por veces o por cantidad; los diarios y los de límit
 - Cada periodo cerrado se muestra con su **valor real** (hecho / objetivo, sin limitar): fallado si no llega al 100 %, cumplido si es el 100 %, superado si pasa.
 - Gráfica: ámbar por debajo del 100 % (un 0 % deja un trazo en la base), el exceso en tono más oscuro, línea en el 100 %, eje hasta el 300 % como máximo (la barra recortada lleva su cifra). Un periodo sin ningún día activo sale rayado; uno partido por una pausa se juzga como lo hace el cálculo.
 - La semana o el mes en curso no se dibuja; en «Ver datos» sale como «en curso».
-- Mapa de calor: un día **con actividad** es verde si su periodo se cumplió, ámbar si no y verde claro si sigue abierto. Los días sin actividad siguen en gris, así que un periodo al 0 % no tiene ninguna celda ámbar. Nunca rojo.
+- Mapa de calor: un día **con actividad** es verde si su periodo se cumplió, ámbar si no y verde claro si sigue abierto. En un periodo cerrado y no cumplido, los días sin actividad llevan un tinte ámbar muy suave, así que un periodo al 0 % también se ve. Los demás días sin actividad siguen en gris, y los días en pausa o fuera de periodo no cambian. La leyenda, el texto de cada celda y la columna «Periodo cumplido» de «Ver datos» lo recogen. Nunca rojo.
 - Bajo la cifra de cumplimiento, una nota cuando en un hábito «sin tope» lo hecho de más compensa periodos flojos y el total supera el porcentaje de periodos cumplidos.
 
 ### Diferencias

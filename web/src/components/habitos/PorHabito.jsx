@@ -139,7 +139,7 @@ function Mapa({ d, desde, hoy }) {
   const texto = (f) => textoDia(d, f, porFecha.get(f).estado) + resultado(porFecha.get(f))
   const leyenda = [...leyendaDe(d.habito).filter((e) => e !== 'pendiente'), 'enCurso']
     .flatMap((e) => (periodico && e === 'cumplido'
-      ? [['hb-m-cumplido', nombres.cumplida], ['hb-m-semanaNo', nombres.fallada], ['hb-m-semanaCurso', nombres.enCurso]]
+      ? [['hb-m-cumplido', nombres.cumplida], ['hb-m-semanaNo', nombres.fallada], ['hb-m-semanaNoVacio', `${nombres.fallada}, sin actividad`], ['hb-m-semanaCurso', nombres.enCurso]]
       : [[`hb-m-${e}`, etiquetaEstado(d.habito, e)]]))
   return (
     <section className="hb-tarjeta">
@@ -147,7 +147,7 @@ function Mapa({ d, desde, hoy }) {
         <h3>Mapa de calor</h3>
         <p className="hb-nota">
           {periodico
-            ? `Cada celda es un día; si hubo actividad, el color dice cómo acabó su ${NOMBRE[periodoDeHabito(d.habito)][0]}.`
+            ? `Cada celda es un día; el color dice cómo acabó su ${NOMBRE[periodoDeHabito(d.habito)][0]}: en ámbar suave, los días sin actividad de ${periodoDeHabito(d.habito) === 'mes' ? 'un mes no cumplido' : 'una semana no cumplida'}.`
             : 'Cada celda es un día; el color dice cómo fue ese día.'}
         </p>
       </div>

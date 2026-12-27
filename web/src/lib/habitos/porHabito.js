@@ -181,7 +181,8 @@ export function textoValorReal(habito, { progreso, objetivo }) {
 }
 
 /**
- * El mapa de un semanal o mensual: un día con actividad se pinta según cómo acabó su periodo.
+ * El mapa de un semanal o mensual: un día con actividad se pinta según cómo acabó su periodo, y los
+ * días sin actividad de un periodo no cumplido llevan un tinte suave («semanaNoVacio»).
  * [clase] es la del dibujo; [resultado], el estado del periodo («enCurso» si no ha terminado) o null.
  */
 export function mapaPorPeriodos(d, desde, hoy) {
@@ -191,8 +192,11 @@ export function mapaPorPeriodos(d, desde, hoy) {
   return mapaHabito(d, desde, hoy).map((dia) => {
     // Hoy sale «en curso» en el mapa: para saber si hubo actividad hace falta su estado
     const estado = dia.fecha === hoy ? estadoDia(d, hoy) : dia.estado
-    if (estado !== 'cumplido') return { ...dia, resultado: null, clase: dia.estado }
     const { inicio } = periodoDe(por, dia.fecha)
+    if (estado === 'sinActividad' && inicio !== actual && resultados.get(inicio)?.estado === 'fallada') {
+      return { ...dia, resultado: resultados.get(inicio), clase: 'semanaNoVacio' }
+    }
+    if (estado !== 'cumplido') return { ...dia, resultado: null, clase: dia.estado }
     if (inicio === actual) return { ...dia, estado, resultado: { estado: 'enCurso' }, clase: 'semanaCurso' }
     const resultado = resultados.get(inicio)
     return { ...dia, estado, resultado, clase: resultado.estado === 'fallada' ? 'semanaNo' : 'cumplido' }

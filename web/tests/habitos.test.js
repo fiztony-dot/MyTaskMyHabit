@@ -720,14 +720,29 @@ test('H6f: cada día con actividad del mapa coincide con lo que dibuja la gráfi
   const d = semanas()
   const porSemana = new Map(p.resultadosPorPeriodo(d, '2026-09-07').map((r) => [r.clave, r.estado]))
   const mapa = p.mapaPorPeriodos(d, '2026-09-07', '2026-10-15')
-  for (const dia of mapa.filter((x) => x.resultado)) {
+  for (const dia of mapa.filter((x) => x.resultado && x.estado === 'cumplido')) {
     const estado = porSemana.get(f.lunes(dia.fecha)) ?? 'enCurso'
     assert.equal(dia.resultado.estado, estado, dia.fecha)
     assert.equal(dia.clase, { fallada: 'semanaNo', enCurso: 'semanaCurso' }[estado] ?? 'cumplido', dia.fecha)
   }
-  assert.equal(mapa.filter((x) => x.resultado).length, 5)
+  assert.equal(mapa.filter((x) => x.resultado && x.estado === 'cumplido').length, 5)
   assert.equal(mapa.find((x) => x.fecha === '2026-09-30').clase, 'pausa')
-  assert.equal(mapa.find((x) => x.fecha === '2026-09-08').clase, 'sinActividad')
+})
+
+const diasDeSemana = (mapa, desde) => mapa.filter((x) => f.lunes(x.fecha) === desde).map((x) => [x.clase, x.resultado?.estado ?? null])
+const todos = (mapa, desde) => [...new Set(diasDeSemana(mapa, desde).map(String))]
+
+test('H6f: en una semana no cumplida los días sin actividad van en ámbar suave; el resto no cambia', () => {
+  const mapa = p.mapaPorPeriodos(semanas(), '2026-09-07', '2026-10-15')
+  assert.deepEqual(todos(mapa, '2026-09-07'), ['semanaNoVacio,fallada']) // al 0 %
+  assert.deepEqual(todos(mapa, '2026-09-21'), ['cumplido,cumplida', 'sinActividad,']) // cumplida: vacíos grises
+  assert.deepEqual(todos(mapa, '2026-09-28'), ['pausa,'])
+  assert.ok(diasDeSemana(mapa, '2026-10-12').every(([clase]) => !clase.startsWith('semanaNo'))) // en curso
+
+  const doble = analizadoH6f({ ...natacion, veces_por_dia: 3 }, [hecho('2026-09-09')], '2026-09-17', '2026-09-07')
+  const aMedias = p.mapaPorPeriodos(doble, '2026-09-07', '2026-09-17')
+  assert.deepEqual(todos(aMedias, '2026-09-07'), ['semanaNoVacio,fallada', 'semanaNo,fallada'])
+  assert.ok(diasDeSemana(aMedias, '2026-09-14').every(([clase]) => clase !== 'semanaNoVacio'))
 })
 
 test('H6f: la nota solo sale cuando lo hecho de más compensa, y las cifras no cambian', () => {

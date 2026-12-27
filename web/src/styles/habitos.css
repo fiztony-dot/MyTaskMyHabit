@@ -167,6 +167,7 @@
 .hb-m-sinActividad { fill: var(--pill-neutro-bg); }
 /* H6f: el resultado de la semana o del mes. Ámbar, nunca rojo, si no se cumplió */
 .hb-m-semanaNo, .hb-g-fallada { fill: var(--section-hoy); }
+.hb-m-semanaNoVacio { fill: color-mix(in srgb, var(--section-hoy) 30%, var(--color-surface)); }
 .hb-m-semanaCurso { fill: color-mix(in srgb, var(--section-semana) 35%, var(--color-surface)); }
 .hb-g-exceso { fill: color-mix(in srgb, var(--color-primary) 55%, #000); }
 .hb-g-pausa { fill: url(#hb-trama-barras); stroke: var(--color-border); }
