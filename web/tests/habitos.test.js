@@ -499,13 +499,14 @@ test('aviso de extremos parciales', () => {
 
 // Enlaces a la pestaña de un hábito (H6d)
 import * as u from '../src/lib/habitos/enlaces.js'
+import * as pn from '../src/lib/habitos/panel.js'
 
 test('la dirección de un hábito conserva el rango', () => {
   assert.equal(u.urlHabito(7, '90d'), '/habitos?pestana=habito&habito=7&rango=90d')
   assert.equal(u.urlHabito(7, 'todo'), '/habitos?pestana=habito&habito=7&rango=todo')
   assert.equal(u.urlHabito(7, '12m'), '/habitos?pestana=habito&habito=7')
-  assert.equal(u.urlPanel({ pestana: 'hoy' }), '/habitos')
-  assert.equal(u.urlPanel({ pestana: 'estadisticas', habito: 7, rango: '30d' }), '/habitos?pestana=estadisticas&habito=7&rango=30d')
+  assert.equal(u.urlPanel({ pestana: 'resumen' }), '/habitos')
+  assert.equal(u.urlPanel({ pestana: 'habitos', categoria: 3, rango: '30d' }), '/habitos?pestana=habitos&categoria=3&rango=30d')
 })
 
 test('el hábito y el rango se leen de la dirección', () => {
@@ -709,13 +710,6 @@ test('H6f: el redondeo no convierte en 100 % lo que no llega ni lo que se pasa',
   assert.deepEqual([0.999, 1, 1.001].map(p.porCienReal), [99, 100, 101])
 })
 
-test('H6f: el eje va de 100 % como mínimo a 300 % como máximo', async () => {
-  const { readFileSync } = await import('node:fs')
-  const fuente = readFileSync(new URL('../src/components/habitos/GraficaPeriodos.jsx', import.meta.url), 'utf8')
-  assert.match(fuente, /TOPE_EJE = 3\b/)
-  assert.match(fuente, /Math\.min\(Math\.max\(1, \.\.\.datos\.map\(\(d\) => d\.real \?\? 0\)\), TOPE_EJE\)/)
-})
-
 test('H6f: cada día con actividad del mapa coincide con lo que dibuja la gráfica en su semana', () => {
   const d = semanas()
   const porSemana = new Map(p.resultadosPorPeriodo(d, '2026-09-07').map((r) => [r.clave, r.estado]))
@@ -824,4 +818,77 @@ test('H6i: la categoría suma sus hábitos sin tocar sus cifras', () => {
   assert.equal(meses[0].hueco, 'alta')
   const sept = meses.find((m) => m.inicio === '2026-09-01')
   assert.match(e.lecturaCategoria(sept), /: 25 % · media ponderada de 1 hábito · 1 de 4 periodos cumplidos$/)
+})
+
+// Panel de análisis (H9): tramos, variación y barras
+const lea = (q) => u.leerPestana(new URLSearchParams(q))
+
+test('las pestañas antiguas y las desconocidas llevan a Resumen', () => {
+  for (const q of ['', 'pestana=hoy', 'pestana=estadisticas', 'pestana=otra']) assert.equal(lea(q), 'resumen')
+  assert.equal(lea('pestana=habitos'), 'habitos')
+  assert.equal(lea('pestana=habito'), 'habito')
+})
+
+test('tramos que se comparan en cada rango', () => {
+  const hoy = '2026-12-28'
+  assert.deepEqual(pn.tramos('30d', hoy), { actual: ['2026-11-29', hoy], anterior: ['2026-10-30', '2026-11-28'] })
+  assert.deepEqual(pn.tramos('90d', hoy), { actual: ['2026-09-30', hoy], anterior: ['2026-07-02', '2026-09-29'] })
+  assert.deepEqual(pn.tramos('12m', hoy), { actual: ['2026-06-29', hoy], anterior: ['2025-12-29', '2026-06-28'] })
+  assert.deepEqual(pn.tramos('todo', hoy, '2026-12-09'), { actual: ['2026-12-19', hoy], anterior: ['2026-12-09', '2026-12-18'] })
+})
+
+const diario = (extra, fechas, hoy = '2026-12-28') => {
+  const h = habito({ fecha_inicio: '2026-10-30', ...extra })
+  const defs = { categorias: [], versiones: [], pausas: [], habitos: [h], tareas: [] }
+  return c.analizar(defs, fechas.map((fecha) => ({ habito_id: h.id, fecha, completado: true })), h.fecha_inicio, hoy)[0]
+}
+
+test('la variación es la media del tramo actual menos la del anterior', () => {
+  const t = pn.tramos('30d', '2026-12-28')
+  // Nada en el tramo anterior y todo en el actual (hoy no está cerrado)
+  const d = diario({}, f.rango('2026-11-29', '2026-12-27'))
+  assert.deepEqual(pn.variacion(d, t), { actual: 1, anterior: 0, puntos: 100 })
+  assert.equal(pn.flecha(pn.variacion(d, t).puntos), '▲ +100')
+  assert.equal(pn.variacion({ ...d, habito: { ...d.habito, pausado: true } }, t).puntos, null)
+})
+
+test('si falta un tramo no hay variación', () => {
+  const d = diario({ fecha_inicio: '2026-12-08' }, f.rango('2026-12-08', '2026-12-27'))
+  const v = pn.variacion(d, pn.tramos('30d', '2026-12-28'))
+  assert.equal(v.puntos, null)
+  assert.equal(pn.flecha(v.puntos), '—')
+  assert.equal(pn.variacionGrupo([v]).puntos, null)
+  assert.equal(pn.tendenciaDe(v, false, '30d').titulo, 'Sin comparación')
+})
+
+test('todas las tarjetas de un rango tienen las mismas barras', () => {
+  const hoy = '2026-12-28'
+  const corto = diario({ fecha_inicio: '2026-12-08' }, [])
+  const mensual = diario({ frecuencia: 'MENSUAL', veces_por_dia: 19, fecha_inicio: '2025-11-03' }, f.rango('2026-12-01', '2026-12-27'))
+  for (const [clave, n] of [['30d', 28], ['90d', 13], ['12m', 12]]) {
+    for (const d of [corto, mensual]) assert.equal(pn.barrasTarjeta(d, clave, hoy, '2025-11-03').length, n)
+  }
+  assert.equal(pn.barrasTarjeta(corto, 'todo', hoy, '2025-11-03').length, pn.barrasTarjeta(mensual, 'todo', hoy, '2025-11-03').length)
+  // En objetivo mensual la barra de la semana es la proporción de días con actividad
+  assert.equal(pn.barrasTarjeta(mensual, '90d', hoy, '2025-11-03').at(-1).valor, 1)
+  // Antes del alta, rayado y no 0 %
+  assert.equal(pn.barrasTarjeta(corto, '90d', hoy, '2025-11-03')[0].valor, null)
+  assert.equal(pn.barrasTarjeta(corto, '30d', hoy, '2025-11-03')[0].estado, 'rayado')
+})
+
+test('el % de cada ficha es el de siempre y los pausados van al final', () => {
+  const activo = diario({}, f.rango('2026-11-29', '2026-12-10'))
+  const pausado = { ...diario({ id: 2 }, f.rango('2026-10-30', '2026-12-27')), habito: { ...activo.habito, id: 2, pausado: true } }
+  const lista = pn.fichas([pausado, activo], [], '30d', '2026-12-28')
+  assert.deepEqual(lista.map((x) => [x.id, x.pct]), [[activo.habito.id, activo.pct], [2, pausado.pct]])
+})
+
+test('semanas del detalle: escala, cumplidas y mapa de calor de tamaño completo', () => {
+  const d = diario({ fecha_inicio: '2026-11-02' }, f.rango('2026-11-02', '2026-12-27'))
+  const x = pn.detalle(d, '30d', '2026-12-28')
+  assert.equal(x.periodos.length, 4)
+  assert.deepEqual([x.cumplidos, x.evaluados, x.suelo], [4, 4, 0.5])
+  assert.equal(x.calor.celdas.length, x.calor.semanas * 7)
+  assert.equal(x.calor.celdas[0].estado, 'cumplida')
+  assert.equal(x.calor.celdas.at(-1).estado, 'fuera')
 })

@@ -8,11 +8,17 @@ export const leerRango = (params) => {
   return RANGOS.some(([clave]) => clave === rango) ? rango : RANGO_INICIAL
 }
 
-/** El rango inicial y la pestaña «Hoy» no se escriben. */
-export function urlPanel({ pestana = 'hoy', habito = null, rango = RANGO_INICIAL } = {}) {
+export const PESTANAS = [['resumen', 'Resumen'], ['habitos', 'Hábitos'], ['habito', 'Por hábito']]
+
+/** Las direcciones antiguas («hoy», «estadisticas») llevan a Resumen. */
+export const leerPestana = (params) => PESTANAS.find(([clave]) => clave === params.get('pestana'))?.[0] ?? 'resumen'
+
+/** El rango inicial y la pestaña «Resumen» no se escriben. */
+export function urlPanel({ pestana = 'resumen', habito = null, rango = RANGO_INICIAL, categoria = null } = {}) {
   const q = new URLSearchParams({
-    ...(pestana === 'hoy' ? {} : { pestana }),
+    ...(pestana === 'resumen' ? {} : { pestana }),
     ...(habito == null || habito === '' ? {} : { habito: String(habito) }),
+    ...(categoria == null || categoria === '' ? {} : { categoria: String(categoria) }),
     ...(rango === RANGO_INICIAL ? {} : { rango }),
   }).toString()
   return q ? `/habitos?${q}` : '/habitos'

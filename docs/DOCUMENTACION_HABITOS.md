@@ -103,6 +103,17 @@ Este documento describe **cómo funciona hoy** la parte de hábitos, qué archiv
 - La BD de hábitos está integrada en versión `9`.
 - `AppDatabase.kt` incluye migraciones de hábitos y carga de datos iniciales en escenarios de primera ejecución.
 
+## Panel web (PWA, solo lectura, solo escritorio)
+- Pestañas **Resumen**, **Hábitos** y **Por hábito**; «Hoy» y «Estadísticas» desaparecen y sus direcciones antiguas llevan a Resumen (`/habitos/:id` sigue llevando a Por hábito).
+- Rango común: 30 días, 90 días, 12 meses (por defecto) y Todo (4, 13, 52 y todas las semanas completas).
+- El % de cada hábito es el de siempre (periodos cerrados del rango); el «Cumplimiento global» es el ponderado de siempre y el de categoría, igual.
+- Variación en puntos: media del tramo actual menos la del anterior (30 frente a 30 días, 90 frente a 90, 6 meses frente a 6, o mitad del histórico frente a la anterior). Sin un tramo, «—»; los pausados no entran.
+- La variación de un grupo, y la franja del Resumen, son la media simple de los hábitos activos con los dos tramos. Suben / Bajan: ±5 puntos o más.
+- Barras de las tarjetas: 30 días = 28 días (con actividad / sin / pausa); 90 días = 13 semanas; 12 meses = 12 meses; Todo = una por semana. Semana y mes en escala 50–100 %; sin datos o en pausa, rayado.
+- Objetivos mensuales en 90 días y Todo: la barra es la proporción de días con actividad de la semana.
+- Por hábito: periodos cumplidos, mejor, peor, días con actividad, pausas, gráfica, comparativa, mapa de calor (cada día toma el resultado de su semana o mes; sin actividad, gris) y objetivos y pausas.
+- Cálculos en `web/src/lib/habitos/panel.js`.
+
 ## Riesgos/observaciones actuales
 - Hay comentarios y logs de depuración en varios archivos que convendría limpiar al cerrar la versión.
 - Conviene validar en dispositivo real la coherencia entre:
@@ -118,4 +129,4 @@ Este documento describe **cómo funciona hoy** la parte de hábitos, qué archiv
 - [ ] CRUD de categorías funciona (alta/editar icono/borrar).
 
 ## Última actualización
-2026-05-01
+2026-12-28

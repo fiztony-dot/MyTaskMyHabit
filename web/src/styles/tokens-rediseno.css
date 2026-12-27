@@ -1,6 +1,6 @@
 /* Tokens del rediseño visual («editorial sobria»). Un solo sitio para colores, tipografías, tamaños,
-   espaciados, radios y sombras. Definir las variables no cambia nada: de momento solo las usa Ejercicio,
-   dentro de su contenedor (styles/ejercicio.css). */
+   espaciados, radios y sombras. Definir las variables no cambia nada: las usan Ejercicio y Hábitos, cada uno
+   dentro de su contenedor (styles/ejercicio.css y styles/habitos.css). */
 
 :root {
   --rd-papel: #F6F4EF;
@@ -23,6 +23,17 @@
   --rd-dep-otro1: #6B5B95;
   --rd-dep-otro2: #A0522D;
   --rd-dep-otro3: #4A6B52;
+
+  /* Hábitos */
+  --rd-cat-aprendizaje: #2B6CB0;
+  --rd-cat-salud: #8A4F9E;
+  --rd-cat-bienestar: #1F8A6A;
+  --rd-cat-ejercicio: #B8801A;
+  --rd-cat-otra: #8A8F98;
+  --rd-sube: #1E7B55;
+  --rd-baja: #B03A1A;
+  --rd-ambar: #E0A33A;
+  --rd-rayado: #CFC9BA;
 
   --rd-descanso: #E0B35A;
   --rd-pausa: #C98A1B;
