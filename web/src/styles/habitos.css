@@ -127,3 +127,34 @@
 .hb-celda--curso { background: var(--rd-trazo); }
 .hb-celda--sin { background: var(--rd-hundido); }
 .hb-celda--fuera { background: transparent; }
+
+/* Máximo al mes: consumido frente al límite */
+.hb-mini-max { display: flex; align-items: flex-end; gap: 4px; height: 34px; margin-top: 5px; }
+.hb-raiz .hb-max { position: relative; flex: 1; min-width: 0; height: 34px; display: flex; align-items: flex-end; justify-content: center; }
+.hb-raiz .hb-max.hb-rayado { height: 10px; }
+.hb-max > b { display: block; width: 100%; max-width: 56px; border-radius: 2px 2px 0 0; background: var(--c, var(--rd-tinta)); }
+.hb-max > b.hb-max--superado { background: var(--rd-baja); }
+.hb-max > s { position: absolute; left: -2px; right: -2px; border-top: 1px dashed var(--rd-tinta); }
+.hb-max-grafica { display: flex; align-items: flex-end; gap: 8px; height: 150px; padding-top: 14px; box-sizing: border-box; border-bottom: 1px solid var(--rd-linea); }
+.hb-max-grafica--densa { gap: 2px; }
+.hb-max-grafica > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; }
+.hb-max > em { position: absolute; z-index: 1; font: 11px/1.2 var(--rd-sans); color: var(--rd-apagado); background: var(--rd-superficie); padding: 0 2px; white-space: nowrap; }
+.hb-raiz .hb-max-grafica .hb-max { flex: none; height: 118px; }
+.hb-raiz .hb-max-grafica .hb-max.hb-rayado { height: 10px; }
+.hb-max-curso b { opacity: 0.6; }
+
+/* Detalle: tareas, valores diarios y cantidades */
+.hb-detalle { display: flex; flex-direction: column; gap: 14px; }
+.hb-tareas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
+.hb-tareas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+.hb-tareas li > strong { text-align: right; font-variant-numeric: tabular-nums; }
+.hb-tareas .hb-pista, .hb-tareas small { grid-column: 1 / -1; }
+.hb-tareas small { font-size: var(--rd-texto-xs); color: var(--rd-apagado); }
+.hb-serie { overflow-x: auto; }
+.hb-serie > div { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 118px; border-bottom: 1px solid var(--rd-linea); }
+.hb-serie--densa > div { gap: 1px; }
+.hb-serie span { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.hb-serie--densa span { min-width: 1px; }
+.hb-serie small { font-size: 10px; line-height: 14px; color: var(--rd-apagado); white-space: nowrap; }
+.hb-serie i { display: block; width: 100%; max-width: 56px; border-radius: 2px 2px 0 0; background: var(--c); }
+.hb-serie s { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--rd-tinta); pointer-events: none; }

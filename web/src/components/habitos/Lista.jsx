@@ -1,4 +1,5 @@
-import { NOTA_BARRAS, barrasTarjeta, rotulosBarras, tanto } from '../../lib/habitos/panel'
+import { NOTA_BARRAS, NOTA_MAXIMO, barrasTarjeta, esMaximoMensual, mesesDeMaximo, rotulosBarras, tanto } from '../../lib/habitos/panel'
+import { MiniMaximo } from './Maximo'
 import { Variacion } from './Resumen'
 
 /** Barra de cumplimiento en escala 50–100 %; sin dato, rayada (no es un 0). */
@@ -30,7 +31,10 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
             <button key={k.id} aria-pressed={categoria === k.id} onClick={() => onFiltro(k.id)}>{k.nombre} <small>{k.n}</small></button>
           ))}
         </div>
-        <span className="hb-nota">{NOTA_BARRAS[rango]}</span>
+        <span className="hb-nota">
+          {NOTA_BARRAS[rango]}
+          {categorias.some((k) => k.fichas.some((f) => esMaximoMensual(f.d.habito))) && ` ${NOTA_MAXIMO}`}
+        </span>
       </div>
       {visibles.map((k) => (
         <section key={k.id ?? 'sin'} style={{ '--c': k.color }} aria-label={k.nombre}>
@@ -43,7 +47,9 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
               <button key={f.id} className={`hb-caja hb-ficha${f.pausado ? ' hb-tenue' : ''}`} onClick={() => onHabito(f.id)}>
                 <b className="hb-corta" title={f.nombre}>{f.nombre}</b>
                 <span className="hb-ficha-v"><span>{tanto(f.pct)}</span><Variacion puntos={f.variacion.puntos} pausado={f.pausado} /></span>
-                <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} />
+                {esMaximoMensual(f.d.habito)
+                  ? <MiniMaximo meses={mesesDeMaximo(f.d, rango, hoy)} unidad={f.d.habito.unidad} />
+                  : <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} />}
                 <span className="hb-corta hb-nota" title={f.objetivo}>{f.objetivo}</span>
               </button>
             ))}

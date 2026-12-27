@@ -892,3 +892,22 @@ test('semanas del detalle: escala, cumplidas y mapa de calor de tamaño completo
   assert.equal(x.calor.celdas[0].estado, 'cumplida')
   assert.equal(x.calor.celdas.at(-1).estado, 'fuera')
 })
+
+// ── H10: cifra global y máximo al mes ───────────────────────────────────────
+
+test('con el tramo igual al rango, la franja da el mismo global que el KPI', () => {
+  const registros = ['2026-08-20', '2026-08-21', '2026-09-02', '2026-09-03'].map((d) => hecho(d))
+  const d = ctx(habito({ fecha_inicio: '2026-07-01' }), registros)
+  const desde = f.sumarDias(d.hoy, -29)
+  const datos = [{ ...d, dias: c.diasVidaEfectivos(d), pct: c.porcentaje(d.habito, c.periodosCerrados(d, desde)) }]
+  assert.equal(pn.cambioGeneral(datos, '30d', d.hoy).actual, c.porcentajeGeneral(datos, d.hoy))
+})
+
+test('máximo al mes: consumo frente al límite, por meses', () => {
+  const h = habito({ frecuencia: 'MENSUAL', tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 10, fecha_inicio: '2026-07-01' })
+  const registros = [['2026-08-05', 12], ['2026-09-03', 4]].map(([d, n]) => hecho(d, { valor_decimal: n }))
+  const meses = pn.mesesDeMaximo(ctx(h, registros), '90d', '2026-09-12')
+  assert.deepEqual(meses.map((m) => [m.clave, m.consumido, m.superado, m.enCurso]),
+    [['2026-07-01', 0, false, false], ['2026-08-01', 12, true, false], ['2026-09-01', 4, false, true]])
+  assert.deepEqual(pn.resumenMaximo(meses), { cerrados: 2, dentro: 1, mejor: 0, peor: 12 })
+})

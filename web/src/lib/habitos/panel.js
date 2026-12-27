@@ -2,10 +2,12 @@
 // de un hábito es el de [analizar] (d.pct), y los de un tramo, semana o mes salen de los mismos periodos
 // cerrados (periodosCerrados + porcentaje / evolucion). Aquí solo se eligen tramos y se agrupa.
 
-import { enTantoPorCiento, estaPausada, evolucion, periodosCerrados, porcentaje, porcentajeGeneral } from './calculo.js'
+import {
+  enTantoPorCiento, estaPausada, evolucion, finHistorico, periodoActual, periodosCerrados, porcentaje, porcentajeGeneral,
+} from './calculo.js'
 import { porCategoria } from './estadisticas.js'
 import { diasEntre, formatear, inicioMes, lunes, maxF, rango as dias, sumarDias, sumarMeses } from './fechas.js'
-import { historialDeHabito } from './porHabito.js'
+import { historialDeHabito, sumaRegistrada, tareasDeHabito, tipoDeHabito, valoresDiarios } from './porHabito.js'
 import { numero } from './textos.js'
 
 /** Histórico que hay que descargar además del rango: el tramo anterior y los meses del año en curso. */
@@ -128,7 +130,32 @@ export function resumenCategorias(datos, lista, categorias, desde, hoy) {
   })
 }
 
-export function kpis(datos, lista, hoy) {
+/**
+ * El % general ponderado de un tramo: el mismo cálculo de [porcentajeGeneral], con los periodos que
+ * terminan dentro. Con el tramo igual al rango da la cifra del KPI. null si no hay ningún periodo.
+ */
+export function generalTramo(datos, [desde, hasta], hoy) {
+  if (desde > hasta) return null
+  const referencia = hasta >= hoy ? hoy : sumarDias(hasta, 1)
+  let hayPeriodos = false
+  const lista = datos
+    .filter((d) => d.habito.fecha_inicio <= finHistorico(d.habito.frecuencia, referencia))
+    .map((d) => {
+      const periodos = periodosCerrados(d, desde).filter((p) => p.fin >= desde && p.fin <= hasta)
+      if (periodos.length) hayPeriodos = true
+      return { habito: d.habito, dias: d.dias, pct: porcentaje(d.habito, periodos) }
+    })
+  return hayPeriodos ? porcentajeGeneral(lista, hoy) : null
+}
+
+export function cambioGeneral(datos, clave, hoy) {
+  const t = tramos(clave, hoy, primerDiaDe(datos, hoy))
+  const actual = generalTramo(datos, t.actual, hoy)
+  const anterior = generalTramo(datos, t.anterior, hoy)
+  return { actual, anterior, puntos: puntosEntre(actual, anterior) }
+}
+
+export function kpis(datos, lista, hoy, clave) {
   const activas = lista.filter((f) => !f.pausado)
   const suben = activas.filter((f) => f.variacion.puntos >= UMBRAL).sort((a, b) => b.variacion.puntos - a.variacion.puntos)
   const bajan = activas.filter((f) => f.variacion.puntos != null && f.variacion.puntos <= -UMBRAL).sort((a, b) => a.variacion.puntos - b.variacion.puntos)
@@ -136,7 +163,7 @@ export function kpis(datos, lista, hoy) {
     // El mismo % general de siempre (ponderado, como el del móvil)
     general: datos.length ? porcentajeGeneral(datos, hoy) : null,
     activos: activas.length, enPausa: lista.length - activas.length, total: lista.length,
-    suben, bajan, cambio: variacionGrupo(activas.map((f) => f.variacion)),
+    suben, bajan, cambio: cambioGeneral(datos, clave, hoy),
   }
 }
 
@@ -180,6 +207,71 @@ export function barrasTarjeta(d, clave, hoy, primero) {
   return semanas.map((s) => ({ clave: s, valor: valores.get(s) ?? null }))
 }
 
+// ── Máximo al mes: lo consumido frente al límite ─────────────────────────────
+
+export const esMaximoMensual = (habito) => habito.tipo_objetivo === 'LIMITE_MAXIMO' && habito.frecuencia === 'MENSUAL'
+const MESES_MAXIMO = { '30d': 2, '90d': 3, '12m': 12 }
+
+/**
+ * Un elemento por mes, el último el que está en curso: {clave, consumido, limite, superado, enCurso}.
+ * consumido null: antes del alta o mes entero en pausa. El límite es el que usa el cálculo de ese mes.
+ */
+export function mesesDeMaximo(d, clave, hoy) {
+  const actual = inicioMes(hoy)
+  const alta = inicioMes(d.habito.fecha_inicio)
+  const n = MESES_MAXIMO[clave]
+  const primero = n ? sumarMeses(actual, 1 - n) : alta
+  const cerrados = new Map(periodosCerrados(d, maxF(primero, d.habito.fecha_inicio)).map((p) => [inicioMes(p.inicio), p]))
+  const meses = []
+  for (let m = primero; m <= actual; m = sumarMeses(m, 1)) {
+    const enCurso = m === actual
+    let p = enCurso ? null : cerrados.get(m)
+    if (enCurso && d.habito.fecha_inicio <= hoy) {
+      p = periodoActual(d)
+      if (d.habito.pausado && !p.progreso) p = null
+    }
+    meses.push(p
+      ? { clave: m, consumido: p.progreso, limite: p.objetivo, superado: p.progreso > p.objetivo + 1e-4, enCurso }
+      : { clave: m, consumido: null, limite: null, superado: false, enCurso })
+  }
+  return meses
+}
+
+/** Meses cerrados con dato: cuántos quedaron dentro del límite y el consumo más bajo y más alto. */
+export function resumenMaximo(meses) {
+  const cerrados = meses.filter((m) => !m.enCurso && m.consumido != null)
+  const consumos = cerrados.map((m) => m.consumido)
+  return {
+    cerrados: cerrados.length,
+    dentro: cerrados.filter((m) => !m.superado).length,
+    mejor: consumos.length ? Math.min(...consumos) : null,
+    peor: consumos.length ? Math.max(...consumos) : null,
+  }
+}
+
+// ── Detalle: tareas, valores diarios y cantidades ────────────────────────────
+
+/** Los mismos cálculos que el detalle anterior (porHabito.js). Cada parte es null si no aplica. */
+export function datosDetalle(d, clave, desde, hoy, tareas, registrosTareas) {
+  const porTarea = tareasDeHabito(d, tareas, registrosTareas, desde)
+  const valores = valoresDiarios(d, desde)
+  let cantidades = null
+  if (tipoDeHabito(d.habito) === 'cantidad') {
+    const unidad = clave === '30d' || clave === '90d' ? 'semana' : 'mes'
+    const inicio = maxF(desde, d.habito.fecha_inicio)
+    const periodos = []
+    for (let c = inicioUnidad(unidad, inicio); c <= hoy;) {
+      const siguiente = unidad === 'mes' ? sumarMeses(c, 1) : sumarDias(c, 7)
+      const ultimo = sumarDias(siguiente, -1)
+      periodos.push({ clave: c, total: sumaRegistrada(d, maxF(c, inicio), ultimo > hoy ? hoy : ultimo), parcial: c < inicio || ultimo > hoy })
+      c = siguiente
+    }
+    cantidades = { unidad, periodos, total: sumaRegistrada(d, desde, hoy) }
+  }
+  const tareasVarias = porTarea.length > 1 ? porTarea : null
+  return tareasVarias || valores || cantidades ? { tareas: tareasVarias, valores, cantidades } : null
+}
+
 export function rotulosBarras(clave, barras) {
   if (barras.length === 0) return ['', '']
   if (clave === '30d') return ['hace 28 días', 'hoy']
@@ -194,6 +286,7 @@ export const NOTA_BARRAS = {
   '12m': 'Barras: cumplimiento por mes, escala 50–100 %.',
   todo: 'Barras: cumplimiento por semana, escala 50–100 %; en objetivos mensuales, días con actividad de la semana.',
 }
+export const NOTA_MAXIMO = 'Excepción: en «máximo al mes», una barra por mes con lo consumido frente al límite (línea punteada; rojo si se supera).'
 
 // ── Por hábito ───────────────────────────────────────────────────────────────
 

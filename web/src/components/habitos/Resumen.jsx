@@ -75,8 +75,9 @@ export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCa
             <Cambios titulo="▼ Bajan" tono="baja" lista={kpis.bajan} frase={c.frase} onHabito={onHabito} />
           </div>
           <p className="hb-caja hb-franja">
+            {(rango === '12m' || rango === 'todo') && <><b>En el rango</b> {tanto(kpis.general)} · </>}
             <b>{c.tramo}</b> {tanto(cambio.actual)} frente a {tanto(cambio.anterior)} en {c.anterior}{' '}
-            <b className={`hb-var--${sentido(cambio.puntos) || 'igual'}`}>({cambio.puntos == null ? '—' : `${signo(cambio.puntos)} pts`})</b> · media de los hábitos activos
+            <b className={`hb-var--${sentido(cambio.puntos) || 'igual'}`}>({cambio.puntos == null ? '—' : `${signo(cambio.puntos)} pts`})</b> · cumplimiento global ponderado
           </p>
         </div>
       </div>

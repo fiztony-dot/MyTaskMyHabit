@@ -32,7 +32,7 @@ export default function Habitos() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const contenido = useRef(null)
   const posiciones = useRef(new Map())
-  const { habitos, definiciones, desde, hoy, cargando, error, actualizar } = useHabitos(rango, DIAS_DESCARGA)
+  const { habitos, definiciones, registrosTareas, desde, hoy, cargando, error, actualizar } = useHabitos(rango, DIAS_DESCARGA)
 
   const categorias = useMemo(
     () => [...(definiciones?.categorias ?? [])].sort((a, b) => a.orden - b.orden || a.id - b.id), [definiciones])
@@ -41,7 +41,7 @@ export default function Habitos() {
     if (!listo) return null
     const lista = crearFichas(habitos, categorias, rango, hoy, definiciones.tareas)
     const grupos = resumenCategorias(habitos, lista, categorias, desde, hoy)
-    return { lista, grupos, kpis: crearKpis(habitos, lista, hoy), primero: primerDiaDe(habitos, hoy) }
+    return { lista, grupos, kpis: crearKpis(habitos, lista, hoy, rango), primero: primerDiaDe(habitos, hoy) }
   }, [listo, habitos, categorias, definiciones, rango, desde, hoy])
 
   // El desplegable de «Por hábito» y sus flechas van por categorías
@@ -138,7 +138,8 @@ export default function Habitos() {
           {panel && pestana === 'habito' && ficha && (
             <>
               {location.state?.aviso && <p className="hb-aviso" role="status">El hábito de la dirección no existe; se muestra «{ficha.nombre}».</p>}
-              <Detalle rango={rango} fichas={porCategorias.map((f) => panel.lista.find((x) => x.id === f.id))} ficha={ficha} hoy={hoy}
+              <Detalle rango={rango} desde={desde} tareas={definiciones.tareas} registrosTareas={registrosTareas}
+                fichas={porCategorias.map((f) => panel.lista.find((x) => x.id === f.id))} ficha={ficha} hoy={hoy}
                 volver={location.state?.de === 'habitos' ? 'Hábitos' : 'Resumen'}
                 onVolver={() => ir({ pestana: location.state?.de === 'habitos' ? 'habitos' : 'resumen', categoria: null })}
                 onElegir={(habito) => ir({ habito }, { replace: true, state: location.state })} />

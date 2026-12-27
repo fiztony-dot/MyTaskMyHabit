@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { formatear } from '../../lib/habitos/fechas'
 import { historialDeHabito } from '../../lib/habitos/porHabito'
-import { COMPARA, detalle, etiquetaPeriodo, sentido, signo, tanto, tendenciaDe, textoCelda, textoObjetivo } from '../../lib/habitos/panel'
+import {
+  COMPARA, datosDetalle, detalle, esMaximoMensual, etiquetaPeriodo, mesesDeMaximo, resumenMaximo, sentido, signo, tanto,
+  tendenciaDe, textoCelda, textoObjetivo,
+} from '../../lib/habitos/panel'
+import { numero } from '../../lib/habitos/textos'
+import DetalleDatos from './DetalleDatos'
+import { MesAMesMaximo } from './Maximo'
 
 const CELDA = { '30d': 26, '90d': 18, '12m': 11, todo: 11 }
 
@@ -66,10 +72,14 @@ function Calor({ x, rango, nombre }) {
   )
 }
 
-export default function Detalle({ rango, fichas, ficha, volver, hoy, onElegir, onVolver }) {
+export default function Detalle({ rango, desde, tareas, registrosTareas, fichas, ficha, volver, hoy, onElegir, onVolver }) {
   const { d } = ficha
   const { habito } = d
   const x = detalle(d, rango, hoy)
+  const meses = esMaximoMensual(habito) ? mesesDeMaximo(d, rango, hoy) : null
+  const maximo = meses && resumenMaximo(meses)
+  const consumo = (n) => (n == null ? '—' : `${numero(n)} ${habito.unidad ?? ''}`.trim())
+  const extra = datosDetalle(d, rango, desde, hoy, tareas, registrosTareas)
   const v = ficha.variacion
   const t = tendenciaDe(v, ficha.pausado, rango)
   const { versiones, pausas, sinInicial } = historialDeHabito(d, hoy)
@@ -102,9 +112,15 @@ export default function Detalle({ rango, fichas, ficha, volver, hoy, onElegir, o
 
       <div className="hb-kpis">
         {[
-          [`${x.cumplidos} de ${x.evaluados}`, `${varios} cumplid${x.unidad === 'mes' ? 'os' : 'as'}`],
-          [tanto(x.mejor), `mejor ${uno}`],
-          [tanto(x.peor), `peor ${uno}`],
+          ...(maximo ? [
+            [`${maximo.dentro} de ${maximo.cerrados}`, 'meses dentro del límite'],
+            [consumo(maximo.mejor), 'mejor mes (menor consumo)'],
+            [consumo(maximo.peor), 'peor mes (mayor consumo)'],
+          ] : [
+            [`${x.cumplidos} de ${x.evaluados}`, `${varios} cumplid${x.unidad === 'mes' ? 'os' : 'as'}`],
+            [tanto(x.mejor), `mejor ${uno}`],
+            [tanto(x.peor), `peor ${uno}`],
+          ]),
           [x.diasActivos, 'días con actividad'],
           [`${x.pausas.veces} ${x.pausas.veces === 1 ? 'pausa' : 'pausas'}`, x.pausas.veces ? `${x.pausas.dias} días en total` : 'sin pausas'],
         ].map(([valor, etiqueta]) => (
@@ -113,7 +129,7 @@ export default function Detalle({ rango, fichas, ficha, volver, hoy, onElegir, o
       </div>
 
       <div className="hb-dos hb-dos--detalle">
-        <Grafica x={x} />
+        {meses ? <MesAMesMaximo meses={meses} unidad={habito.unidad} /> : <Grafica x={x} />}
         <section className="hb-caja">
           <h3>Comparativa y tendencia</h3>
           <table className="hb-comparativa">
@@ -133,8 +149,10 @@ export default function Detalle({ rango, fichas, ficha, volver, hoy, onElegir, o
         </section>
       </div>
 
-      <div className="hb-dos hb-dos--calor">
+      {/* Con «Detalle», va entre el mapa y «Objetivos y pausas», los tres a lo ancho */}
+      <div className={extra ? 'hb-columna' : 'hb-dos hb-dos--calor'}>
         <Calor x={x} rango={rango} nombre={habito.nombre} />
+        {extra && <DetalleDatos key={habito.id} datos={extra} unidad={habito.unidad} color={ficha.color} />}
         <section className="hb-caja">
           <h3>Objetivos y pausas</h3>
           <h4>Versiones del objetivo</h4>

@@ -108,10 +108,12 @@ Este documento describe **cómo funciona hoy** la parte de hábitos, qué archiv
 - Rango común: 30 días, 90 días, 12 meses (por defecto) y Todo (4, 13, 52 y todas las semanas completas).
 - El % de cada hábito es el de siempre (periodos cerrados del rango); el «Cumplimiento global» es el ponderado de siempre y el de categoría, igual.
 - Variación en puntos: media del tramo actual menos la del anterior (30 frente a 30 días, 90 frente a 90, 6 meses frente a 6, o mitad del histórico frente a la anterior). Sin un tramo, «—»; los pausados no entran.
-- La variación de un grupo, y la franja del Resumen, son la media simple de los hábitos activos con los dos tramos. Suben / Bajan: ±5 puntos o más.
+- La variación de una categoría es la media simple de sus hábitos activos con los dos tramos. La franja y la variación global del Resumen son el % ponderado de siempre, calculado sobre cada tramo: con 30 y 90 días la franja coincide con el KPI; con 12 meses y Todo muestra además la cifra del rango. Suben / Bajan: ±5 puntos o más.
 - Barras de las tarjetas: 30 días = 28 días (con actividad / sin / pausa); 90 días = 13 semanas; 12 meses = 12 meses; Todo = una por semana. Semana y mes en escala 50–100 %; sin datos o en pausa, rayado.
 - Objetivos mensuales en 90 días y Todo: la barra es la proporción de días con actividad de la semana.
 - Por hábito: periodos cumplidos, mejor, peor, días con actividad, pausas, gráfica, comparativa, mapa de calor (cada día toma el resultado de su semana o mes; sin actividad, gris) y objetivos y pausas.
+- «Detalle» en Por hábito (si el hábito tiene el dato): cumplimiento por tarea (varias tareas), valores diarios con el objetivo punteado y cantidades sumadas por semana (30 y 90 días) o por mes, con el total del rango. Mismos cálculos que antes (`porHabito.js`).
+- «Máximo X al mes»: en las tarjetas, una barra por mes (2, 3, 12 o todos) con lo consumido frente al límite y rojo al superarlo, incluido el mes en curso; en Por hábito, «Mes a mes» y KPI de meses cerrados (dentro del límite, mejor y peor). El % no cambia.
 - Cálculos en `web/src/lib/habitos/panel.js`.
 
 ## Riesgos/observaciones actuales
