@@ -105,6 +105,9 @@ fun PantallaEjercicio(
         val context = LocalContext.current
         val vista by vm.vista.collectAsState()
         val estado by vm.estado.collectAsState()
+        val envio by vm.envio.collectAsState()
+        val verificacion by vm.verificacion.collectAsState()
+        val verificando by vm.verificando.collectAsState()
         var disponibilidad by remember { mutableStateOf(estadoHealthConnect(context)) }
         var diagnostico by rememberSaveable { mutableStateOf(false) }
         var etiquetando by remember { mutableStateOf<SesionEntidad?>(null) }
@@ -149,7 +152,10 @@ fun PantallaEjercicio(
                 }
                 Text("Última lectura: ${ultima ?: "todavía ninguna"}")
                 Text("Datos desde: ${vista.datos.desde?.let { LocalDate.parse(it).format(DIA) } ?: "—"}")
-                Text("Sin nube todavía: los datos están solo en este móvil.")
+                Text(
+                    if (envio.activo) "Envío a la nube encendido: se guarda una copia para verla en la web."
+                    else "Envío a la nube apagado: los datos están solo en este móvil."
+                )
                 estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 estado.aviso?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (vista.leyendo) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -186,6 +192,19 @@ fun PantallaEjercicio(
                         ) { Text("Abrir Health Connect") }
                     }
                 }
+            }
+
+            item {
+                Titulo("Nube")
+                SeccionNube(
+                    estado = envio,
+                    hayServidor = vm.hayServidor,
+                    verificacion = verificacion,
+                    verificando = verificando,
+                    activar = vm::activarEnvio,
+                    enviarAhora = vm::enviarAhora,
+                    verificar = vm::verificar
+                )
             }
 
             item {

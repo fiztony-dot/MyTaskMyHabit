@@ -25,6 +25,7 @@ import com.example.mistareasapp.core.notifications.tasks.TareaNavigacion
 import com.example.mistareasapp.core.notifications.tasks.ConciliacionAlarmReceiver
 import com.example.mistareasapp.core.notifications.tasks.SincronizarAlarmasWorker
 import com.example.mistareasapp.core.notifications.tasks.TareasNotificationChannel
+import com.example.mistareasapp.data.health.sincro.SincroEjercicio
 import com.example.mistareasapp.data.tasks.Prioridad
 import java.time.LocalDate
 import java.time.LocalTime
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         BackupScheduler.registrar(this)
         EjercicioWorker.registrar(this)
+        SincroEjercicio.iniciar(this)
         HabitoAlertaScheduler.registrar(this)
         TareasNotificationChannel.inicializar(this)
         SincronizarAlarmasWorker.registrar(this)

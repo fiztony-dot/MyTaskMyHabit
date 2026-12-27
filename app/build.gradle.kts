@@ -105,6 +105,8 @@ dependencies {
     // Room necesita Android: con Robolectric se prueba en el PC, sin instalar nada en un móvil
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+    // Servidor falso para probar el envío sin tocar la API real (misma versión de OkHttp que usa Ktor)
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

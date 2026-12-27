@@ -10,6 +10,7 @@ import com.example.mistareasapp.data.health.SaludDatabase
 import com.example.mistareasapp.data.health.TABLAS_SALUD
 import com.example.mistareasapp.data.health.VERSION_SALUD
 import com.example.mistareasapp.data.health.saludSana
+import com.example.mistareasapp.data.health.sincro.SincroEjercicio
 import com.example.mistareasapp.data.inspeccionarBase
 import java.io.File
 import java.io.InputStream
@@ -72,6 +73,8 @@ object CopiasSalud {
                     },
                     copiaPrevia = { copiaPrevia(context) },
                     sustituir = {
+                        // Antes de tocar la base: si algo falla, solo se reenvía de más
+                        SincroEjercicio.almacen(context).invalidar()
                         SaludDatabase.cerrar()
                         val destino = context.getDatabasePath(NOMBRE_BASE_SALUD)
                         destino.parentFile?.mkdirs()

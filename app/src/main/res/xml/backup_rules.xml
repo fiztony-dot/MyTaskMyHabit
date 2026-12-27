@@ -9,6 +9,8 @@
     <exclude domain="database" path="salud_db.importando" />
     <exclude domain="file" path="ejercicio_estado.json" />
     <exclude domain="file" path="ejercicio_estado.json.tmp" />
+    <exclude domain="file" path="ejercicio_sincro.json" />
+    <exclude domain="file" path="ejercicio_sincro.json.tmp" />
     <exclude domain="file" path="backups_salud/" />
     <exclude domain="external" path="backups_salud/" />
     <exclude domain="file" path="bases_danadas_salud/" />

@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.mistareasapp.data.health.saludSana
 import com.example.mistareasapp.data.health.SaludDatabase
+import com.example.mistareasapp.data.health.sincro.SincroEjercicio
 import java.util.concurrent.TimeUnit
 
 fun segundoPlanoDisponible(context: Context): Boolean =
@@ -34,6 +35,7 @@ class EjercicioWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val fuente = fuenteSalud(ctx) ?: return Result.success()
             if (!fuente.permisos().segundoPlano) return Result.success()
             ImportadorEjercicio(fuente, SaludDatabase.obtener(ctx), almacen).leer()
+            SincroEjercicio.trasCambios(ctx)
         }
         return Result.success()
     }

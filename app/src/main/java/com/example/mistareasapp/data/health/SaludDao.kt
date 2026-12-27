@@ -37,6 +37,21 @@ interface SaludDao {
     @Query("UPDATE ejercicio_sesiones SET eliminadoMs = :cuando WHERE origen = :origen AND inicioMs = :inicioMs AND eliminadoMs IS NULL")
     suspend fun marcarEliminada(origen: String, inicioMs: Long, cuando: Long)
 
+    @Query("SELECT * FROM ejercicio_sesiones WHERE eliminadoMs IS NULL ORDER BY inicioMs")
+    suspend fun todasLasSesionesVivas(): List<SesionEntidad>
+
+    @Query("SELECT * FROM ejercicio_segmentos")
+    suspend fun todosLosSegmentos(): List<SegmentoEntidad>
+
+    @Query("SELECT * FROM ejercicio_pasos_diarios ORDER BY fecha")
+    suspend fun todosLosPasos(): List<PasosDiaEntidad>
+
+    @Query("SELECT * FROM ejercicio_fc_reposo ORDER BY fecha")
+    suspend fun todoElReposo(): List<ReposoEntidad>
+
+    @Query("SELECT * FROM ejercicio_etiquetas")
+    suspend fun todasLasEtiquetas(): List<EtiquetaEntidad>
+
     // ── Segmentos ───────────────────────────────────────────────────────────
 
     @Query("SELECT * FROM ejercicio_segmentos WHERE origen = :origen AND inicioSesionMs = :inicioMs ORDER BY indice")

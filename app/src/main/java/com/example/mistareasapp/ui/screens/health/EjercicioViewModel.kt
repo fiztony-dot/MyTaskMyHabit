@@ -11,6 +11,7 @@ import com.example.mistareasapp.core.health.fuenteFalsaActiva
 import com.example.mistareasapp.core.health.fuenteSalud
 import com.example.mistareasapp.core.health.limpiarEtiqueta
 import com.example.mistareasapp.core.health.segundoPlanoDisponible
+import com.example.mistareasapp.core.network.ApiClient
 import com.example.mistareasapp.data.health.EtiquetaEntidad
 import com.example.mistareasapp.data.health.PasosDiaEntidad
 import com.example.mistareasapp.data.health.ReposoEntidad
@@ -18,6 +19,8 @@ import com.example.mistareasapp.data.health.SaludDatabase
 import com.example.mistareasapp.data.health.SegmentoEntidad
 import com.example.mistareasapp.data.health.SesionEntidad
 import com.example.mistareasapp.data.health.saludSana
+import com.example.mistareasapp.data.health.sincro.SincroEjercicio
+import com.example.mistareasapp.data.health.sincro.urlNube
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +55,15 @@ class EjercicioViewModel(application: Application) : AndroidViewModel(applicatio
     private val almacen = AlmacenEjercicio.de(app)
     val estado = almacen.estado
     val datosInventados = fuenteFalsaActiva(app)
+    val envio = SincroEjercicio.almacen(app).estado
+    /** false solo en un emulador sin servidor falso. */
+    val hayServidor = urlNube(app) != null
+
+    private val _verificacion = MutableStateFlow<String?>(null)
+    /** Resultado de «Verificar sin subir», o que se está haciendo. */
+    val verificacion = _verificacion.asStateFlow()
+    private val _verificando = MutableStateFlow(false)
+    val verificando = _verificando.asStateFlow()
 
     private val _vista = MutableStateFlow(VistaEjercicio())
     val vista = _vista.asStateFlow()
@@ -94,6 +106,7 @@ class EjercicioViewModel(application: Application) : AndroidViewModel(applicatio
                 val permisos = fuente?.permisos()
                 _vista.update { it.copy(permisos = permisos) }
                 if (fuente != null) ImportadorEjercicio(fuente, SaludDatabase.obtener(app), almacen).leer()
+                SincroEjercicio.trasCambios(app)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -115,6 +128,34 @@ class EjercicioViewModel(application: Application) : AndroidViewModel(applicatio
             val etiqueta = texto?.let(::limpiarEtiqueta)
             if (etiqueta == null) dao.quitarEtiqueta(sesion.origen, sesion.inicioMs)
             else dao.etiquetar(EtiquetaEntidad(sesion.origen, sesion.inicioMs, etiqueta))
+            SincroEjercicio.trasCambios(app)
+        }
+    }
+
+    fun activarEnvio(activo: Boolean) {
+        _verificacion.value = null
+        viewModelScope.launch(Dispatchers.IO) { SincroEjercicio.activar(app, activo) }
+    }
+
+    fun enviarAhora() {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!envio.value.activo) return@launch
+            SincroEjercicio.almacen(app).actualizar { it.copy(sesionCaducada = false) }
+            SincroEjercicio.enviador(app).reintentarErrores()
+            SincroEjercicio.programarEnvio(app, 0)
+        }
+    }
+
+    fun verificar() {
+        if (_verificando.value) return
+        _verificando.value = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ApiClient.initFromStorage(app)
+                _verificacion.value = SincroEjercicio.enviador(app).verificar()
+            } finally {
+                _verificando.value = false
+            }
         }
     }
 

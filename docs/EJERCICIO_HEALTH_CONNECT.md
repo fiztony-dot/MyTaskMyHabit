@@ -522,7 +522,7 @@ Respuesta (200 aunque haya operaciones rechazadas):
 ### 13.6 Pendiente para E2b y E3
 
 - **E3:** resuelto; la PWA pide el histórico en tramos de 5 años como máximo.
-- **E2b:** en Android las etiquetas van en su tabla y `repeticiones` no admite nulos; al enviar hay que unir la etiqueta a la sesión y decidir si 0 repeticiones se manda como `null`.
+- **E2b:** resuelto (sección 17): la etiqueta se une a la sesión al enviar y 0 repeticiones sale como `null`.
 
 ---
 
@@ -683,6 +683,71 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 - **Móvil real**, confirmado por el usuario: la importación se repite sin cambios (misma lista de sesiones); la etiqueta se conserva tras volver a importar; «Verificar sin subir» de hábitos dice «Verificación correcta»; «Exportar a archivo» pregunta por el segundo archivo, el de ejercicio, con el aviso de que no va cifrado.
 - **Sin probar:** la lectura en segundo plano, el tema claro y TalkBack. Tampoco consta que en el móvil se hayan visto los tramos en pantalla, restaurado una copia, cambiado el objetivo de pasos ni usado «Guardar fuera».
 - **Para E2b:** cambiar una etiqueta no toca la fila de la sesión; el envío tiene que detectarlo comparando las dos tablas (ver 13.6).
+
+---
+
+## 17. Envío a la nube desde Android (E2b)
+
+**Apagado por defecto.** Probado solo contra servidores falsos, con datos inventados: **no se ha ejecutado contra la API real ni contra Supabase** (el SQL sigue sin aplicar y el Worker sin desplegar).
+
+### 17.1 Cómo funciona
+
+| Parte | Fichero (`data/health/sincro/`) |
+|---|---|
+| Estado y detección de cambios | `EstadoEnvio.kt`, `AlmacenEnvio.kt` |
+| De Room a la forma de 13.4 | `FilasEjercicio.kt` |
+| Peticiones | `ApiEjercicio.kt` |
+| Envío, reintentos y verificación | `EnviadorEjercicio.kt` |
+| Interruptor, WorkManager y sesión | `SincroEjercicio.kt` |
+
+1. Se lee todo `salud_db` y se calcula una huella de cada fila (sesión, día de pasos, día de reposo). Lo que difiera de lo último aceptado queda pendiente, con `clienteEn` = hora de detección, que no cambia al reenviar.
+2. Se envía en lotes de como mucho 500 operaciones y 500 KB (margen bajo los 512 KB), con red y espera creciente.
+3. Cuándo: al encender, tras cada importación (también la de segundo plano), al etiquetar, al abrir la app y una vez al día (reconciliación contra las huellas, sin preguntar a la nube).
+
+Apagado no hay ninguna petición; si se apaga a mitad, no sale el siguiente lote. Lo ya enviado se queda en la nube.
+
+### 17.2 Qué se manda y qué no
+
+- **Sí:** sesiones con sus tramos y su etiqueta, pasos diarios (con distancia y objetivo) y frecuencia en reposo.
+- `repeticiones` 0 sale como `null`; todo lo ausente, como `null`. El título se recorta a 500 caracteres (límite de 13.5).
+- **No:** muestras de pulso, sueño, el identificador de Health Connect ni **ningún borrado**. Una sesión marcada como eliminada, o un dato que ya no esté en el móvil, deja de estar pendiente y no se toca en la nube.
+
+### 17.3 Respuestas y errores
+
+| Caso | Qué pasa |
+|---|---|
+| `aplicadas` e `ignoradas` | Entregadas |
+| `rechazadas` | Se anota el código; 3 intentos en envíos distintos y queda «con error». Vuelve a intentarse si la fila cambia o con «Enviar ahora» |
+| 401 | Se para hasta que haya una sesión nueva, como en hábitos |
+| Sin red, 429, 5xx o respuesta ilegible | Se conserva y se reintenta |
+| Otro 4xx (p. ej. 404 sin desplegar) | Sin insistir: se reintenta en el siguiente cambio o en la reconciliación diaria |
+
+En los logs solo van recuentos y códigos.
+
+### 17.4 Estado de envío
+
+`files/ejercicio_sincro.json`, fuera de Room, escrito en un temporal y renombrado. Está excluido de la copia en la nube de Android y del traspaso entre móviles. Guarda el interruptor, las huellas enviadas y cuándo, lo pendiente y el último error. Si se pierde o no se puede leer, el envío queda **apagado**; al encenderlo se reenvía todo, sin duplicar.
+
+«Verificar sin subir» lee con los `GET` desde 2015 en tramos de 5 años y compara recuentos. Que la nube tenga más filas es normal (no se borra nada).
+
+### 17.5 Tras restaurar una copia
+
+Restaurar `salud_db` desde «Copias de Seguridad» olvida todo lo enviado (el interruptor se queda como estaba) y se reenvía todo al abrir «Ejercicio» o en la siguiente lectura o reconciliación. Las claves evitan duplicados, pero el reenvío lleva hora nueva: **los valores de una copia antigua pisan a los de la nube** (p. ej. una etiqueta cambiada después de la copia). Las filas que solo estén en la nube no se tocan.
+
+### 17.6 Versión de desarrollo
+
+En un emulador, la versión de desarrollo **nunca envía a la API real**: solo al servidor local que indique `files/nube_falsa` (`http://10.0.2.2:puerto` o `http://localhost:puerto`), con un cliente sin token. Sin ese fichero no envía. Su manifiesto permite HTTP sin cifrar solo hacia esas direcciones.
+
+### 17.7 Verificación (27 dic 2026)
+
+- **Pruebas en el PC** (MockWebServer): fila completa, no reenvío, etiqueta, ausentes, lotes, red, 5xx, 404, 401, rechazos, apagado, restauración, verificación, logs y destino del emulador. `tareas_db` sigue en 33 y `salud_db` en 1.
+- **Emulador** (datos y token inventados, DNS anulado, servidor falso por `adb reverse`): apagado sin peticiones; al encender y abrir la app, 23 operaciones; una etiqueta, 1 operación; verificación correcta; apagado, etiquetar y reiniciar sin peticiones.
+- **Sin probar:** la API real y Supabase, el móvil real, la reconciliación diaria esperando a que salte, la sesión caducada en el dispositivo y la restauración en el dispositivo (sí en pruebas).
+
+### 17.8 Límites conocidos
+
+- El estado no distingue cuentas: si se entra con otro usuario, lo ya enviado no se le reenvía. Apagar no lo reinicia.
+- Las reglas de copia de Android **no excluyen el token** (`datastore/auth_prefs.preferences_pb`), ni en hábitos ni aquí; queda como estaba.
 
 ---
 

@@ -102,6 +102,7 @@ class CopiasSaludTest {
     @Test fun `la copia de Android y el traspaso excluyen los datos de salud`() {
         val esperadas = listOf("", "-wal", "-shm", "-journal", ".importando").map { "database:salud_db$it" } + listOf(
             "file:ejercicio_estado.json", "file:ejercicio_estado.json.tmp",
+            "file:ejercicio_sincro.json", "file:ejercicio_sincro.json.tmp",
             "file:backups_salud/", "external:backups_salud/",
             "file:bases_danadas_salud/", "external:bases_danadas_salud/"
         )
