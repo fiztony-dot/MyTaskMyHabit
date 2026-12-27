@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import worker from '../src/index.js'
-import { validarOp, MAX_OPS, MAX_BYTES, MAX_SEGMENTOS } from '../src/ejercicio.js'
+import { validarOp, MAX_OPS, MAX_BYTES, MAX_SEGMENTOS, BITACORA } from '../src/ejercicio.js'
 
 const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'clave-falsa', JWT_SECRET: 'secreto-de-prueba' }
 const USUARIOS = { ana: 1, beto: 2 }
@@ -21,7 +21,8 @@ const TABLAS = {
 
 let bd, llamadas, fallo, registrado
 beforeEach((t) => {
-  bd = { ejercicio_sesiones: [], ejercicio_pasos_diarios: [], ejercicio_fc_reposo: [] }
+  bd = { ejercicio_sesiones: [], ejercicio_pasos_diarios: [], ejercicio_fc_reposo: [],
+    ejercicio_natacion_bitacora: [] }
   llamadas = []
   fallo = null
   registrado = []
@@ -326,4 +327,78 @@ test('el SQL inserta las mismas columnas que envía el Worker y no crea polític
   }
   assert.doesNotMatch(sql, /CREATE POLICY/i)
   assert.match(sql, /REVOKE ALL ON FUNCTION ejercicio_aplicar_cambios\(BIGINT, JSONB\) FROM PUBLIC, anon, authenticated/)
+})
+
+// ── Bitácora de natación ─────────────────────────────────────────────────────
+
+const anotacion = (numero, fecha, extra = {}) => ({ usuario_id: 1, numero, fecha, ...extra })
+const rango = 'natacion?desde=2030-01-01&hasta=2030-12-31'
+
+test('bitácora: sin sesión 401 y solo admite GET, sin caché', async () => {
+  const anonimo = await pedir(rango, { usuario: null })
+  assert.equal(anonimo.status, 401)
+  assert.equal(anonimo.cache, 'no-store')
+  const post = await pedir('natacion', { method: 'POST', body: {} })
+  assert.equal(post.status, 405)
+  assert.equal(post.allow, 'GET')
+  assert.equal(post.cache, 'no-store')
+  assert.equal(llamadas.length, 0)
+})
+
+test('bitácora: todos los campos, null en lo ausente y solo lo del usuario', async () => {
+  bd.ejercicio_natacion_bitacora.push(
+    anotacion(1, '2030-03-01', { distancia_m: 500, largos: 20, observaciones: 'texto inventado' }),
+    { ...anotacion(1, '2030-03-01'), usuario_id: 2, distancia_m: 999 })
+  const { status, cache, body } = await pedir(rango)
+  assert.equal(status, 200)
+  assert.equal(cache, 'no-store')
+  assert.equal(body.hayMas, false)
+  assert.equal(body.sesiones.length, 1)
+  const esperado = Object.fromEntries(BITACORA.map(([nombre]) => [nombre, null]))
+  assert.deepEqual(body.sesiones[0], { ...esperado, numero: 1, fecha: '2030-03-01',
+    distanciaM: 500, largos: 20, observaciones: 'texto inventado' })
+})
+
+test('bitácora: filtra por fecha (extremos incluidos), ordena y pagina', async () => {
+  bd.ejercicio_natacion_bitacora.push(
+    anotacion(3, '2030-12-31'), anotacion(2, '2030-01-01'), anotacion(1, '2030-01-01'),
+    anotacion(4, '2029-12-31'), anotacion(5, '2031-01-01'))
+  const { body } = await pedir(rango)
+  assert.deepEqual(body.sesiones.map((s) => s.numero), [1, 2, 3])
+
+  bd.ejercicio_natacion_bitacora = Array.from({ length: 501 }, (_, i) => anotacion(i + 1, '2030-05-05'))
+  const primera = await pedir(rango)
+  assert.equal(primera.body.sesiones.length, 500)
+  assert.equal(primera.body.hayMas, true)
+  const segunda = await pedir(`${rango}&pagina=2`)
+  assert.equal(segunda.body.sesiones.length, 1)
+  assert.equal(segunda.body.hayMas, false)
+})
+
+test('bitácora: formato de fechas y 5 años como máximo', async () => {
+  for (const consulta of ['', '?desde=2030-01-01', '?desde=01/01/2030&hasta=2030-02-01',
+    '?desde=2030-02-30&hasta=2030-03-01', '?desde=2030-02-01&hasta=2030-01-01',
+    '?desde=2030-01-01&hasta=2035-01-02', `?desde=2030-01-01&hasta=2030-02-01&pagina=0`]) {
+    const res = await pedir(`natacion${consulta}`)
+    assert.equal(res.status, 400, consulta)
+    assert.equal(res.cache, 'no-store')
+  }
+  assert.equal(llamadas.length, 0)
+  assert.equal((await pedir('natacion?desde=2030-01-01&hasta=2035-01-01')).status, 200)
+})
+
+test('bitácora: un fallo de la base da 503 y en el log solo va el código', async () => {
+  fallo = 'detalle con datos inventados'
+  const res = await pedir(rango)
+  assert.equal(res.status, 503)
+  assert.ok(!JSON.stringify([res.body, registrado]).includes('detalle con datos'))
+  assert.ok(registrado.some((l) => l.includes('500')))
+})
+
+test('bitácora: la migración 015 tiene las columnas que pide el Worker', () => {
+  const sql = readFileSync(new URL('../../server/migrations/015_ejercicio_natacion_bitacora.sql', import.meta.url), 'utf8')
+  const cuerpo = sql.slice(sql.indexOf('CREATE TABLE'), sql.indexOf('PRIMARY KEY (usuario_id, numero)'))
+  const columnas = [...cuerpo.matchAll(/^  ([a-z0-9_]+) +(?:BIGINT|INTEGER|DATE|TEXT|NUMERIC|TIMESTAMPTZ)/gm)].map((m) => m[1])
+  assert.deepEqual(columnas, ['usuario_id', ...BITACORA.map(([, c]) => c), 'actualizado_en'])
+  assert.ok(!/CREATE\s+POLICY/i.test(sql))
 })

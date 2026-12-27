@@ -524,6 +524,18 @@ Respuesta (200 aunque haya operaciones rechazadas):
 - **E3:** resuelto; la PWA pide el histórico en tramos de 5 años como máximo.
 - **E2b:** resuelto (sección 17): la etiqueta se une a la sesión al enviar y 0 repeticiones sale como `null`.
 
+### 13.7 `GET /api/ejercicio/natacion?desde=AAAA-MM-DD&hasta=AAAA-MM-DD&pagina=N`
+
+Ruta nueva (E5) sobre `server/migrations/015_ejercicio_natacion_bitacora.sql`; las anteriores no cambian. **Solo lectura** (otro método, 405). Mismas reglas que 13.3: autenticación, `no-store`, rango de 5 años como máximo, 500 filas por página y ausentes como `null`. Orden: `fecha` y `numero`, ascendente. Ejemplo inventado, con parte de los campos:
+
+```json
+{ "sesiones": [ { "numero": 99, "fecha": "2030-01-15", "enfoque": "Sesión inventada",
+    "distanciaM": 500, "tiempoSeg": 600, "swolf": 50, "largos": 20, "pulsoMedio": null } ],
+  "hayMas": false }
+```
+
+Campos, siempre todos: `numero`, `fecha`, `enfoque`, `distanciaM`, `tiempoSeg`, `ritmoMedioSeg100m`, `swolf`, `largos`, `tiempoTotalSeg`, `pausadoSeg`, `nadoEfectivoSeg`, `descansoSeg`, `ciclos`, `ciclosPorLargo`, `movBrazoPorLargo`, `mPorCiclo`, `cadenciaMedia`, `cadenciaMax`, `pulsoMedio`, `pulsoMax`, `mejorRitmoSeg100m`, `teAerobico`, `kcal`, `observaciones`.
+
 ---
 
 ## 14. Puesta en marcha de E2a (la hace el usuario)
@@ -797,6 +809,87 @@ En un emulador, la versión de desarrollo **nunca envía a la API real**: solo a
 
 - El estado no distingue cuentas: si se entra con otro usuario, lo ya enviado no se le reenvía. Apagar no lo reinicia.
 - Las reglas de copia de Android **no excluyen el token** (`datastore/auth_prefs.preferences_pb`), ni en hábitos ni aquí; queda como estaba.
+
+---
+
+## 18. Bitácora de natación (E5)
+
+### 18.1 Por qué existe
+
+Health Connect no tiene campos para SWOLF, ciclos ni eficiencia, y la app solo lee lo reciente. Esos datos se anotan a mano y se guardan en una tabla propia, `ejercicio_natacion_bitacora`. **No se mezcla con `ejercicio_sesiones`** ni cambia su contrato: quien la muestre la relaciona con las sesiones del reloj solo por `fecha`.
+
+### 18.2 Esquema
+
+Clave `(usuario_id, numero)`. Obligatorios: la clave y `fecha`; el resto, opcional (`NULL` si no hay dato, nunca 0). Los números son `NUMERIC` no negativos.
+
+| Columna | Contenido |
+|---|---|
+| `numero`, `fecha` | Número de sesión de la bitácora y día |
+| `enfoque`, `observaciones` | Texto; `observaciones` conserva el original completo |
+| `distancia_m`, `tiempo_seg`, `ritmo_medio_seg_100m`, `swolf` | Distancia, tiempo, ritmo medio (segundos por 100 m) y SWOLF |
+| `largos` | Vueltas |
+| `tiempo_total_seg`, `pausado_seg`, `nado_efectivo_seg`, `descanso_seg` | Tiempos en segundos |
+| `ciclos`, `ciclos_por_largo`, `mov_brazo_por_largo`, `m_por_ciclo` | Brazada |
+| `cadencia_media`, `cadencia_max` | Ciclos por minuto |
+| `pulso_medio`, `pulso_max` | Pulsaciones por minuto |
+| `mejor_ritmo_seg_100m`, `te_aerobico`, `kcal` | Mejor ritmo (u «óptimo»), efecto aeróbico y calorías |
+| `actualizado_en` | Última escritura |
+
+RLS activado y sin políticas; `anon` y `authenticated` sin permisos; `service_role` puede leer, insertar y actualizar.
+
+### 18.3 Definiciones
+
+- La piscina mide 25 m y una «vuelta» es un largo.
+- «Tiempo» = tiempo total menos el pausado en el borde.
+- «BPM» en la bitácora es cadencia de brazada en ciclos por minuto, no pulso: va a `cadencia_media` y `cadencia_max`.
+- Un ciclo son dos movimientos de brazo (movimientos = ciclos × 2). Cada columna guarda lo anotado; no se calcula una a partir de otra.
+- **Excepciones:** en las sesiones #03 y #07 los valores «BPM» no cuadran con esa definición; `cadencia_media`, `cadencia_max`, `pulso_medio` y `pulso_max` quedan `NULL`. El texto original sigue en `observaciones`.
+
+### 18.4 Añadir una sesión a mano
+
+Comprueba que el proyecto de Supabase es `clpowitmhoibiuszetpg`. En el SQL Editor, pega la plantilla, cambia `TU_USUARIO` y los valores (todos inventados) y pon `NULL` en lo que no tengas. Los tiempos y ritmos van en segundos (10:00 = 600). Repetirla con el mismo `numero` **sustituye la fila entera**, sin duplicar.
+
+<!-- plantilla-bitacora -->
+```sql
+INSERT INTO ejercicio_natacion_bitacora (
+  usuario_id, numero, fecha, enfoque,
+  distancia_m, tiempo_seg, ritmo_medio_seg_100m, swolf, largos,
+  tiempo_total_seg, pausado_seg, nado_efectivo_seg, descanso_seg,
+  ciclos, ciclos_por_largo, mov_brazo_por_largo, m_por_ciclo,
+  cadencia_media, cadencia_max, pulso_medio, pulso_max,
+  mejor_ritmo_seg_100m, te_aerobico, kcal, observaciones)
+VALUES (
+  (SELECT id FROM usuarios WHERE username = 'TU_USUARIO'), 99, '2030-01-15', 'Sesión inventada',
+  500, 600, 120, 50, 20,
+  660, 60, 540, 30,
+  200, 10, 20, 2.5,
+  25, 30, NULL, NULL,
+  100, 2.0, 150, 'Texto inventado')
+ON CONFLICT (usuario_id, numero) DO UPDATE SET
+  fecha = excluded.fecha, enfoque = excluded.enfoque,
+  distancia_m = excluded.distancia_m, tiempo_seg = excluded.tiempo_seg,
+  ritmo_medio_seg_100m = excluded.ritmo_medio_seg_100m, swolf = excluded.swolf,
+  largos = excluded.largos, tiempo_total_seg = excluded.tiempo_total_seg,
+  pausado_seg = excluded.pausado_seg, nado_efectivo_seg = excluded.nado_efectivo_seg,
+  descanso_seg = excluded.descanso_seg, ciclos = excluded.ciclos,
+  ciclos_por_largo = excluded.ciclos_por_largo,
+  mov_brazo_por_largo = excluded.mov_brazo_por_largo, m_por_ciclo = excluded.m_por_ciclo,
+  cadencia_media = excluded.cadencia_media, cadencia_max = excluded.cadencia_max,
+  pulso_medio = excluded.pulso_medio, pulso_max = excluded.pulso_max,
+  mejor_ritmo_seg_100m = excluded.mejor_ritmo_seg_100m, te_aerobico = excluded.te_aerobico,
+  kcal = excluded.kcal, observaciones = excluded.observaciones,
+  actualizado_en = now();
+```
+
+La carga inicial con datos reales es un fichero aparte, **fuera del repositorio**.
+
+### 18.5 Orden de despliegue (lo hace el usuario)
+
+1. Comprobar que el proyecto es `clpowitmhoibiuszetpg` y pegar entera `015_ejercicio_natacion_bitacora.sql` en el SQL Editor (antes hacen falta las tablas de usuarios; la 014 no es requisito). Debe devolver 1 fila: RLS activado, `anon` y `authenticated` a `false`, `service_role` a `true`.
+2. Ejecutar la carga de datos.
+3. Desplegar el Worker (`npx wrangler deploy` desde `task-worker`) y comprobar que `GET /api/ejercicio/natacion` sin token responde 401.
+
+Si la 015 ya está aplicada, la consulta de 14.4 devuelve además una fila de esta tabla, sin recuento.
 
 ---
 

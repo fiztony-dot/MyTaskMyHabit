@@ -225,12 +225,56 @@ async function getDiario(url, env, usuarioId, { json, supabaseRequest }) {
   })
 }
 
+// ── Bitácora de natación (solo lectura) ──────────────────────────────────────
+
+// [nombre en la API, columna]. Las filas se cargan a mano con SQL.
+export const BITACORA = [
+  ['numero', 'numero'],
+  ['fecha', 'fecha'],
+  ['enfoque', 'enfoque'],
+  ['distanciaM', 'distancia_m'],
+  ['tiempoSeg', 'tiempo_seg'],
+  ['ritmoMedioSeg100m', 'ritmo_medio_seg_100m'],
+  ['swolf', 'swolf'],
+  ['largos', 'largos'],
+  ['tiempoTotalSeg', 'tiempo_total_seg'],
+  ['pausadoSeg', 'pausado_seg'],
+  ['nadoEfectivoSeg', 'nado_efectivo_seg'],
+  ['descansoSeg', 'descanso_seg'],
+  ['ciclos', 'ciclos'],
+  ['ciclosPorLargo', 'ciclos_por_largo'],
+  ['movBrazoPorLargo', 'mov_brazo_por_largo'],
+  ['mPorCiclo', 'm_por_ciclo'],
+  ['cadenciaMedia', 'cadencia_media'],
+  ['cadenciaMax', 'cadencia_max'],
+  ['pulsoMedio', 'pulso_medio'],
+  ['pulsoMax', 'pulso_max'],
+  ['mejorRitmoSeg100m', 'mejor_ritmo_seg_100m'],
+  ['teAerobico', 'te_aerobico'],
+  ['kcal', 'kcal'],
+  ['observaciones', 'observaciones'],
+]
+
+async function getNatacion(url, env, usuarioId, { json, supabaseRequest }) {
+  const p = parametros(url)
+  if (p.error) return json({ error: p.error }, 400)
+  const { data, error } = await supabaseRequest(env, 'GET',
+    `ejercicio_natacion_bitacora?select=${BITACORA.map(([, columna]) => columna).join(',')}` +
+    `&usuario_id=eq.${usuarioId}&fecha=gte.${p.desde}&fecha=lte.${p.hasta}&order=fecha.asc,numero.asc` +
+    `&limit=${POR_PAGINA + 1}&offset=${(p.pagina - 1) * POR_PAGINA}`)
+  if (error) return falloDeLectura(error, json)
+  const sesiones = data.slice(0, POR_PAGINA).map((fila) =>
+    Object.fromEntries(BITACORA.map(([nombre, columna]) => [nombre, fila[columna] ?? null])))
+  return json({ sesiones, hayMas: data.length > POR_PAGINA })
+}
+
 // ── Rutas ────────────────────────────────────────────────────────────────────
 
 const RUTAS = {
   '/api/ejercicio/sesiones': 'GET',
   '/api/ejercicio/diario': 'GET',
   '/api/ejercicio/cambios': 'POST',
+  '/api/ejercicio/natacion': 'GET',
 }
 
 async function atender(request, env, helpers) {
@@ -251,6 +295,7 @@ async function atender(request, env, helpers) {
 
   if (url.pathname === '/api/ejercicio/sesiones') return getSesiones(url, env, usuarioId, helpers)
   if (url.pathname === '/api/ejercicio/diario') return getDiario(url, env, usuarioId, helpers)
+  if (url.pathname === '/api/ejercicio/natacion') return getNatacion(url, env, usuarioId, helpers)
   return postCambios(request, env, usuarioId, helpers)
 }
 
