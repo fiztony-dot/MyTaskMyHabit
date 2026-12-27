@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.example.mistareasapp.ui.screens.AvisoBaseDanada
 import com.example.mistareasapp.core.network.ApiClient
 import com.example.mistareasapp.core.network.AuthManager
 
@@ -15,6 +16,7 @@ import com.example.mistareasapp.core.network.AuthManager
  * - Si hay un token guardado en DataStore, confía en él y muestra la app directamente
  *   (sin verificar contra la API — el token tiene 30 días de expiración).
  * - Si no hay token → muestra login.
+ * - Con la base local dañada, antes de la app sale el aviso (AvisoBaseDanada).
  * - Si un endpoint devuelve 401 durante el uso, el ViewModel/ApiService limpiará
  *   el token y la app redirigirá al login.
  */
@@ -49,7 +51,7 @@ fun AuthGate(content: @Composable () -> Unit) {
             )
         }
         AuthState.Authenticated -> {
-            content()
+            AvisoBaseDanada(content)
         }
     }
 }

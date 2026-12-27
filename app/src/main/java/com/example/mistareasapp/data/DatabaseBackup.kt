@@ -121,7 +121,8 @@ object DatabaseBackup {
             ResultadoImportacion.SIN_COPIA -> "No se ha podido hacer la copia de seguridad: no se ha importado nada."
             ResultadoImportacion.ERROR -> "No se ha podido importar el archivo: los datos siguen como estaban."
         }
-        if (resultado != ResultadoImportacion.IMPORTADA) Log.w(TAG, "Importación: $resultado")
+        if (resultado == ResultadoImportacion.IMPORTADA) baseRecuperada(context, DB_NAME)
+        else Log.w(TAG, "Importación: $resultado")
         return Importacion(resultado, mensaje)
     }
 
@@ -149,6 +150,7 @@ object DatabaseBackup {
                 sustituirBase(dbFile) { archivo.inputStream() }
             }
         }
+        baseRecuperada(context, DB_NAME)
         return null
     }
 

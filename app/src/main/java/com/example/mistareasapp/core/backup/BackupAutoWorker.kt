@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.mistareasapp.data.AppDatabase
+import com.example.mistareasapp.data.baseDanadaPendiente
 import java.io.File
 
 class BackupAutoWorker(
@@ -18,6 +19,8 @@ class BackupAutoWorker(
             val backupDir = getBackupDir(ctx).also { it.mkdirs() }
             val dbFile = ctx.getDatabasePath(DB_NAME)
             if (!dbFile.exists()) return Result.success()
+            // Copiar una base dañada acabaría purgando las copias buenas
+            if (baseDanadaPendiente(ctx, DB_NAME) != null) return Result.success()
 
             // Cerrar la BD para que todos los datos estén volcados al disco
             val db = AppDatabase.getDatabase(ctx)
