@@ -3,7 +3,7 @@
 // cerrados (periodosCerrados + porcentaje / evolucion). Aquí solo se eligen tramos y se agrupa.
 
 import {
-  enTantoPorCiento, estaPausada, evolucion, finHistorico, periodoActual, periodosCerrados, porcentaje, porcentajeGeneral,
+  enTantoPorCiento, estaPausada, evolucion, finHistorico, inicioRango, periodoActual, periodosCerrados, porcentaje, porcentajeGeneral,
 } from './calculo.js'
 import { porCategoria } from './estadisticas.js'
 import { diasEntre, formatear, inicioMes, lunes, maxF, rango as dias, sumarDias, sumarMeses } from './fechas.js'
@@ -210,8 +210,6 @@ export function barrasTarjeta(d, clave, hoy, primero) {
 // ── Máximo al mes: lo consumido frente al límite ─────────────────────────────
 
 export const esMaximoMensual = (habito) => habito.tipo_objetivo === 'LIMITE_MAXIMO' && habito.frecuencia === 'MENSUAL'
-const MESES_MAXIMO = { '30d': 2, '12m': 12 }
-
 /**
  * Un elemento por mes, el último el que está en curso: {clave, consumido, limite, superado, enCurso}.
  * consumido null: antes del alta o mes entero en pausa. El límite es el que usa el cálculo de ese mes.
@@ -219,9 +217,10 @@ const MESES_MAXIMO = { '30d': 2, '12m': 12 }
 export function mesesDeMaximo(d, clave, hoy) {
   const actual = inicioMes(hoy)
   const alta = inicioMes(d.habito.fecha_inicio)
-  const n = MESES_MAXIMO[clave]
-  // A 90 días, desde el mes en que empieza el rango: los mismos que cuenta el %
-  const primero = clave === '90d' ? inicioMes(sumarDias(hoy, -89)) : n ? sumarMeses(actual, 1 - n) : alta
+  // A 30 días, el mes en curso y el anterior; a 90 días y 12 meses, desde el mes en que empieza el
+  // rango, que son los que cuenta el %; en «Todo», desde el alta
+  const primero = clave === '30d' ? sumarMeses(actual, -1)
+    : clave === 'todo' ? alta : inicioMes(inicioRango(clave, hoy, []))
   const cerrados = new Map(periodosCerrados(d, maxF(primero, d.habito.fecha_inicio)).map((p) => [inicioMes(p.inicio), p]))
   const meses = []
   for (let m = primero; m <= actual; m = sumarMeses(m, 1)) {

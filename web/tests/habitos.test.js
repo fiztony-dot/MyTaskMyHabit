@@ -911,3 +911,9 @@ test('máximo al mes: consumo frente al límite, por meses', () => {
     [['2026-06-01', null, false, false], ['2026-07-01', 0, false, false], ['2026-08-01', 12, true, false], ['2026-09-01', 4, false, true]])
   assert.deepEqual(pn.resumenMaximo(meses), { cerrados: 2, dentro: 1, mejor: 0, peor: 12 })
 })
+
+test('máximo al mes a 12 meses: la gráfica empieza en el mes en que empieza el rango', () => {
+  const h = habito({ frecuencia: 'MENSUAL', tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 10, fecha_inicio: '2025-01-01' })
+  const meses = pn.mesesDeMaximo(ctx(h), '12m', '2026-09-12')
+  assert.deepEqual([meses.length, meses[0].clave, meses.at(-1).clave], [13, '2025-09-01', '2026-09-01'])
+})
