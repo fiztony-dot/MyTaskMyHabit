@@ -2,6 +2,7 @@ package com.example.mistareasapp.data
 
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import com.example.mistareasapp.core.backup.DatosBase
 import java.io.File
 
@@ -26,3 +27,10 @@ fun inspeccionarBase(fichero: File): DatosBase = abrir(fichero, SQLiteDatabase.O
 /** Si la base en uso se puede leer entera. En lectura y escritura para que recupere su diario. */
 fun baseSana(fichero: File): Boolean =
     fichero.exists() && runCatching { abrir(fichero, SQLiteDatabase.OPEN_READWRITE, ::integra) }.getOrDefault(false)
+
+/** Como [baseSana], pero un fallo que no sea de daño (base ocupada, sin espacio) no cuenta como daño. */
+fun pasaIntegridad(fichero: File): Boolean = try {
+    abrir(fichero, SQLiteDatabase.OPEN_READWRITE, ::integra)
+} catch (e: SQLiteDatabaseCorruptException) {
+    false
+}
