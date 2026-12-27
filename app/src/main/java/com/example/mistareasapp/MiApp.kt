@@ -86,6 +86,7 @@ import com.example.mistareasapp.ui.navigation.BarraNavegacionHabitos
 import com.example.mistareasapp.ui.navigation.Rutas
 import com.example.mistareasapp.ui.screens.GestionDatosScreen
 import com.example.mistareasapp.ui.screens.tasks.PantallaConfiguracion
+import com.example.mistareasapp.ui.screens.health.PantallaEjercicioPrueba
 import com.example.mistareasapp.ui.components.habits.AccionesTopBarHabitos
 import com.example.mistareasapp.ui.screens.habits.CrearHabitoScreen
 import com.example.mistareasapp.ui.screens.habits.EditarHabitoScreen
@@ -704,6 +705,13 @@ fun MisTareasApp() {
                     PantallaConfiguracion(
                         navController,
                         viewModel,
+                        modifier = Modifier.padding(innerPadding).fillMaxSize()
+                    )
+                }
+
+                composable("ejercicio_prueba") {
+                    PantallaEjercicioPrueba(
+                        navController,
                         modifier = Modifier.padding(innerPadding).fillMaxSize()
                     )
                 }

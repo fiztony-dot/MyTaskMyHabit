@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,7 +60,7 @@ fun PantallaConfiguracion(
             )
         }
     ) { padding ->
-        Column(modifier = Modifier.Companion.padding(padding).padding(16.dp)) {
+        Column(modifier = Modifier.Companion.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
 
             // --- SECCIÓN: VISTAS ---
             Text(
@@ -115,6 +117,19 @@ fun PantallaConfiguracion(
                 trailingContent = {
                     TextButton(onClick = { mostrarGuiaMiui = true }) {
                         Text("Ver")
+                    }
+                }
+            )
+
+            Spacer(modifier = Modifier.Companion.height(24.dp))
+
+            // Temporal (E1a): prueba de acceso a Health Connect
+            ListItem(
+                headlineContent = { Text("Ejercicio (prueba)") },
+                supportingContent = { Text("Comprueba la lectura de Health Connect. No guarda nada") },
+                trailingContent = {
+                    TextButton(onClick = { navController.navigate("ejercicio_prueba") }) {
+                        Text("Abrir")
                     }
                 }
             )
