@@ -668,6 +668,9 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
     }
 }
 
+/** Versión del esquema. Solo se importan y restauran copias de esta misma versión. */
+const val VERSION_BASE = 33
+
 @TypeConverters(Converters::class)
 @Database(
     entities = [
@@ -675,7 +678,7 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
         TareaHabitoHistorial::class, HabitoVersion::class, HabitoPausa::class,
         ListaLugar::class, ListaCategoriaProducto::class, ListaProducto::class, ListaItem::class
     ],
-    version = 33,
+    version = VERSION_BASE,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -726,6 +729,12 @@ abstract class AppDatabase : RoomDatabase() {
                 android.util.Log.e("BACKUP_PRE_MIGRACION", "No se pudo crear backup de seguridad: ${e.message}")
             }
         }
+        /** Cierra la base si estaba creada, sin crearla ni abrirla: sirve aunque esté dañada. */
+        fun cerrar() {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
+
         fun resetearInstancia() {
             INSTANCE = null
         }

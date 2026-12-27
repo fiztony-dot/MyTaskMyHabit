@@ -45,6 +45,7 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
     var mostrarDialogoConfirm by remember { mutableStateOf(false) }
     var enProgreso by remember { mutableStateOf(false) }
     var archivoAImportar by remember { mutableStateOf<android.net.Uri?>(null) }
+    var aviso by remember { mutableStateOf<String?>(null) }  // por qué no se ha importado o restaurado
 
     // Cargar lista al entrar
     LaunchedEffect(Unit) {
@@ -88,7 +89,11 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
                         archivoAImportar = null
                         enProgreso = true
                         scope.launch(Dispatchers.IO) {
-                            if (DatabaseBackup.importDatabase(context, uri) == ResultadoImportacion.IMPORTADA) {
+                            val importacion = DatabaseBackup.importDatabase(context, uri)
+                            if (importacion.resultado == ResultadoImportacion.IMPORTADA) {
+                                withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, importacion.mensaje, Toast.LENGTH_SHORT).show()
+                                }
                                 kotlinx.coroutines.delay(800)
                                 DatabaseBackup.reiniciarApp(context)
                             } else {
@@ -96,6 +101,7 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
                                     viewModel.actualizarDaos()
                                     backups = cargarBackups(context)
                                     enProgreso = false
+                                    aviso = importacion.mensaje
                                 }
                             }
                         }
@@ -172,15 +178,19 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
                         enProgreso = true
                         scope.launch(Dispatchers.IO) {
                             try {
-                                // 1. Backup de seguridad del estado actual
-                                DatabaseBackup.crearBackupSeguridad(context)
-
-                                // 2. Ejecutar restauración
-                                when (accion) {
-                                    "todo"    -> DatabaseBackup.restaurarDesdeArchivo(context, archivo)
-                                    "tareas"  -> DatabaseBackup.restaurarTablas(context, archivo, DatabaseBackup.TABLAS_TAREAS)
-                                    "habitos" -> DatabaseBackup.restaurarTablas(context, archivo, DatabaseBackup.TABLAS_HABITOS)
-                                    "lista"   -> DatabaseBackup.restaurarTablas(context, archivo, DatabaseBackup.TABLAS_LISTA)
+                                val tablas = when (accion) {
+                                    "tareas"  -> DatabaseBackup.TABLAS_TAREAS
+                                    "habitos" -> DatabaseBackup.TABLAS_HABITOS
+                                    "lista"   -> DatabaseBackup.TABLAS_LISTA
+                                    else      -> null
+                                }
+                                val motivo = DatabaseBackup.restaurar(context, archivo, tablas)
+                                if (motivo != null) {
+                                    withContext(Dispatchers.Main) {
+                                        enProgreso = false
+                                        aviso = motivo
+                                    }
+                                    return@launch
                                 }
 
                                 withContext(Dispatchers.Main) {
@@ -202,6 +212,15 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
             dismissButton = {
                 TextButton(onClick = { mostrarDialogoConfirm = false }) { Text("Cancelar") }
             }
+        )
+    }
+
+    aviso?.let { texto ->
+        AlertDialog(
+            onDismissRequest = { aviso = null },
+            title = { Text("No se ha hecho") },
+            text = { Text(texto) },
+            confirmButton = { TextButton(onClick = { aviso = null }) { Text("Entendido") } }
         )
     }
 

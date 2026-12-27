@@ -86,9 +86,7 @@ class MigracionHabitosViewModel(app: Application) : AndroidViewModel(app) {
     /** Restaura la base entera (tareas, hábitos y compra) y reinicia la app. */
     fun restaurarCompleta(copia: CopiaCompleta) = tarea("Restaurando…") {
         val app = getApplication<Application>()
-        // Como en «Copias de Seguridad»: restaurar es también la salida si la base actual está dañada
-        DatabaseBackup.crearBackupSeguridad(app)
-        DatabaseBackup.restaurarDesdeArchivo(app, copia.fichero)
+        DatabaseBackup.restaurar(app, copia.fichero)?.let { return@tarea listOf("⚠️ $it") }
         DatabaseBackup.reiniciarApp(app)
         listOf("✅ Copia restaurada")
     }

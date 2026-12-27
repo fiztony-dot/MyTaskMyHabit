@@ -7,6 +7,8 @@ import java.nio.file.StandardCopyOption
 
 enum class ResultadoImportacion {
     IMPORTADA,
+    /** El archivo no vale: no se ha hecho copia ni se ha cambiado nada. */
+    RECHAZADA,
     /** No se pudo hacer la copia previa: no se ha cambiado nada. */
     SIN_COPIA,
     /** La copia previa se hizo, pero el archivo no se pudo importar. */
@@ -15,8 +17,9 @@ enum class ResultadoImportacion {
 
 private val CABECERA_SQLITE = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
 
-/** [sustituir] solo se ejecuta si [copiaPrevia] devuelve un fichero. */
-fun importarConCopia(copiaPrevia: () -> File?, sustituir: () -> Unit): ResultadoImportacion {
+/** Primero [validar]; [sustituir] solo se ejecuta si además [copiaPrevia] devuelve un fichero. */
+fun importarConCopia(validar: () -> String?, copiaPrevia: () -> File?, sustituir: () -> Unit): ResultadoImportacion {
+    if (validar() != null) return ResultadoImportacion.RECHAZADA
     if (copiaPrevia() == null) return ResultadoImportacion.SIN_COPIA
     return try {
         sustituir()
@@ -43,7 +46,7 @@ fun sustituirBase(destino: File, abrirOrigen: () -> InputStream?) {
     }
 }
 
-private fun esBaseSqlite(fichero: File): Boolean = fichero.inputStream().use { entrada ->
+internal fun esBaseSqlite(fichero: File): Boolean = fichero.inputStream().use { entrada ->
     val cabecera = ByteArray(CABECERA_SQLITE.size)
     entrada.read(cabecera) == cabecera.size && cabecera.contentEquals(CABECERA_SQLITE)
 }

@@ -21,7 +21,7 @@ class ImportacionTest {
     @Test fun `sin copia previa no se sustituye nada`() {
         var sustituida = false
 
-        val resultado = importarConCopia({ null }) { sustituida = true }
+        val resultado = importarConCopia({ null }, { null }) { sustituida = true }
 
         assertEquals(ResultadoImportacion.SIN_COPIA, resultado)
         assertFalse(sustituida)
@@ -32,6 +32,7 @@ class ImportacionTest {
         val noEsCarpeta = carpeta.newFile("ocupado")
 
         val resultado = importarConCopia(
+            validar = { null },
             copiaPrevia = { runCatching { copiarBaseSinSobrescribir(actual, noEsCarpeta, momento) }.getOrNull() },
             sustituir = { sustituirBase(actual) { base("nueva").inputStream() } }
         )
@@ -46,6 +47,7 @@ class ImportacionTest {
         val dir = carpeta.newFolder()
 
         val resultado = importarConCopia(
+            validar = { null },
             copiaPrevia = { copiarBaseSinSobrescribir(actual, dir, momento, ETIQUETA_IMPORTAR) },
             sustituir = { sustituirBase(actual) { base("nueva").inputStream() } }
         )
@@ -70,7 +72,7 @@ class ImportacionTest {
             }
         assertEquals(
             ResultadoImportacion.ERROR,
-            importarConCopia({ actual }) { sustituirBase(actual) { null } }
+            importarConCopia({ null }, { actual }) { sustituirBase(actual) { null } }
         )
     }
 

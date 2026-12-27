@@ -13,6 +13,7 @@ import com.example.mistareasapp.core.backup.ResultadoImportacion
 import com.example.mistareasapp.core.backup.copiarBaseSinSobrescribir
 import com.example.mistareasapp.core.backup.copiasSobrantes
 import com.example.mistareasapp.core.backup.importarConCopia
+import com.example.mistareasapp.core.backup.motivoDeRechazo
 import com.example.mistareasapp.core.backup.sustituirBase
 import com.example.mistareasapp.data.habits.CopiasHabitos
 import com.example.mistareasapp.data.habits.MotivoCopia
@@ -58,6 +59,8 @@ object DatabaseBackup {
 
     // Aquí la copia no bloquea: restaurar la base entera es también la salida si la actual está dañada
     private fun copiarHabitosAntes(context: Context) {
+        // Con la base dañada, leerla con Room podría borrarla; la copia .db completa ya la conserva
+        if (!baseSana(context.getDatabasePath(DB_NAME))) return
         runCatching { CopiasHabitos.crear(context, MotivoCopia.RESTAURAR) }
             .onFailure { Log.w(TAG, "Sin copia previa de hábitos: ${it.javaClass.simpleName}") }
     }
@@ -81,34 +84,79 @@ object DatabaseBackup {
         }
     }
 
-    // Sustituye la base entera: sin una copia completa previa no se hace
-    fun importDatabase(context: Context, sourceUri: Uri): ResultadoImportacion {
-        val resultado = importarConCopia(
-            copiaPrevia = { crearBackupSeguridad(context, ETIQUETA_IMPORTAR) },
-            sustituir = {
-                copiarHabitosAntes(context)
-                AppDatabase.getDatabase(context).close()
-                AppDatabase.resetearInstancia()
-                sustituirBase(context.getDatabasePath(DB_NAME)) { context.contentResolver.openInputStream(sourceUri) }
-            }
-        )
-        val texto = when (resultado) {
+    /** [mensaje] explica al usuario qué ha pasado cuando no se ha hecho. */
+    data class Importacion(val resultado: ResultadoImportacion, val mensaje: String)
+
+    private fun rechazo(fichero: File): String? = motivoDeRechazo(fichero, VERSION_BASE, ::inspeccionarBase)
+
+    // Sustituye la base entera: el archivo tiene que valer y sin una copia completa previa no se hace
+    fun importDatabase(context: Context, sourceUri: Uri): Importacion {
+        // Se lee una sola vez: lo que se comprueba es exactamente lo que se instala
+        val recibido = File(context.cacheDir, "importar.db")
+        var motivo: String? = null
+        val resultado = try {
+            importarConCopia(
+                validar = {
+                    motivo = runCatching {
+                        context.contentResolver.openInputStream(sourceUri)!!.use { entrada ->
+                            recibido.outputStream().use { entrada.copyTo(it) }
+                        }
+                        rechazo(recibido)
+                    }.getOrElse { "No se ha podido leer el archivo." }
+                    motivo
+                },
+                copiaPrevia = { crearBackupSeguridad(context, ETIQUETA_IMPORTAR) },
+                sustituir = {
+                    copiarHabitosAntes(context)
+                    AppDatabase.cerrar()
+                    sustituirBase(context.getDatabasePath(DB_NAME)) { recibido.inputStream() }
+                }
+            )
+        } finally {
+            recibido.delete()
+        }
+        val mensaje = when (resultado) {
             ResultadoImportacion.IMPORTADA -> "Importación completada"
-            ResultadoImportacion.SIN_COPIA -> "No se ha podido hacer la copia de seguridad: no se ha importado nada"
-            ResultadoImportacion.ERROR -> "No se ha podido importar el archivo: los datos siguen como estaban"
+            ResultadoImportacion.RECHAZADA -> "$motivo\n\nNo se ha cambiado nada."
+            ResultadoImportacion.SIN_COPIA -> "No se ha podido hacer la copia de seguridad: no se ha importado nada."
+            ResultadoImportacion.ERROR -> "No se ha podido importar el archivo: los datos siguen como estaban."
         }
         if (resultado != ResultadoImportacion.IMPORTADA) Log.w(TAG, "Importación: $resultado")
-        avisar(context, texto, Toast.LENGTH_LONG)
-        return resultado
+        return Importacion(resultado, mensaje)
+    }
+
+    // ── Restaurar una copia ───────────────────────────────────────────────────
+
+    /**
+     * Restaura la copia [archivo], entera o solo [tablas]. Devuelve por qué no se ha hecho, sin haber
+     * tocado nada, o null si se ha restaurado.
+     */
+    fun restaurar(context: Context, archivo: File, tablas: List<String>? = null): String? {
+        rechazo(archivo)?.let { return "$it\n\nNo se ha cambiado nada." }
+        val dbFile = context.getDatabasePath(DB_NAME)
+        val sana = baseSana(dbFile)
+        if (!sana && tablas != null) {
+            return "La base actual está dañada: usa «Restaurar todo».\n\nNo se ha cambiado nada."
+        }
+        // Aquí la copia no bloquea: restaurar la base entera es también la salida si la actual está dañada
+        crearBackupSeguridad(context)
+        when {
+            tablas != null -> restaurarTablas(context, archivo, tablas)
+            sana -> restaurarDesdeArchivo(context, archivo)
+            else -> {
+                // Una base dañada no admite borrar e insertar: se cambia el fichero por la copia
+                AppDatabase.cerrar()
+                sustituirBase(dbFile) { archivo.inputStream() }
+            }
+        }
+        return null
     }
 
     // ── Backup de seguridad (a carpeta propia de la app) ──────────────────────
 
     fun crearBackupSeguridad(context: Context, etiqueta: String? = null): File? {
         return try {
-            val db = AppDatabase.getDatabase(context)
-            db.close()
-            AppDatabase.resetearInstancia()
+            AppDatabase.cerrar()
             val dbFile = context.getDatabasePath(DB_NAME)
             val backupDir = BackupAutoWorker.getBackupDir(context).also { it.mkdirs() }
             val dest = copiarBaseSinSobrescribir(dbFile, backupDir, etiqueta = etiqueta)
@@ -129,7 +177,7 @@ object DatabaseBackup {
     // esté actualizada. Las tablas del sistema (room_master_table, android_metadata,
     // sqlite_sequence) se excluyen para no romper el esquema Room del DB actual.
 
-    fun restaurarDesdeArchivo(context: Context, backupFile: File) {
+    private fun restaurarDesdeArchivo(context: Context, backupFile: File) {
         require(backupFile.exists()) { "Fichero de backup no encontrado: ${backupFile.absolutePath}" }
         require(backupFile.length() > 0) { "Fichero de backup vacío: ${backupFile.name}" }
 
@@ -191,7 +239,7 @@ object DatabaseBackup {
 
     // ── Restaurar parcial por módulo usando ATTACH DATABASE ───────────────────
 
-    fun restaurarTablas(context: Context, backupFile: File, tablas: List<String>) {
+    private fun restaurarTablas(context: Context, backupFile: File, tablas: List<String>) {
         require(backupFile.exists()) { "Fichero de backup no encontrado: ${backupFile.absolutePath}" }
 
         Log.d(TAG, "RESTORE PARCIAL — backup: ${backupFile.name}, módulo: $tablas")
