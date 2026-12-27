@@ -1,6 +1,10 @@
 package com.example.mistareasapp.viewmodel.Habits
 
+import com.example.mistareasapp.core.backup.BackupAutoWorker
+import com.example.mistareasapp.core.backup.CopiaCompleta
+import com.example.mistareasapp.core.backup.copiasAntesDeImportar
 import com.example.mistareasapp.data.AppDatabase
+import com.example.mistareasapp.data.DatabaseBackup
 import com.example.mistareasapp.data.habits.CopiaLocal
 import com.example.mistareasapp.data.habits.CopiasHabitos
 import com.example.mistareasapp.data.habits.HabitosBackup
@@ -69,10 +73,24 @@ class MigracionHabitosViewModel(app: Application) : AndroidViewModel(app) {
     private val _copias = MutableStateFlow(emptyList<CopiaLocal>())
     val copias = _copias.asStateFlow()
 
+    private val _copiasCompletas = MutableStateFlow(emptyList<CopiaCompleta>())
+    val copiasCompletas = _copiasCompletas.asStateFlow()
+
     fun cargarCopias() {
         viewModelScope.launch(Dispatchers.IO) {
             _copias.value = listarCopias(CopiasHabitos.carpeta(getApplication()))
+            _copiasCompletas.value = copiasAntesDeImportar(BackupAutoWorker.getBackupDir(getApplication()))
         }
+    }
+
+    /** Restaura la base entera (tareas, hábitos y compra) y reinicia la app. */
+    fun restaurarCompleta(copia: CopiaCompleta) = tarea("Restaurando…") {
+        val app = getApplication<Application>()
+        // Como en «Copias de Seguridad»: restaurar es también la salida si la base actual está dañada
+        DatabaseBackup.crearBackupSeguridad(app)
+        DatabaseBackup.restaurarDesdeArchivo(app, copia.fichero)
+        DatabaseBackup.reiniciarApp(app)
+        listOf("✅ Copia restaurada")
     }
 
     /** Saca una copia automática a donde elija el usuario. */

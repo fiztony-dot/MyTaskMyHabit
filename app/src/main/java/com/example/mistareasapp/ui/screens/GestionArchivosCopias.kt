@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mistareasapp.core.backup.BackupAutoWorker
+import com.example.mistareasapp.core.backup.ResultadoImportacion
 import com.example.mistareasapp.data.AppDatabase
 import com.example.mistareasapp.data.DatabaseBackup
 import com.example.mistareasapp.viewmodel.Tasks.TareasViewModel
@@ -43,6 +44,7 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
     var mostrarDialogoOpcion by remember { mutableStateOf(false) }
     var mostrarDialogoConfirm by remember { mutableStateOf(false) }
     var enProgreso by remember { mutableStateOf(false) }
+    var archivoAImportar by remember { mutableStateOf<android.net.Uri?>(null) }
 
     // Cargar lista al entrar
     LaunchedEffect(Unit) {
@@ -65,17 +67,46 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
 
     val importarLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let {
-            scope.launch(Dispatchers.IO) {
-                DatabaseBackup.importDatabase(context, it)
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(context, "Reiniciando app…", Toast.LENGTH_SHORT).show()
-                }
-                kotlinx.coroutines.delay(800)
-                DatabaseBackup.reiniciarApp(context)
+    ) { uri -> archivoAImportar = uri }
+
+    // ── Diálogo: confirmación antes de importar ───────────────────────────────
+    archivoAImportar?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { archivoAImportar = null },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("¿Importar este archivo?") },
+            text = {
+                Text(
+                    "Se sustituirán todas las tareas, los hábitos y la lista de la compra por los del archivo.\n\n" +
+                    "Antes se guardará una copia completa de lo que hay ahora, que podrás restaurar.\n\n" +
+                    "La app se reiniciará al terminar."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        archivoAImportar = null
+                        enProgreso = true
+                        scope.launch(Dispatchers.IO) {
+                            if (DatabaseBackup.importDatabase(context, uri) == ResultadoImportacion.IMPORTADA) {
+                                kotlinx.coroutines.delay(800)
+                                DatabaseBackup.reiniciarApp(context)
+                            } else {
+                                withContext(Dispatchers.Main) {
+                                    viewModel.actualizarDaos()
+                                    backups = cargarBackups(context)
+                                    enProgreso = false
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Importar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { archivoAImportar = null }) { Text("Cancelar") }
             }
-        }
+        )
     }
 
     // ── Diálogo: elegir tipo de restauración ──────────────────────────────────

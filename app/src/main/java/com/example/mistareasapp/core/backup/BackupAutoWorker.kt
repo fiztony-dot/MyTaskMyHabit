@@ -28,11 +28,8 @@ class BackupAutoWorker(
             val dest = copiarBaseSinSobrescribir(dbFile, backupDir)
             Log.d("BackupAuto", "Backup automático creado: ${dest.name}")
 
-            // Conservar solo las 7 más recientes
-            backupDir.listFiles { f -> f.name.startsWith("backup_") && f.name.endsWith(".db") }
-                ?.sortedByDescending { it.lastModified() }
-                ?.drop(7)
-                ?.forEach { it.delete() }
+            // Conservar las recientes (las hechas antes de importar van aparte)
+            copiasSobrantes(backupDir).forEach { it.delete() }
 
             Result.success()
         } catch (e: Exception) {

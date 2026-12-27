@@ -1,5 +1,6 @@
 package com.example.mistareasapp.ui.screens.habits
 
+import com.example.mistareasapp.core.backup.CopiaCompleta
 import com.example.mistareasapp.data.habits.CopiaLocal
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,6 +64,7 @@ fun DialogoCopiaNube(onCerrar: () -> Unit, vm: MigracionHabitosViewModel = viewM
                 HorizontalDivider()
                 SeccionCopiasAutomaticas(vm, libre)
                 HorizontalDivider()
+                SeccionCopiasCompletas(vm, libre)
                 SeccionSincronizacion(vm, activa = ultimaSubida != null)
                 HorizontalDivider()
                 Text("Última subida: ${ultimaSubida ?: "nunca"}", fontSize = 11.sp)
@@ -132,6 +134,40 @@ private fun SeccionCopiasAutomaticas(vm: MigracionHabitosViewModel, libre: Boole
             },
             confirmButton = {
                 TextButton(onClick = { aRestaurar = null; vm.restaurar(copia) }) { Text("Restaurar") }
+            },
+            dismissButton = { TextButton(onClick = { aRestaurar = null }) { Text("Cancelar") } }
+        )
+    }
+}
+
+/** Copias de la base entera hechas antes de importar un archivo. */
+@Composable
+private fun SeccionCopiasCompletas(vm: MigracionHabitosViewModel, libre: Boolean) {
+    val copias by vm.copiasCompletas.collectAsState()
+    var aRestaurar by remember { mutableStateOf<CopiaCompleta?>(null) }
+    val formato = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")
+
+    if (copias.isNotEmpty()) {
+        Text("Copias completas antes de importar", style = MaterialTheme.typography.titleSmall)
+        copias.forEach { copia ->
+            Text("${copia.creada.format(formato)} · tareas, hábitos y compra", fontSize = 13.sp)
+            TextButton(onClick = { aRestaurar = copia }, enabled = libre) { Text("Restaurar") }
+        }
+        HorizontalDivider()
+    }
+
+    aRestaurar?.let { copia ->
+        AlertDialog(
+            onDismissRequest = { aRestaurar = null },
+            title = { Text("¿Restaurar esta copia completa?") },
+            text = {
+                Text(
+                    "Las tareas, los hábitos y la lista de la compra quedarán como el ${copia.creada.format(formato)}. " +
+                        "Antes se guarda una copia de lo que hay. La app se reiniciará."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { aRestaurar = null; vm.restaurarCompleta(copia) }) { Text("Restaurar") }
             },
             dismissButton = { TextButton(onClick = { aRestaurar = null }) { Text("Cancelar") } }
         )

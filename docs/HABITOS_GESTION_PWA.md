@@ -419,6 +419,7 @@ Corrección al análisis: la sección 2.6 dice que cada edición borra y recrea 
 - **Qué:** las 7 tablas, en el mismo formato JSON que la copia de H3a. Se guardan las 30 últimas en la carpeta privada de la app (**se pierden al desinstalar**).
 - **Recuperar:** Gestión de hábitos → «Copia y nube» → «Copias automáticas» → «Restaurar» o «Guardar fuera».
 - Restaurar devuelve las 7 tablas a ese momento, también en la nube al sincronizar.
+- **«Importar desde archivo» (base entera):** pide confirmación y antes guarda una copia `.db` de toda la base (`backup_fecha_hora_antes-de-importar.db`). Si esa copia falla no se importa nada. Se restaura desde «Copia y nube» → «Copias completas antes de importar» o desde «Copias de Seguridad». Se conservan las 10 últimas, aparte de las 7 diarias. El archivo se lee entero y se comprueba que es SQLite antes de sustituir la base.
 
 ### 11.2 Comprobación en el móvil
 

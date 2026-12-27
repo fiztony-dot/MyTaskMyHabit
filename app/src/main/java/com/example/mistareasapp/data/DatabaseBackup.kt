@@ -8,7 +8,12 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.example.mistareasapp.core.backup.BackupAutoWorker
+import com.example.mistareasapp.core.backup.ETIQUETA_IMPORTAR
+import com.example.mistareasapp.core.backup.ResultadoImportacion
 import com.example.mistareasapp.core.backup.copiarBaseSinSobrescribir
+import com.example.mistareasapp.core.backup.copiasSobrantes
+import com.example.mistareasapp.core.backup.importarConCopia
+import com.example.mistareasapp.core.backup.sustituirBase
 import com.example.mistareasapp.data.habits.CopiasHabitos
 import com.example.mistareasapp.data.habits.MotivoCopia
 import java.io.File
@@ -76,35 +81,38 @@ object DatabaseBackup {
         }
     }
 
-    fun importDatabase(context: Context, sourceUri: Uri) {
-        try {
-            copiarHabitosAntes(context)
-            val db = AppDatabase.getDatabase(context)
-            db.close()
-            AppDatabase.resetearInstancia()
-            val dbFile: File = context.getDatabasePath(DB_NAME)
-            borrarArchivosTemporales(dbFile)
-            dbFile.delete()
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                dbFile.outputStream().use { input.copyTo(it) }
+    // Sustituye la base entera: sin una copia completa previa no se hace
+    fun importDatabase(context: Context, sourceUri: Uri): ResultadoImportacion {
+        val resultado = importarConCopia(
+            copiaPrevia = { crearBackupSeguridad(context, ETIQUETA_IMPORTAR) },
+            sustituir = {
+                copiarHabitosAntes(context)
+                AppDatabase.getDatabase(context).close()
+                AppDatabase.resetearInstancia()
+                sustituirBase(context.getDatabasePath(DB_NAME)) { context.contentResolver.openInputStream(sourceUri) }
             }
-            avisar(context, "Restauración completada. Por favor, cierra y reabre la app.", Toast.LENGTH_LONG)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error crítico en import SAF: ${e.message}")
-            avisar(context, "Error en restauración: ${e.message}", Toast.LENGTH_SHORT)
+        )
+        val texto = when (resultado) {
+            ResultadoImportacion.IMPORTADA -> "Importación completada"
+            ResultadoImportacion.SIN_COPIA -> "No se ha podido hacer la copia de seguridad: no se ha importado nada"
+            ResultadoImportacion.ERROR -> "No se ha podido importar el archivo: los datos siguen como estaban"
         }
+        if (resultado != ResultadoImportacion.IMPORTADA) Log.w(TAG, "Importación: $resultado")
+        avisar(context, texto, Toast.LENGTH_LONG)
+        return resultado
     }
 
     // ── Backup de seguridad (a carpeta propia de la app) ──────────────────────
 
-    fun crearBackupSeguridad(context: Context): File? {
+    fun crearBackupSeguridad(context: Context, etiqueta: String? = null): File? {
         return try {
             val db = AppDatabase.getDatabase(context)
             db.close()
             AppDatabase.resetearInstancia()
             val dbFile = context.getDatabasePath(DB_NAME)
             val backupDir = BackupAutoWorker.getBackupDir(context).also { it.mkdirs() }
-            val dest = copiarBaseSinSobrescribir(dbFile, backupDir)
+            val dest = copiarBaseSinSobrescribir(dbFile, backupDir, etiqueta = etiqueta)
+            if (etiqueta != null) copiasSobrantes(backupDir).forEach { it.delete() }
             Log.d(TAG, "Backup de seguridad creado: ${dest.name} (${dest.length()} bytes)")
             dest
         } catch (e: Exception) {
@@ -259,12 +267,6 @@ object DatabaseBackup {
     }
 
     // ── Helpers privados ──────────────────────────────────────────────────────
-
-    private fun borrarArchivosTemporales(dbFile: File) {
-        listOf("-wal", "-shm", "-journal").forEach { suffix ->
-            File(dbFile.path + suffix).takeIf { it.exists() }?.delete()
-        }
-    }
 
     // Devuelve los nombres de tablas de usuario en un archivo SQLite,
     // excluyendo las tablas internas del sistema y de Room.
