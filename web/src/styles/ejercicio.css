@@ -1,0 +1,47 @@
+/* Panel de Ejercicio. La base es habitos.css (tarjetas, cifras, cabecera y gráficas). */
+
+.ej-cabecera .hb-pestanas { max-width: 100%; overflow-x: auto; }
+.ej-cabecera .hb-pestanas button { white-space: nowrap; }
+
+.ej-ejemplo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-2); flex-shrink: 0; padding: 6px var(--sp-3); background: var(--pill-hoy-bg); color: var(--pill-hoy-text); font-size: var(--text-sm); }
+.ej-ejemplo .hb-boton { color: inherit; border-color: currentColor; padding: 2px 10px; }
+.ej-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+
+.ej-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 var(--sp-4); }
+.ej-dos > * { min-width: 0; }
+.ej-dos--tarjetas { gap: 0 var(--sp-2); align-items: start; }
+.ej-ancha { overflow-x: auto; }
+.ej-ancha th, .ej-ancha td { white-space: nowrap; }
+.ej-ancha th:first-child { padding-right: var(--sp-2); }
+
+.ej-tramo { stroke: none; }
+.ej-tramo--curso { opacity: 0.6; }
+.ej-en-curso { fill: none; stroke: var(--color-text-muted); stroke-dasharray: 3 2; pointer-events: none; }
+
+/* Sin contorno propio al pulsar; con teclado, el de las gráficas */
+.ej-celda:focus { outline: none; }
+.ej-celda:focus-visible { stroke: var(--color-text); stroke-width: 2; }
+
+.hb-tarjeta .ej-sesiones { list-style: none; padding: 0; margin: 0 0 var(--sp-2); }
+.ej-sesiones li { padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border-soft); }
+.ej-quien { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.ej-sesiones dl, .ej-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-2); margin: var(--sp-1) 0 0; }
+.ej-datos { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); margin-bottom: var(--sp-2); }
+.ej-sesiones dt, .ej-datos dt { font-size: var(--text-xs); color: var(--color-text-muted); }
+.ej-sesiones dd, .ej-datos dd { margin: 0; font-size: var(--text-sm); }
+@media (max-width: 479px) { .ej-sesiones dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Natación: los descansos son además más bajos, no solo de otro color */
+.ej-tramos { display: block; margin-top: var(--sp-2); }
+.ej-t-nado { fill: var(--color-primary); }
+.ej-t-parada { fill: var(--section-hoy); }
+.ej-t-otro { fill: var(--section-resto); }
+.ej-eje-tramos { display: flex; justify-content: space-between; }
+.ej-muestra { display: inline-block; width: 10px; border-radius: 2px; }
+.ej-muestra--nado { height: 12px; background: var(--color-primary); }
+.ej-muestra--parada { height: 6px; background: var(--section-hoy); }
+
+/* Móvil: las tres pestañas enteras en una línea */
+@media (max-width: 479px) {
+  .ej-cabecera .hb-pestanas button { font-size: var(--text-sm); padding: 0 var(--sp-2); }
+}

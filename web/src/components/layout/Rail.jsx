@@ -14,11 +14,12 @@ export default function Rail({ onMenuOpen }) {
 
   const isTravel = location.pathname.startsWith('/travel')
   const esHabitos = location.pathname.startsWith('/habitos')
-  const appActiva = isTravel ? 'travel' : esHabitos ? 'habitos' : 'task'
+  const esEjercicio = location.pathname.startsWith('/ejercicio')
+  const appActiva = isTravel ? 'travel' : esHabitos ? 'habitos' : esEjercicio ? 'ejercicio' : 'task'
 
   function switchApp(app) {
     try { localStorage.setItem('mtmh_app', app) } catch {}
-    navigate({ task: '/tareas', travel: '/travel', habitos: '/habitos' }[app])
+    navigate({ task: '/tareas', travel: '/travel', habitos: '/habitos', ejercicio: '/ejercicio' }[app])
   }
 
   return (
@@ -56,6 +57,17 @@ export default function Rail({ onMenuOpen }) {
         >
           <span className="material-icons" aria-hidden="true">repeat</span>
           <span className="rail-app-label">Habit</span>
+        </button>
+
+        <button
+          className={`rail-app-btn rail-app-btn--largo${appActiva === 'ejercicio' ? ' activo' : ''}`}
+          onClick={() => switchApp('ejercicio')}
+          aria-label="Ejercicio"
+          aria-current={appActiva === 'ejercicio' ? 'true' : undefined}
+          title="Ejercicio — Entrenamientos"
+        >
+          <span className="material-icons" aria-hidden="true">fitness_center</span>
+          <span className="rail-app-label">Ejercicio</span>
         </button>
       </div>
 

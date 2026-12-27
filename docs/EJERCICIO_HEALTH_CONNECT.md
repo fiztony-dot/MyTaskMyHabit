@@ -586,6 +586,41 @@ Esperado: 3 filas con `rls = true`, `politicas = 0` y las tres columnas `anon_�
 
 ---
 
+## 15. Panel en la PWA (E3)
+
+Ruta `/ejercicio`, junto a Hábitos y Travel. **Solo lectura**: no marca, edita ni etiqueta. Sustituye al esbozo de la sección 8, sin el bloque de pasos (fase posterior). Aún no se ha visto con datos reales: la nube no los tiene.
+
+Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pestañas. La pestaña y el rango van en la dirección; la actividad elegida no.
+
+| Pestaña | Qué muestra |
+|---|---|
+| Resumen | Entrenamientos, tiempo, distancia y calorías activas, con la diferencia con el periodo anterior; barras por semana o por mes de número y de minutos, apiladas por actividad; reparto por actividad; últimos entrenamientos |
+| Por ejercicio | Selector de actividad; tiempo total y medio, distancia total y media, calorías, pulso, mejor y peor semana y racha; comparativas; evolución por semana o mes; lista de sesiones. En natación: metros y ritmo por 100 m de cada sesión, tiempo activo y en pausa, tramos, descansos y el dibujo de los tramos de una sesión |
+| Mapa y tendencias | 12 meses, un día por celda, por minutos o por sesiones; últimos 30 días frente a los 90 anteriores; pulso en reposo por semana |
+
+### 15.1 Reglas de cálculo
+
+- **Actividad:** la etiqueta manual y, si no, el nombre del tipo (`Tipo N` para los no listados). El título del reloj no se usa.
+- **Ausentes:** `null` se muestra «—» y no suma como 0. La distancia y las calorías suman solo las sesiones que las traen; la distancia media, solo sesiones con distancia. El pulso medio pesa cada sesión por su duración.
+- **Calorías:** las activas (`kcalActivas`).
+- **Primer dato:** el día más antiguo con sesión o pulso en reposo. Antes no hay inactividad: no salen semanas, y en el mapa se marca aparte. En «Todo» se avisa de que el histórico empieza en la primera importación.
+- **Semanas y meses:** semana de lunes a domingo. La que está en curso se marca; la que empieza antes del rango o del primer dato es parcial. Mejor, peor y racha usan solo semanas cerradas y enteras; la semana en curso suma a la racha si ya tiene sesión y no la rompe si está vacía.
+- **Comparación del Resumen:** el rango sin hoy frente a los mismos días justo antes. Si ese periodo empieza antes del primer dato, o con «Todo», no hay comparación.
+- **Esta semana / anterior:** solo días terminados y hasta el mismo día en las dos.
+- **Tendencias:** 30 días frente a los 90 anteriores (hasta ayer), por semana; cambio a partir de un 5 % relativo; hacen falta 14 días de datos en cada tramo. No depende del rango. El pulso en reposo no se colorea como bueno o malo.
+- **Natación** (tipos 73 y 74): ritmo = `activoSeg` × 100 / `distanciaM`, solo con distancia. Tramos = segmentos 62; descansos = 39 y 44. No hay largos ni estilos.
+- **Mapa:** niveles de minutos en 30, 60 y 90; de sesiones en 2, 3 y 4. Un día sin ejercicio, gris.
+- **Color:** por actividad, repartido sobre todos los datos (no cambia al filtrar); a partir de la octava, «Otras».
+
+### 15.2 Datos y privacidad
+
+- Se pide desde 2015-01-01 **en tramos de 5 años como mucho** (límite de 13.3; resuelve el pendiente de 13.6), paginando cada tramo.
+- Los datos viven solo en la memoria de la pantalla. El service worker excluye `/api/ejercicio` de su caché (`web/src/lib/cacheApi.js`). Nada va a la consola.
+- **Datos de ejemplo:** si no hay datos o la API no responde, «Aún no hay datos de ejercicio» y «Ver con datos de ejemplo» (`?ejemplo=1`). Son inventados, se generan en el navegador con la forma del contrato y llevan un aviso fijo.
+- Código: `web/src/lib/ejercicio/`, `web/src/components/ejercicio/`, `web/src/pages/Ejercicio.jsx`. Pruebas: `web/tests/ejercicio.test.js` (`npm test`).
+
+---
+
 ## Anexo: fuentes
 
 Consultadas el 27 dic 2026, en `developer.android.com/health-and-fitness/`:

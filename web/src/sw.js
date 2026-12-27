@@ -11,6 +11,7 @@
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching'
 import { registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
+import { seGuarda } from './lib/cacheApi.js'
 
 // ── Precache ──────────────────────────────────────────────────────────────────
 // self.__WB_MANIFEST es reemplazado por vite-plugin-pwa con la lista real.
@@ -18,8 +19,9 @@ precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
 // ── Runtime caching: API del Worker (NetworkFirst, 24h) ───────────────────────
+// Menos /api/ejercicio: los datos de salud van siempre a la red y no se guardan
 registerRoute(
-  ({ url }) => url.origin === 'https://api.myafiappdomain.com',
+  ({ url }) => seGuarda(url),
   new NetworkFirst({
     cacheName: 'api-cache',
     networkTimeoutSeconds: 10,

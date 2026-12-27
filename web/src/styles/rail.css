@@ -55,6 +55,9 @@
   outline-offset: 2px;
 }
 .rail-app-btn .material-icons { font-size: 22px; }
+/* «Ejercicio» no cabe en 44 px */
+.rail-app-btn--largo { width: 54px; }
+.rail-app-btn--largo .rail-app-label { font-size: 10px; letter-spacing: 0; }
 
 .rail-app-label {
   font-size: 11px;
