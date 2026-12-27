@@ -77,7 +77,7 @@ function variacion(sesiones, sp, tiempo, antes) {
   return { texto: `${min > 0 ? '▲ +' : '▼ −'}${duracion(Math.abs(min) * 60)}`, signo: Math.sign(min) }
 }
 
-const FRENTE_A = { dia: 'frente a ayer', semana: 'frente a la semana anterior', mes: 'frente al mes anterior' }
+const FRENTE_A = { dia: 'frente al día anterior', semana: 'frente a la semana anterior', mes: 'frente al mes anterior' }
 
 /** Una barra por sesión (día), por día (semana y mes) o por mes (año), en tanto por uno de la mayor. */
 function mini(lista, p) {

@@ -141,7 +141,7 @@ test('tarjetas: variación frente al periodo anterior y subtítulo', () => {
   assert.equal(r.ayuda, 'Ordenado por tiempo · ▲▼ frente a la semana anterior. Pulsa uno para ver su evolución.')
   assert.equal(r.deportes[0].titulo, `${r.deportes[0].parte} % del tiempo total del periodo · variación frente a la semana anterior`)
   assert.match(m.resumen(semanas, mes, HOY).ayuda, /▲▼ frente al mes anterior\./)
-  assert.match(m.resumen(semanas, per.periodo('dia', 0, HOY), HOY).ayuda, /▲▼ frente a ayer\./)
+  assert.match(m.resumen(semanas, per.periodo('dia', 0, HOY), HOY).ayuda, /▲▼ frente al día anterior\./)
   assert.equal(m.resumen(semanas, per.periodo('anio', 0, HOY), HOY).ayuda, 'Ordenado por tiempo. Pulsa uno para ver su evolución.')
 })
 
