@@ -40,7 +40,7 @@ if (localPropertiesFile.exists()) {
 
 android {
     namespace = "com.example.mistareasapp"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.mistareasapp"
