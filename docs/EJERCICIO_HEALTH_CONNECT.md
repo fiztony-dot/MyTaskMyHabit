@@ -2,7 +2,7 @@
 
 Estado: **solo análisis** (27 dic 2026). No se ha cambiado código, SQL, Worker, móvil, emulador ni datos. Los ejemplos son inventados.
 
-Camino de los datos: reloj → Zepp → Health Connect → MyTaskMyHabit (Android) → Room → Supabase → PWA. Como en hábitos, **Android es el único que lee y escribe; la PWA solo muestra**. Sueño y marcado automático de hábitos quedan fuera.
+Camino de los datos: reloj → Zepp → Health Connect → MyTaskMyHabit (Android) → Room → Supabase → PWA. Como en hábitos, **Android es el único que lee y escribe; la PWA solo muestra**. Sueño y marcado automático de hábitos quedan fuera. Las decisiones del usuario están en la sección 12.
 
 Cómo leer las afirmaciones:
 
@@ -15,7 +15,7 @@ Cómo leer las afirmaciones:
 
 ## Resumen y recomendación
 
-1. Es viable sin tocar las tablas de hábitos ni de tareas: tablas nuevas, cola propia y endpoints propios.
+1. Es viable sin tocar `tareas_db` (hábitos y tareas): **base nueva `salud_db`**, cola propia y endpoints propios.
 2. **Obliga a subir `compileSdk` de 35 a 36**: la librería estable lo exige ([doc], [repo]).
 3. A diferencia de H3b, **la nube nunca borra por ausencia**. Health Connect no garantiza el histórico (tras reinstalar solo se leen unos 30 días), así que que algo falte en Room no significa que se haya borrado. Solo se borra ante un aviso de borrado de Health Connect.
 4. Antes de construir E1 hay que mirar varias cosas en el móvil (sección 2.3). La más dudosa es la **frecuencia cardíaca en reposo**: no está entre los datos que se han visto llegar de Zepp.
@@ -71,8 +71,8 @@ Todos empiezan por `android.permission.health.` [doc].
 | `READ_ACTIVE_CALORIES_BURNED`, `READ_TOTAL_CALORIES_BURNED` | Calorías | Sí |
 | `READ_HEART_RATE` | Frecuencia media y máxima | Sí |
 | `READ_RESTING_HEART_RATE` | Reposo | Sí, si la comprobación 5 de 2.3 da datos |
-| `READ_HEALTH_DATA_IN_BACKGROUND` | Leer con la app cerrada | Sí, opcional: sin él se lee al abrir |
-| `READ_HEALTH_DATA_HISTORY` | Leer más allá de los 30 días | Sí, opcional |
+| `READ_HEALTH_DATA_IN_BACKGROUND` | Leer con la app cerrada | Sí, **opcional**: sin él se lee al abrir |
+| `READ_HEALTH_DATA_HISTORY` | Leer más allá de los 30 días | Sí, **opcional**: sin él se importan 30 días |
 
 No se piden velocidad, desnivel ni rutas (`READ_EXERCISE_ROUTE`): no se usan.
 
@@ -105,7 +105,7 @@ La documentación consultada **no dice expresamente** que una app instalada dire
 ### 2.2 Supuesto, sin comprobar
 
 - Que la natación traiga distancia en metros y frecuencia cardíaca en el mismo intervalo.
-- Qué tipo llega para fuerza, caminata y el resto de actividades.
+- Qué tipo llega para fuerza, caminata, senderismo, running, pádel y spinning.
 - Que Zepp escriba frecuencia cardíaca en reposo.
 - Qué hace Zepp al resincronizar: actualizar la misma sesión, o borrar y crear otra.
 - Cuánto tarda un entrenamiento en aparecer y si exige abrir Zepp.
@@ -121,7 +121,7 @@ En Health Connect → «Datos y acceso» (los nombres de menú pueden variar seg
 | 1 | Actividad → Distancia, el día de la natación | ¿Hay entradas de Zepp entre el inicio y el fin? ¿Suman los metros que muestra Zepp? |
 | 2 | Constantes vitales → Frecuencia cardíaca, mismo intervalo | ¿Hay muestras durante la natación? ¿Cada cuánto? |
 | 3 | Actividad → Ejercicio, tras una sesión de fuerza | Nombre del tipo y si trae segmentos |
-| 4 | Lo mismo tras una caminata y tras cada otra actividad habitual | Nombre del tipo («Otro» también es un resultado) |
+| 4 | Lo mismo tras una caminata, un senderismo y una carrera | Nombre del tipo («Otro» también es un resultado) |
 | 5 | Constantes vitales → Frecuencia cardíaca en reposo | ¿Hay un valor por día con origen Zepp? |
 | 6 | Un entrenamiento largo (más de 1 h) | ¿Sale como una sola sesión o partido? ¿Calorías y distancia completas? |
 | 7 | Abrir la natación y revisar sus segmentos | ¿Cubren toda la sesión? ¿Las pausas coinciden con los descansos? |
@@ -130,6 +130,21 @@ En Health Connect → «Datos y acceso» (los nombres de menú pueden variar seg
 | 10 | Borrar o editar un entrenamiento de prueba en Zepp y sincronizar | ¿Cambia o desaparece en Health Connect? |
 | 11 | Tras entrenar, sin abrir Zepp | ¿Aparece solo? ¿Cuánto tarda? |
 | 12 | Ajustes del teléfono | Versión de Android y marca |
+| 13 | Actividad → Ejercicio, tras un partido de pádel | ¿Llega como tenis, como «Otro» o como otra cosa? ¿Trae título? |
+| 14 | Lo mismo tras una sesión de spinning | ¿Llega como ciclismo en bicicleta estática, como ciclismo o como «Otro»? |
+
+Tipos que se esperan:
+
+| Actividad | Constante de Health Connect [doc] | Lo que envíe Zepp |
+|---|---|---|
+| Natación en piscina | 74 | Visto [móvil] |
+| Fuerza | 70 (o 81, halterofilia) | [supuesto] |
+| Caminata / senderismo | 79 / 37 | [supuesto] |
+| Running | 56 (o 57, en cinta) | [supuesto] |
+| Pádel | **No existe constante de pádel.** Puede llegar como tenis (76) u «Otro» (0) | [supuesto] |
+| Spinning | Bicicleta estática (9); quizá ciclismo (8) | [supuesto] |
+
+La app mostrará 9 como «Spinning» y, si la comprobación 13 confirma que Zepp envía el pádel como tenis, 76 como «Pádel». Si llega como «Otro» solo se podrá distinguir si trae título.
 
 ---
 
@@ -138,7 +153,7 @@ En Health Connect → «Datos y acceso» (los nombres de menú pueden variar seg
 ### 3.1 Pasos con varias fuentes
 
 - Usar `aggregateGroupByPeriod` por días sobre `StepsRecord.COUNT_TOTAL`. **Nunca sumar registros sueltos**: móvil y reloj contarían dos veces.
-- Health Connect elimina solapamientos solo en actividad y sueño, según la prioridad de apps que elige el usuario; la app no puede cambiarla [doc]. Hay que poner Zepp primero (comprobación 9).
+- Health Connect elimina solapamientos solo en actividad y sueño, según la prioridad de apps que elige el usuario; la app no puede cambiarla [doc]. **Decidido:** pasos agregados con Zepp como prioridad. El usuario pone Zepp el primero (comprobación 9); no se filtra por origen, para contar también los pasos del móvil cuando no se lleva el reloj.
 - No filtrar por el origen `android` para los pasos del móvil: desde junio de 2026 llegan con un nombre sintético por dispositivo [doc]. El agregado sin filtro no depende de ello.
 - Un día sin datos no devuelve grupo [doc]: es «sin datos», no cero pasos.
 
@@ -153,7 +168,7 @@ En Health Connect → «Datos y acceso» (los nombres de menú pueden variar seg
 
 **Clave de una sesión: `(origen, inicio)`**, no el `id`. Así una sesión que Zepp borre y vuelva a escribir, o que llegue con otro id en un móvil nuevo, no se duplica. El `id` queda como columna indexada. Límite: si cambia la hora de inicio es otra sesión, y la antigua solo se va con su aviso de borrado.
 
-Si dos apps registran el mismo entrenamiento habrá dos sesiones. Propuesta: importar solo las del origen elegido (por defecto Zepp).
+**Decidido:** solo se importan las sesiones de Zepp (filtro por su nombre de paquete).
 
 ### 3.3 Lectura incremental
 
@@ -176,7 +191,7 @@ El token caduca si no se usa en unos 30 días y se detecta con `changesTokenExpi
 
 ### 3.5 Primera importación
 
-1. Pedir permisos, incluido el de historial.
+1. Pedir permisos, incluido el de historial (opcional).
 2. Leer hacia atrás por bloques de un mes, paginando (`pageToken`; 1.000 por página por defecto [doc]). Sin historial, desde hoy menos 30 días.
 3. Hay cuotas de lectura, más estrictas en segundo plano [doc]: hacer la primera importación con la app abierta, guardando el avance por bloque para reanudar.
 4. Mostrar «datos desde el …». Cuánto conserva Health Connect y desde cuándo ha escrito Zepp es [supuesto]; si Zepp tiene más histórico, traerlo queda fuera.
@@ -185,7 +200,11 @@ El token caduca si no se usa en unos 30 días y se detecta con `changesTokenExpi
 
 ## 4. Modelo de datos en Room (propuesta)
 
-Migración **33 → 34**: solo `CREATE TABLE` y `CREATE INDEX`. No toca ninguna tabla actual. Debe probarse sobre una copia real de la base.
+**Base nueva `salud_db`, en su versión 1**, con su propia clase de Room. No hay migración: `tareas_db` sigue en la versión 33 y no se toca. Consecuencias:
+
+- El detector de H3b no se despierta al importar ejercicio.
+- Restaurar o importar hábitos no hace retroceder el ejercicio.
+- No hay claves ni consultas que crucen las dos bases.
 
 | Tabla | Clave primaria | Columnas | Índices |
 |---|---|---|---|
@@ -199,8 +218,8 @@ Migración **33 → 34**: solo `CREATE TABLE` y `CREATE INDEX`. No toca ninguna 
 - `fecha` se calcula con el desfase de la propia sesión, así un viaje no cambia el día.
 - Borrado lógico (`eliminadoMs`): permite propagarlo a la nube de forma explícita.
 - Al actualizar una sesión se sustituyen todos sus segmentos en la misma transacción. Usar `UPDATE`/`INSERT`, **no `REPLACE`** (lección de H8).
-- El token de cambios y el estado de la lectura van fuera de Room (DataStore), como en H3b: restaurar una copia de la base no debe traer un token antiguo.
-- H7 propone órdenes con ids negativos, sin migración; si cambiara a una opción con migración, hay que coordinar el número de versión.
+- El token de cambios y el estado de la lectura van fuera de la base (DataStore), como en H3b: restaurar una copia de `salud_db` no debe traer un token antiguo.
+- `objetivo` guarda el objetivo de pasos vigente ese día: **7.000** por defecto, editable. Cambiarlo no modifica días pasados. Los días de la primera importación toman el valor vigente al importar.
 
 Ejemplo inventado: sesión tipo 74, 20:00–20:30, 900 m, pulso medio 120, segmentos `62 · 39 · 62`.
 
@@ -248,8 +267,16 @@ Lectura: al abrir «Ejercicio», con un botón «Actualizar» y, con permiso de 
 | Zepp deja de escribir | La pantalla muestra la fecha del último dato; aviso si pasan varios días |
 | Zepp reescribe una sesión con el mismo inicio | Actualiza la fila; no duplica |
 | Zepp borra y crea otra con distinto inicio | El aviso de borrado marca la antigua; la nueva entra como alta |
-| App reinstalada o móvil nuevo | Room vacío; la nube conserva todo y la PWA lo sigue mostrando. Android solo vuelve a ver lo que Health Connect permita. No hay descarga en estas fases |
-| Restaurar o importar la base entera | Las tablas de ejercicio vuelven a ese momento. Borrar el token y releer. Lo que solo esté en la nube no se toca |
+| App reinstalada o móvil nuevo | La copia automática no trae `salud_db`: empieza vacía. La nube conserva todo y la PWA lo sigue mostrando, pero Android no puede recuperarlo en estas fases (6.1) |
+| Restaurar o importar hábitos o `tareas_db` | El ejercicio no cambia |
+| Restaurar una copia manual de `salud_db` | Vuelve a ese momento. Borrar el token y la cola, y releer. Lo que solo esté en la nube no se toca |
+
+### 6.1 El hueco de la reinstalación
+
+- La nube conserva el histórico completo, pero Android solo vuelve a ver lo que Health Connect permita: desde 30 días antes de la nueva concesión, o más con el permiso de historial y hasta donde Health Connect conserve.
+- Lo anterior se ve en la PWA y **no en Android**. No se pierde ni se borra, porque la ausencia nunca borra.
+- Hasta que exista el envío a la nube (E2b) no hay nube que lo conserve: al desinstalar, lo que Health Connect ya no entregue solo estará en una copia manual.
+- **Propuesta para más adelante (E4): descarga desde la nube.** Android rellenaría `salud_db` con las sesiones y los días que no tenga, usando los `GET` de la sección 5. Solo añade filas que falten (clave `(origen, inicio)` o fecha), nunca pisa lo leído de Health Connect, no baja filas con `eliminado_en` y no las vuelve a encolar.
 
 ---
 
@@ -258,7 +285,7 @@ Lectura: al abrir «Ejercicio», con un botón «Actualizar» y, con permiso de 
 Pantalla «Ejercicio»:
 
 - Lista de los últimos 30 entrenamientos: tipo, fecha, duración, distancia, calorías y pulso medio.
-- Pasos de hoy y objetivo diario editable.
+- Pasos de hoy y objetivo diario (7.000 por defecto, editable).
 - Estado: última lectura, «datos desde», pendientes de subir y errores sin datos personales.
 - Botones «Conceder permisos», «Actualizar» y «Abrir Health Connect».
 - Actividad que explica qué se lee y para qué.
@@ -315,14 +342,15 @@ Alternativa sin riesgo para más adelante: que la PWA **muestre juntos** el háb
 | Dónde | Qué hay | Quién puede leerlo |
 |---|---|---|
 | Health Connect | Los originales | Apps con permiso |
-| Room y cola en el móvil | Resúmenes y segmentos | La app (y sus copias) |
+| `salud_db` y cola en el móvil | Resúmenes y segmentos | La app y quien tenga una copia manual |
 | Supabase | Lo mismo, con borrado lógico | El Worker con `service_role`; quien administre el proyecto |
 | PWA | Lo que descarga | Quien tenga la sesión |
 
 Puntos a resolver:
 
-- **Copia automática de Android:** `allowBackup="true"` y reglas de ejemplo sin exclusiones [repo]: la base probablemente se copia a Google Drive [supuesto], y con ella los datos de salud.
-- **Copias de la app:** la copia completa y la exportación de la base incluirán las tablas de ejercicio [repo]. Son ficheros sin cifrar.
+- **Copia automática de Android: excluida.** `allowBackup="true"` y las reglas actuales no excluyen nada [repo]. E1b debe excluir `salud_db` y sus ficheros auxiliares, `ejercicio_sincro.json` y el DataStore de ejercicio en `backup_rules.xml` (Android 11 o anterior) y en `data_extraction_rules.xml` (12+), tanto en `cloud-backup` como en `device-transfer`. Excluir también el traspaso entre móviles es la opción prudente; se puede revertir.
+- **Copia manual: incluye `salud_db`, sin cifrar.** Antes de guardarla, avisar: «Contiene datos de salud y no va cifrada». Hoy «Guardar fuera» guarda solo un JSON de las 7 tablas de hábitos, y la base entera sale por «Copias de Seguridad» → «Exportar a archivo», que solo copia `tareas_db` [repo]. E1b debe hacer que ambas guarden además `salud_db` como **fichero aparte**, sin cambiar los formatos actuales, y permitir restaurarlo.
+- **Copias internas:** las automáticas de hábitos y las diarias de `tareas_db` no incluyen ejercicio.
 - **Caché de la PWA:** el service worker guarda las respuestas de la API (`web/src/sw.js`) [repo]. Excluir `/api/ejercicio` de esa caché.
 - **Token:** dura 365 días y es igual en Android y PWA; quien lo tenga lee y escribe.
 - **Cierre de cuenta:** no he encontrado ninguna función para cerrarla. Borrando a mano la fila de `usuarios` caen en cascada las tablas de ejercicio; los datos del móvil, Health Connect, las copias exportadas y las copias de Supabase se borran aparte.
@@ -338,35 +366,38 @@ Puntos a resolver:
 |---|---|---|---|
 | Previa | Comprobaciones de 2.3 | Ninguno | Tabla rellenada |
 | **E1a** Prueba de acceso | `compileSdk 36`, librería, actividad de permisos, leer y mostrar recuentos | Medio (compilación; permisos fuera de Play) | La app actual sigue igual y Health Connect concede los permisos en el móvil real |
-| **E1b** Android | Room 34, importador, pantalla mínima. Sin nube | Medio (migración sobre datos reales) | Actualiza sin perder hábitos ni tareas; repetir la importación no cambia recuentos; cifras iguales a Zepp en una muestra |
+| **E1b** Android | Base nueva `salud_db` (versión 1), importador, pantalla mínima, exclusión de la copia automática y copia manual con aviso. Sin nube | Medio (copias; `tareas_db` no cambia) | Actualiza sin tocar hábitos ni tareas; repetir la importación no cambia recuentos; cifras iguales a Zepp en una muestra; la copia manual se restaura; la automática no contiene datos de salud |
 | **E2a** Worker y SQL | `014_ejercicio.sql` y endpoints, sin clientes | Bajo | Pruebas de Node; repetir un lote no duplica; `anon` sin acceso |
 | **E2b** Envío Android | Cola, workers y reconciliación | Medio | Sin red se sube después; revocar permisos no borra nada |
 | **E3** PWA | Panel de la sección 8 | Bajo | Cifras iguales a Android en una muestra; caché excluida |
+| **E4** Descarga desde la nube (más adelante) | Rellenar `salud_db` tras reinstalar o cambiar de móvil (6.1) | Medio | No pisa ni duplica; no resucita borrados; no reencola |
 
-**Orden:** Previa → E1a → E1b → E2a → E2b → E3. E1a puede adelantarse y empezar a acumular datos pronto. E2a puede ir en paralelo con E1b, y E3 con datos inventados en paralelo con E2b.
+**Orden:** Previa → E1a → E1b → E2a → E2b → E3; E4 más adelante. E1a puede adelantarse y empezar a acumular datos pronto. E2a puede ir en paralelo con E1b, y E3 con datos inventados en paralelo con E2b.
 
 **Convivencia con la gestión de hábitos desde la PWA (H7/H8):**
 
-- **Ficheros compartidos:** `AppDatabase.kt`, `AndroidManifest.xml`, la navegación (`MiApp.kt`), `task-worker/src/index.js` y las rutas de la PWA. Un solo agente en Android a la vez.
+- **Ficheros compartidos:** `AndroidManifest.xml`, la navegación (`MiApp.kt`), las reglas de copia, las pantallas de copias, `task-worker/src/index.js` y las rutas de la PWA. Un solo agente en Android a la vez.
 - Al redactar esto había cambios de notificaciones de tareas sin commitear en `AndroidManifest.xml`, `MainActivity.kt` y `MiApp.kt`: cerrarlos antes de E1.
-- **Detector de H3b:** vigila todo `tareas_db`, así que cada importación lo despertará. Releerá las 7 tablas, no encontrará cambios y no encolará nada: cuesta algo de batería. Importar en **una transacción por lote** reduce los despertares. No añadir las tablas de ejercicio a su mapeo.
-- **Números de SQL y de Room:** reservar `014` y la versión 34, o renumerar si H7 llega antes.
-- **Copias de H8:** las de hábitos (JSON de 7 tablas) no cambian. Las de la base entera incluirán ejercicio; una copia de la versión 34 no se podrá abrir con una app anterior.
+- **Detector de H3b:** vigila solo `tareas_db`, así que el ejercicio en `salud_db` no lo despierta.
+- **Número de SQL:** reservar `014`, o renumerar si H7 llega antes. La versión de `tareas_db` queda libre para H7.
+- **Copias de H8:** el JSON de 7 tablas y el `.db` de `tareas_db` no cambian de formato; `salud_db` va en su propio fichero. Partir del código de copias ya commiteado (incluye la comprobación del archivo antes de importar).
 
 ---
 
-## 12. Preguntas para el usuario
+## 12. Decisiones
 
-| # | Pregunta | Recomendación |
+Tomadas por el usuario el 27 dic 2026.
+
+| # | Tema | Decisión |
 |---|---|---|
-| 1 | ¿Tablas en `tareas_db` (versión 34) o en una base aparte `salud_db`? | **Base aparte**: no despierta el detector de hábitos, se puede excluir de la copia de Android, restaurar hábitos no retrocede el ejercicio y no hay migración sobre el histórico. El modelo de la sección 4 sirve igual (sería su versión 1). Si prefieres una sola base, versión 34 como está descrito |
-| 2 | ¿Pedimos historial y segundo plano? | Sí, los dos, y que la app funcione sin ellos |
-| 3 | ¿Excluimos los datos de salud de la copia automática de Android? | Sí. Con base aparte no afecta a hábitos ni tareas; la nube ya es la copia |
-| 4 | ¿Solo sesiones de Zepp o de cualquier app? | Solo Zepp al principio; los pasos, agregados con Zepp como prioridad |
-| 5 | ¿Objetivo de pasos? | Uno fijo editable en Android, guardado con cada día para no reinterpretar el pasado. El valor lo eliges tú |
-| 6 | ¿Subimos la frecuencia en reposo si Zepp no la escribe? | No calcularla por nuestra cuenta; dejarla fuera hasta que haya datos |
-| 7 | ¿Guardamos muestras de pulso para dibujar la curva de cada sesión? | No: solo media y máxima |
-| 8 | ¿Qué otras actividades haces, además de natación, fuerza y caminata? | Para darles nombre e icono; las demás se muestran como «Otro» |
+| 1 | Base de datos | Base aparte `salud_db`, versión 1. La copia manual («Guardar fuera») la incluye, con aviso de que no va cifrada; la copia automática de Android, no |
+| 2 | Historial y segundo plano | Sí, los dos opcionales; la app funciona sin ellos |
+| 3 | Copia automática de Android | Excluir los datos de salud |
+| 4 | Origen | Solo sesiones de Zepp; pasos agregados con Zepp como prioridad |
+| 5 | Objetivo de pasos | 7.000 al día, editable, guardado con cada día |
+| 6 | Frecuencia en reposo | No calcularla si Zepp no la escribe |
+| 7 | Muestras de pulso | No se guardan: solo media y máxima |
+| 8 | Actividades habituales | Natación, fuerza, caminata, senderismo, running, pádel y spinning (tipos en 2.3) |
 
 ---
 
