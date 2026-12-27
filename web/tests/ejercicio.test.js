@@ -3,9 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as e from '../src/lib/ejercicio/calculo.js'
-import { escalaAjustada, etiquetasEje, trozosLinea } from '../src/lib/ejercicio/ejes.js'
+import { escalaAjustada, etiquetasEje, topeBarras, trozosLinea } from '../src/lib/ejercicio/ejes.js'
 import * as fm from '../src/lib/ejercicio/formato.js'
 import { descargar, tramos } from '../src/lib/ejercicio/carga.js'
+import * as v from '../src/lib/ejercicio/vista.js'
 import { apiDeEjemplo, datosDeEjemplo } from '../src/lib/ejercicio/ejemplo.js'
 import { seGuarda } from '../src/lib/cacheApi.js'
 
@@ -249,4 +250,103 @@ test('«Ver más»: 8 y luego 8 más, sobre lo ya cargado, sin peticiones nuevas
   // El componente no tiene por dónde pedir nada: no importa la API, la carga ni el hook
   const fuente = readFileSync(new URL('../src/components/ejercicio/Sesiones.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(fuente, /from '[^']*(api\/|hooks\/|carga)|fetch\(/)
+})
+
+// ── E3c ─────────────────────────────────────────────────────────────────────
+
+test('el rango inicial de Ejercicio es 90 días', () => {
+  assert.equal(v.leerRango(new URLSearchParams()), '90d')
+  assert.equal(v.leerRango(new URLSearchParams('rango=todo')), 'todo')
+  assert.equal(v.leerRango(new URLSearchParams('rango=x')), '90d')
+})
+
+test('el detalle cambia con el rango', () => {
+  assert.deepEqual(['30d', '90d', '12m', 'todo'].map(v.agrupacionDetalle), ['sesion', 'semana', 'mes', 'mes'])
+  assert.deepEqual(['30d', '90d', '12m', 'todo'].map(v.agrupacionResumen), ['semana', 'semana', 'mes', 'mes'])
+})
+
+test('agrupar por sesión, por semana y por mes', () => {
+  const lista = [s('2026-12-10', { distanciaM: 500 }), s('2026-12-10'), s('2026-12-22'), s('2026-09-01')]
+  const porSesion = v.datosEvolucion(lista, 'sesion', '2026-12-01', HOY)
+  assert.deepEqual(porSesion.map((d) => [d.sesion.fecha, d.distanciaM, d.elegible]), [['2026-12-10', 500, true], ['2026-12-10', null, true], ['2026-12-22', null, true]])
+  assert.equal(new Set(porSesion.map((d) => d.clave)).size, 3)
+  const porSemana = v.datosEvolucion(lista, 'semana', '2026-12-07', HOY)
+  assert.deepEqual(porSemana.map((d) => [d.clave, d.sesiones, d.elegible, d.enCurso]), [['2026-12-07', 2, true, false], ['2026-12-14', 0, true, false], ['2026-12-21', 1, false, true]])
+  const porMes = v.datosEvolucion(lista, 'mes', '2026-11-01', HOY)
+  assert.deepEqual(porMes.map((d) => [d.clave, d.sesiones, d.elegible]), [['2026-11-01', 0, true], ['2026-12-01', 3, false]])
+})
+
+test('mejor barra: empates, un solo dato, huecos, ceros y periodo en curso', () => {
+  const d = (valor, elegible = true) => ({ valor, elegible })
+  const r = v.mejores([d(3), d(5), d(null), d(5), d(9, false)])
+  assert.deepEqual([[...r.indices], r.rotulo], [[1, 3], 3])
+  const uno = v.mejores([d(4)])
+  assert.deepEqual([[...uno.indices], uno.rotulo], [[0], 0])
+  for (const nada of [[], [d(0), d(null)], [d(7, false)]]) assert.equal(v.mejores(nada).rotulo, null)
+})
+
+test('hasta 24 barras caben sin desplazamiento', () => {
+  assert.ok(v.pasoBarra(250, 24) * 24 <= 250)
+  assert.equal(v.pasoBarra(250, 40), 12)
+  assert.equal(v.pasoBarra(1000, 3), 48)
+})
+
+test('ritmo: eje ajustado al rango real, con huecos en las sesiones sin distancia', () => {
+  const ritmos = [182, null, 195, 188, null]
+  const eje = escalaAjustada(ritmos)
+  assert.ok(eje.min > 150 && eje.min < 182 && eje.max > 195 && eje.max < 230)
+  assert.deepEqual(trozosLinea(ritmos), [[0], [2, 3]])
+})
+
+test('comparativas compactas: flechas con porcentaje', () => {
+  const t = (sesiones, duracionSeg, distanciaM) => ({ sesiones, duracionSeg, distanciaM })
+  const r = v.diferencias(t(3, 900, null), t(2, 1000, null))
+  assert.deepEqual(r.map(([n2, c]) => [n2, v.flecha(c)]), [['Sesiones', '▲ 50 %'], ['Tiempo', '▼ 10 %']])
+  assert.equal(v.flecha(e.cambio(2, 0)), '▲ (antes 0)')
+  assert.equal(v.flecha(e.cambio(102, 100)), '= 2 %')
+  assert.equal(v.flecha(e.cambio(null, 100)), '—')
+})
+
+test('comparación con la media de la actividad', () => {
+  const nado = (fecha, extra) => s(fecha, { tipo: 74, ...extra })
+  const x = nado('2026-12-01', { duracionSeg: 3600, distanciaM: 1500, activoSeg: 1800, fcMedia: 130 })
+  const lista = [x, nado('2026-12-02', { duracionSeg: 1800, distanciaM: 500, activoSeg: 900, fcMedia: 120 }), nado('2026-12-03', { duracionSeg: 1800 })]
+  const r = v.comparaConMedia(x, lista)
+  assert.deepEqual(r.map((f) => [f.texto, f.valor, Math.round(f.media), v.flecha(f.cambio)]), [
+    ['Duración', 3600, 2400, '▲ 50 %'], ['Distancia', 1500, 1000, '▲ 50 %'], ['Ritmo /100 m', 120, 135, '▼ 11 %'], ['Pulso medio', 130, 127, '= 2 %'],
+  ])
+  const fuerza = v.comparaConMedia(s(HOY), [s(HOY)])
+  assert.deepEqual(fuerza.map((f) => [f.texto, v.flecha(f.cambio)]), [['Duración', '= 0 %'], ['Distancia', '—'], ['Pulso medio', '—']])
+})
+
+test('anterior y siguiente de la misma actividad, con la primera y la última', () => {
+  const a = s('2026-10-01'), otra = s('2026-10-05', { tipo: 74 }), b = s('2026-11-01'), c = s('2026-12-01')
+  const lista = [c, otra, a, b]
+  assert.deepEqual(v.vecinas(lista, a), { anterior: null, siguiente: b })
+  assert.deepEqual(v.vecinas(lista, b), { anterior: a, siguiente: c })
+  assert.deepEqual(v.vecinas(lista, c), { anterior: b, siguiente: null })
+  assert.deepEqual(v.vecinas(lista, otra), { anterior: null, siguiente: null })
+})
+
+test('la dirección de una sesión no lleva datos: van en el estado del historial', () => {
+  const x = s('2026-12-20', { tipo: 0, etiqueta: 'Pádel' })
+  const d = v.destinoSesion(x, '?pestana=actividad&rango=30d', 'm1')
+  assert.equal(d.ruta, '/ejercicio/sesion')
+  assert.doesNotMatch(d.ruta, /[?#]|\d|pádel/i)
+  assert.deepEqual(d.state, { sesion: { origen: 'x', inicio: x.inicio }, busqueda: '?pestana=actividad&rango=30d', montaje: 'm1' })
+  assert.equal(v.buscarSesion([s(HOY), x], d.state.sesion), x)
+  assert.equal(v.buscarSesion([x], undefined), null)
+  // El service worker solo guarda respuestas de la API: la pantalla de sesión, no
+  assert.equal(seGuarda(new URL(d.ruta, 'https://app.test')), false)
+  const sw = readFileSync(new URL('../src/sw.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(sw, /NavigationRoute|request\.mode/)
+})
+
+test('hora local de la sesión', () => {
+  assert.equal(v.horaLocal({ inicio: '2026-06-01T17:30:00Z', desfaseSeg: 7200 }), '19:30')
+  assert.equal(v.horaLocal({ inicio: '2026-06-01T17:30:00Z', desfaseSeg: null }), null)
+})
+
+test('tope del eje de barras: redondo, y los enteros pequeños tal cual', () => {
+  assert.deepEqual([1, 3, 109, 173, 1175, 2900].map(topeBarras), [1, 3, 150, 200, 1500, 3000])
 })

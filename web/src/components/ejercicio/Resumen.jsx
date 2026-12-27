@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { comparativaAnterior, enRango, nombreActividad, periodos, porActividad, totales, ventana } from '../../lib/ejercicio/calculo'
 import { calorias, conSigno, diaCorto, distancia, duracion, nombrePeriodo, numero, SIN } from '../../lib/ejercicio/formato'
+import { agrupacionResumen } from '../../lib/ejercicio/vista'
 import Cifra from '../habitos/Cifra'
 import BarrasApiladas from './BarrasApiladas'
 import Sesiones from './Sesiones'
@@ -11,8 +12,11 @@ const minutos = (n) => `${numero(n)} min`
 const diferencia = (actual, anterior, formato) => (actual == null || anterior == null
   ? SIN : conSigno(actual - anterior, formato))
 
-export default function Resumen({ sesiones, hoy, primera, rango, colores }) {
-  const [tipo, setTipo] = useState('semana')
+export default function Resumen({ sesiones, hoy, primera, rango, colores, onAbrir }) {
+  // La elección a mano vale para el rango en que se hizo; en otro, manda el suyo
+  const [manual, setManual] = useState(null)
+  const tipo = manual?.rango === rango ? manual.tipo : agrupacionResumen(rango)
+  const setTipo = (t) => setManual({ rango, tipo: t })
   const { desde } = ventana(rango, hoy, primera)
   const lista = useMemo(() => enRango(sesiones, desde, hoy), [sesiones, desde, hoy])
   const t = totales(lista)
@@ -98,7 +102,7 @@ export default function Resumen({ sesiones, hoy, primera, rango, colores }) {
         </section>
         <section className="hb-tarjeta">
           <h3>Últimos entrenamientos</h3>
-          <Sesiones key={rango} lista={lista} colores={colores} conActividad inicial={8} mas={8} />
+          <Sesiones key={rango} lista={lista} colores={colores} conActividad inicial={8} mas={8} onAbrir={onAbrir} />
         </section>
       </div>
     </>

@@ -590,13 +590,29 @@ Esperado: 3 filas con `rls = true`, `politicas = 0` y las tres columnas `anon_�
 
 Ruta `/ejercicio`, junto a Hábitos y Travel. **Solo lectura**: no marca, edita ni etiqueta. Sustituye al esbozo de la sección 8, sin el bloque de pasos (fase posterior). Aún no se ha visto con datos reales: la nube no los tiene.
 
-Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pestañas. La pestaña y el rango van en la dirección; la actividad elegida no.
+Rangos 30 días / 90 días (el inicial) / 12 meses / Todo, botón de actualizar y tres pestañas. La pestaña y el rango van en la dirección; la actividad elegida y la sesión abierta no.
 
 | Pestaña | Qué muestra |
 |---|---|
-| Resumen | Entrenamientos, tiempo, distancia y calorías activas, con la diferencia con el periodo anterior; barras por semana o por mes de número y de minutos, apiladas por actividad; reparto por actividad; los 8 últimos entrenamientos y «Ver más» (de 8 en 8, sin pedir nada) |
-| Por ejercicio | Selector de actividad; tiempo total y medio, distancia total y media, calorías, pulso, mejor y peor semana y racha; comparativas; evolución por semana o mes; lista de sesiones. En natación: metros y ritmo por 100 m de cada sesión, tiempo activo y en pausa, tramos, descansos y el dibujo de los tramos de una sesión |
+| Resumen | Entrenamientos, tiempo, distancia y calorías activas, con la diferencia con el periodo anterior; barras por semana (30 y 90 días) o por mes (12 meses y Todo) de número y de minutos, apiladas por actividad, con selector para cambiarlo; reparto por actividad; los 8 últimos entrenamientos y «Ver más» (de 8 en 8, sin pedir nada) |
+| Por ejercicio | En este orden: selector de actividad; cuatro cifras grandes (sesiones, tiempo total, distancia total si la hay, mejor semana) y el resto en una fila pequeña; en natación, ritmo por 100 m y metros de cada sesión; «Evolución»; comparativas en una franja con ▲▼ y «Ver detalle»; lista de sesiones |
 | Mapa y tendencias | 12 meses, un día por celda, por minutos o por sesiones; últimos 30 días frente a los 90 anteriores; pulso en reposo por semana. El mapa son siempre los últimos 12 meses y lo dice |
+
+**Detalle según el rango** («Evolución», con «Agrupar: Sesión · Semana · Mes» para cambiarlo; la elección vale para ese rango):
+
+| Rango | Agrupación | Gráficas |
+|---|---|---|
+| 30 días | Una barra por sesión, con su fecha | Minutos y distancia por sesión |
+| 90 días | Semanas | Sesiones, minutos y distancia |
+| 12 meses y Todo | Meses | Sesiones, minutos y distancia |
+
+El pulso medio por semana ya no se grafica: queda como cifra secundaria y en cada sesión.
+
+**Pantalla de una sesión** (`/ejercicio/sesion`). Se abre desde la lista de sesiones, los últimos entrenamientos, las barras por sesión y los puntos de ritmo (también con teclado). Muestra actividad, fecha y hora local, duración, tiempo activo, distancia, calorías activas y totales y pulso medio y máximo («—» si faltan); en natación, ritmo, tramos, descansos, pausa, el dibujo de los tramos y su tabla; la comparación con la media de la misma actividad en el rango (incluida la propia sesión si cae dentro); y «Sesión anterior» y «Sesión siguiente» de la misma actividad, en todo el histórico.
+
+- **Privacidad de la ruta:** la dirección no lleva parámetros. Qué sesión es (`origen` e `inicio`) y la dirección del panel del que se viene van en el estado del historial del navegador, que no aparece en la lista de páginas visitadas. Al recargar, o al llegar sin haber pasado por el panel, se vuelve a `/ejercicio`.
+- **Volver:** «Atrás» o el botón del navegador conservan actividad, pestaña, rango, agrupación, «Ver más» y la posición. Anterior y siguiente no añaden entradas al historial.
+- El service worker no guarda la página de sesión aparte: es la misma aplicación precargada, y `/api/ejercicio` sigue fuera de la caché.
 
 ### 15.1 Reglas de cálculo
 
@@ -610,6 +626,8 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 - **Tendencias:** 30 días frente a los 90 anteriores (hasta ayer), por semana; cambio a partir de un 5 % relativo; hacen falta 14 días de datos en cada tramo. No depende del rango. El pulso en reposo no se colorea como bueno o malo.
 - **Natación** (tipos 73 y 74): ritmo = `activoSeg` × 100 / `distanciaM`, solo con distancia. Tramos = segmentos 62; descansos = 39 y 44. No hay largos ni estilos.
 - **Mapa:** niveles de minutos en 30, 60 y 90; de sesiones en 2, 3 y 4. Un día sin ejercicio, gris.
+- **Mejor barra:** la de valor más alto entre las sesiones, o entre las semanas o meses cerrados y enteros. En un empate se marcan todas y el valor se escribe sobre la más reciente; un 0 nunca es el mejor. El periodo en curso lleva trazo discontinuo.
+- **Comparativas compactas:** ▲▼ con el porcentaje (cambio a partir de un 5 %); si antes era 0, sin porcentaje.
 - **Color:** por actividad, repartido sobre todos los datos (no cambia al filtrar ni entre pestañas); a partir de la octava, «Otras».
 - **Orden:** leyenda, tabla de reparto y tramos apilados van por tiempo total del rango, de mayor a menor, con «Otras» al final.
 
@@ -636,9 +654,16 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 
 **Gráficas** (`components/ejercicio/Grafica.jsx` y `BarrasApiladas.jsx`):
 
-- Se reparten el ancho disponible; solo hay desplazamiento si cada dato bajara de 4 px. «Evolución» va en 2×2 desde 1100 px y en una columna por debajo.
+- Se reparten el ancho disponible. Hasta 24 barras nunca hay desplazamiento; con más, solo si cada una bajara de 12 px. «Evolución» pone las gráficas en fila si caben (380 px cada una) y en una columna si no.
+- En las gráficas de una sola actividad las barras llevan su color, suave; la mejor, entero y con el valor encima.
+- Una sesión sin dato deja el hueco con una marca vertical «—», explicada bajo la gráfica.
+- El texto de un dato solo aparece al pasar el ratón o al enfocar con el teclado.
 - Las fechas del eje no se salen ni se pisan (`lib/ejercicio/ejes.js`).
-- **Pulso** (en reposo y medio): línea con puntos y eje ajustado al mínimo y máximo con margen; avisa de que no empieza en cero. Una semana sin dato es un hueco.
+- **Ritmo por 100 m y pulso en reposo** (lo que no es un acumulado): línea con puntos y eje ajustado al mínimo y máximo con margen; avisa de que no empieza en cero. Sin dato, hueco. En el ritmo, lo más rápido va arriba.
+
+### 15.4 Identidad de Ejercicio
+
+Acento verde azulado `#0f766e` (cabecera, pestaña activa, botones y selectores), con texto blanco a 5,5:1. No se confunde con el índigo de Tareas y Hábitos ni con la paleta de actividades. En oscuro la cabecera es `#114541` y los trazos de foco, `#5eead4`. Se aplica con variables CSS solo dentro del contenedor de Ejercicio (y su menú de móvil); la barra de apps no cambia.
 
 ---
 

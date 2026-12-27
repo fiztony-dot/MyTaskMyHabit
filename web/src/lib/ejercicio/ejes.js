@@ -48,3 +48,10 @@ export function etiquetasEje(n, paso, desdeVisible = 0, ancho = 44) {
   }
   return puestas
 }
+
+/** El tope de un eje de barras, redondeado hacia arriba para que la mitad sea legible: 1175 → 1500. */
+export function topeBarras(n) {
+  if (n <= 10) return n
+  const paso = 10 ** Math.floor(Math.log10(n)) / 2
+  return Math.ceil(n / paso) * paso
+}

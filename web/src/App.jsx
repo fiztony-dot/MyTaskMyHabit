@@ -73,9 +73,9 @@ function App() {
               </ProtectedRoute>
             }
           />
-          {/* Ejercicio — panel de solo lectura */}
+          {/* Ejercicio — panel de solo lectura; /ejercicio/sesion es la pantalla de una sesión (sin datos en la dirección) */}
           <Route
-            path="/ejercicio"
+            path="/ejercicio/:vista?"
             element={
               <ProtectedRoute>
                 <Ejercicio />

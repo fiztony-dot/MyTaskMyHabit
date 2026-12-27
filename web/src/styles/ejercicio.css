@@ -53,12 +53,75 @@
 }
 :root[data-theme="dark"] { --ej-cat-1: #047aaf; --ej-cat-2: #ff7c22; --ej-cat-3: #e7d40a; --ej-cat-4: #c1347b; --ej-cat-5: #ff97ff; --ej-cat-6: #98660d; --ej-cat-7: #9672fe; --ej-otras: #9ca3af; }
 
-/* Evolución: 2×2 sin desplazamiento en ancho, una columna en estrecho */
-.ej-evolucion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--sp-4); }
+/* Evolución: en fila si caben, una columna en estrecho */
+.ej-evolucion { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 var(--sp-4); }
 .ej-evolucion > * { min-width: 0; }
-@media (min-width: 1100px) { .ej-evolucion { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.ej-linea { fill: none; stroke: var(--color-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.ej-punto-linea { fill: var(--color-primary); stroke: var(--color-surface); stroke-width: 1; }
+.ej-linea { fill: none; stroke: var(--ej-color, var(--color-primary)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ej-punto-linea { fill: var(--ej-color, var(--color-primary)); stroke: var(--color-surface); stroke-width: 1; }
 
 /* El hueco de la barra vertical, siempre reservado: las gráficas no cambian de ancho cuando aparece */
 .ej-cabecera ~ .hb-contenido { scrollbar-gutter: stable; }
+
+/* ── Identidad de Ejercicio: verde azulado, solo aquí (15.4). El texto blanco encima da 5,5:1 ── */
+.ej-raiz { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.ej-raiz, .app-layout:has(.ej-raiz) .app-sidebar {
+  --color-primary: #0f766e; --color-primary-hover: #115e59; --color-primary-strong: #134e4a; --color-on-primary: #fff;
+  --color-primary-tint: #ccfbf1; --color-primary-tint-2: #f0fdfa;
+  --color-header-bg: #0f766e; --color-header-fg: rgba(255, 255, 255, 0.9); --color-subheader-bg: #115e59;
+  /* El acento como trazo sobre la superficie: en oscuro, más claro */
+  --ej-acento-trazo: #0f766e;
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--ej-acento-trazo);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ej-raiz, :root:not([data-theme="light"]) .app-layout:has(.ej-raiz) .app-sidebar {
+    --color-primary-tint: #134e4a; --color-primary-tint-2: #112f2c;
+    --color-header-bg: #114541; --color-header-fg: rgba(232, 233, 245, 0.85); --color-subheader-bg: #0c302d;
+    --ej-acento-trazo: #5eead4;
+  }
+}
+:root[data-theme="dark"] .ej-raiz, :root[data-theme="dark"] .app-layout:has(.ej-raiz) .app-sidebar {
+  --color-primary-tint: #134e4a; --color-primary-tint-2: #112f2c;
+  --color-header-bg: #114541; --color-header-fg: rgba(232, 233, 245, 0.85); --color-subheader-bg: #0c302d;
+  --ej-acento-trazo: #5eead4;
+}
+.ej-raiz .hb-foco:focus-visible { stroke: var(--ej-acento-trazo); }
+.ej-al-final { margin-left: auto; }
+
+/* Barras de una actividad: su color, suave; la mejor, entero */
+.ej-barra { fill: color-mix(in srgb, var(--ej-color, var(--color-primary)) 55%, var(--color-surface)); }
+.ej-barra--mejor { fill: var(--ej-color, var(--color-primary)); }
+.ej-rotulo-mejor { fill: var(--color-text); font-size: 10px; font-weight: var(--fw-semibold); }
+.ej-pulsable { cursor: pointer; }
+.ej-pulsable:hover { fill: var(--color-text); fill-opacity: 0.06; }
+.ej-leyenda-marca { margin: 0; }
+
+/* Cifras: las principales grandes; el resto, una fila discreta */
+.ej-principales.hb-cifras { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.ej-principales .hb-cifra strong { font-size: 1.75rem; line-height: 1.2; }
+.ej-secundarias { display: flex; flex-wrap: wrap; gap: 2px var(--sp-4); margin: var(--sp-2) 0 0; font-size: var(--text-xs); color: var(--color-text-muted); }
+.ej-secundarias > div { display: flex; gap: var(--sp-1); }
+.ej-secundarias dt::after { content: ':'; }
+.ej-secundarias dd { margin: 0; color: var(--color-text); }
+
+/* Comparativas: una franja; la tabla, al pedirla */
+.ej-franja { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); font-size: var(--text-sm); }
+.hb-tarjeta .ej-franja p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-2); margin: 0; }
+.ej-franja button { margin-left: auto; }
+.ej-diferencia { white-space: nowrap; }
+
+/* Sesiones pulsables */
+.ej-sesion { position: relative; }
+.ej-sesion:hover { background: var(--color-surface-2); }
+.ej-abrir { font: inherit; font-weight: var(--fw-semibold); background: none; border: none; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+.ej-abrir::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-sm); }
+.hb-contenido .ej-abrir:focus-visible { box-shadow: none; }
+.ej-abrir:focus-visible::after { outline: 2px solid var(--ej-acento-trazo); outline-offset: -2px; }
+.ej-flecha { margin-left: auto; font-size: 20px; color: var(--color-text-muted); }
+
+/* Pantalla de una sesión */
+.ej-navegacion { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.ej-navegacion button:first-child { margin-right: auto; }
+.ej-navegacion button:disabled { opacity: 0.45; cursor: default; }
+.ej-raiz h2[tabindex="-1"]:focus, .ej-raiz h2[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
+.ej-raiz td .hb-tendencia--sube { color: var(--pill-ok-text); }
+.ej-raiz td .hb-tendencia--baja { color: var(--pill-vencida-text); }

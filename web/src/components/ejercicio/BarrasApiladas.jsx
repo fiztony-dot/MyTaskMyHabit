@@ -60,7 +60,7 @@ export default function BarrasApiladas({ titulo, datos, series, color, formato, 
           {marcas.map((m) => <text key={m} className="hb-eje-texto" x={anchoEje - 4} y={y(m) + 3} textAnchor="end">{formato(m)}</text>)}
         </svg>
         <div className="hb-scroll-x" ref={alFinal}>
-          <svg width={Math.ceil(anchoTotal + 2 * MARGEN)} height={ALTO + 28} role="group" aria-label={titulo}>
+          <svg width={Math.ceil(anchoTotal + 2 * MARGEN)} height={ALTO + 28} role="group" aria-label={titulo} onMouseLeave={() => setActiva(null)}>
             <g transform={`translate(${MARGEN} 0)`}>
             {marcas.map((m) => <line key={m} className={m === 0 ? 'hb-eje' : 'hb-guia'} x1="0" x2={anchoTotal} y1={y(m)} y2={y(m)} />)}
             {datos.map((d, i) => {
@@ -89,7 +89,7 @@ export default function BarrasApiladas({ titulo, datos, series, color, formato, 
                   )}
                   <rect x={i * paso} y="0" width={paso} height={ALTO} fill="transparent" className="hb-foco" role="img"
                     aria-label={lectura(d)} tabIndex={i === enTabulador ? 0 : -1}
-                    onFocus={() => { setActiva(d.clave); setParada(i) }} onBlur={() => setActiva(null)}
+                    onFocus={(e) => { setParada(i); if (e.target.matches(':focus-visible')) setActiva(d.clave) }} onBlur={() => setActiva(null)}
                     onMouseEnter={() => setActiva(d.clave)} onMouseLeave={() => setActiva(null)} onKeyDown={(e) => teclas(e, i)}>
                     <title>{lectura(d)}</title>
                   </rect>
