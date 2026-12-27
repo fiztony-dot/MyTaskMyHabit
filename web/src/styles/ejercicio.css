@@ -1,7 +1,7 @@
 /* Ejercicio, con los tokens de tokens-rediseno.css. Todo cuelga de .ej-raiz: el resto de la app no cambia. */
 
 .app-layout:has(.ej-raiz) .app-panel { min-width: 0; }
-.app-layout:has(.ej-raiz) .app-sidebar { --color-header-bg: #16181D; --color-subheader-bg: #16181D; --color-primary: #B93E15; }
+.app-layout:has(.ej-raiz) .app-sidebar { --color-header-bg: var(--marco-header-bg); --color-subheader-bg: var(--marco-header-bg); --color-primary: var(--marco-primary); }
 
 .ej-raiz { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--rd-papel); color: var(--rd-tinta); font: 400 var(--rd-texto)/1.45 var(--rd-sans); }
 .ej-hoja { max-width: 1600px; margin: 0 auto; padding: 24px 40px 40px; display: flex; flex-direction: column; gap: var(--rd-esp-4); }

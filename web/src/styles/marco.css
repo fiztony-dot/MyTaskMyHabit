@@ -22,7 +22,7 @@
 .cm .cm-boton:hover, .cm .cm-boton.activo { background: var(--rd-hundido); }
 .cm .cm-boton:disabled { opacity: .4; cursor: default; }
 .cm .cm-boton .material-icons { font-size: 20px; }
-.cm .cm-boton:focus-visible { outline: 2px solid var(--rd-acento); outline-offset: 2px; box-shadow: none; }
+.cm .cm-boton:focus-visible { outline: 2px solid var(--rd-foco); outline-offset: 2px; box-shadow: none; }
 
 /* Tareas: la cabecera arriba y, debajo, la barra secundaria y la lista dentro del mismo contenedor */
 .app-columna { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; background: var(--rd-papel); }
@@ -48,7 +48,7 @@
 .app-layout:has(.cm) .t-search-bar { background: var(--rd-papel); padding: 10px 12px 0; }
 .app-layout:has(.cm) .t-search-input { border: 1px solid var(--rd-trazo); background: var(--rd-superficie); color: var(--rd-tinta); }
 .app-layout:has(.cm) .t-search-input::placeholder { color: var(--rd-apagado); }
-.app-layout:has(.cm) .t-search-input:focus { outline: 2px solid var(--rd-acento); outline-offset: 1px; background: var(--rd-superficie); }
+.app-layout:has(.cm) .t-search-input:focus { outline: 2px solid var(--rd-foco); outline-offset: 1px; background: var(--rd-superficie); }
 .app-layout:has(.cm) .t-search-clear, .app-layout:has(.cm) .t-search-clear:hover { color: var(--rd-apagado); }
 
 /* Ventanas bajas, del ancho que sean: cabecera compacta */

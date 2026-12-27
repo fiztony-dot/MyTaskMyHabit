@@ -20,17 +20,17 @@ import '../styles/layout.css'
 
 // ── Secciones temporales ──────────────────────────────────────────────────────
 const SECCIONES_PANEL = [
-  { key: 'vencidas', label: 'Vencidas',    color: '#ef4444', icono: 'warning',       defaultOpen: true  },
-  { key: 'hoy',      label: 'Hoy',         color: '#f59e0b', icono: 'today',         defaultOpen: true  },
-  { key: 'semana',   label: 'Esta semana', color: '#10b981', icono: 'date_range',    defaultOpen: false },
-  { key: 'resto',    label: 'Resto',       color: '#6b7280', icono: 'schedule',      defaultOpen: false },
+  { key: 'vencidas', label: 'Vencidas',    color: 'var(--sec-vencidas)', icono: 'warning',       defaultOpen: true  },
+  { key: 'hoy',      label: 'Hoy',         color: 'var(--sec-hoy)', icono: 'today',         defaultOpen: true  },
+  { key: 'semana',   label: 'Esta semana', color: 'var(--sec-semana)', icono: 'date_range',    defaultOpen: false },
+  { key: 'resto',    label: 'Resto',       color: 'var(--sec-resto)', icono: 'schedule',      defaultOpen: false },
 ]
 
 // ── Secciones por prioridad ───────────────────────────────────────────────────
 const SECCIONES_PRIO = [
-  { key: 'ALTA',  label: 'Alta',  color: '#ef4444', icono: 'arrow_upward',   defaultOpen: true  },
-  { key: 'MEDIA', label: 'Media', color: '#f59e0b', icono: 'drag_handle',    defaultOpen: true  },
-  { key: 'BAJA',  label: 'Baja',  color: '#10b981', icono: 'arrow_downward', defaultOpen: false },
+  { key: 'ALTA',  label: 'Alta',  color: 'var(--sec-vencidas)', icono: 'arrow_upward',   defaultOpen: true  },
+  { key: 'MEDIA', label: 'Media', color: 'var(--sec-hoy)', icono: 'drag_handle',    defaultOpen: true  },
+  { key: 'BAJA',  label: 'Baja',  color: 'var(--sec-semana)', icono: 'arrow_downward', defaultOpen: false },
 ]
 
 const TIEMPO_LABELS = {
@@ -139,7 +139,7 @@ export default function Tareas() {
       }
     })
     if (gruposPanel['__sin_cat']?.length > 0) {
-      result.push({ key: '__sin_cat', label: 'Sin categoría', color: '#9ca3af', icono: 'inbox', defaultOpen: true })
+      result.push({ key: '__sin_cat', label: 'Sin categoría', color: 'var(--sec-sin)', icono: 'inbox', defaultOpen: true })
     }
     return result
   }, [effectiveDisplayMode, gruposPanel, categorias])

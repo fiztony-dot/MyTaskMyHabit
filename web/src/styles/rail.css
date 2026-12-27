@@ -53,7 +53,7 @@
 .rail-app-btn:focus-visible,
 .rail-global-btn:focus-visible,
 .rail-menu-btn:focus-visible {
-  outline: 2px solid var(--rd-acento);
+  outline: 2px solid var(--rd-foco);
   outline-offset: 2px;
 }
 
@@ -90,6 +90,35 @@
   cursor: pointer;
 }
 .rail-global-btn:hover { background: var(--rd-rail-hover); color: var(--rd-tinta); }
+
+/* ── Panel del tema ── */
+.tema-panel {
+  position: fixed; left: 112px; bottom: 16px; z-index: 60; width: 232px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 2px; padding: 12px;
+  background: var(--rd-superficie); color: var(--rd-tinta); border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-l);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--color-sombra) 18%, transparent); font-family: var(--rd-sans); text-align: left;
+}
+.tema-titulo { margin: 0 0 4px; font-size: var(--rd-texto-xs); font-weight: 600; color: var(--rd-apagado); }
+.tema-nota { margin: 0 0 4px; font-size: var(--rd-texto-xs); color: var(--rd-apagado); }
+.tema-opcion, .tema-oscuro {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--rd-radio);
+  background: none; color: inherit; font: inherit; font-size: var(--rd-texto); cursor: pointer; text-align: left;
+}
+.tema-opcion:hover:not(:disabled), .tema-oscuro:hover { background: var(--rd-rail-hover); }
+.tema-opcion[aria-pressed="true"] { border-color: var(--rd-tinta); }
+.tema-opcion:disabled { cursor: default; opacity: 0.55; }
+.tema-opcion:focus-visible, .tema-oscuro:focus-visible { outline: 2px solid var(--rd-foco); outline-offset: 1px; }
+.tema-muestra { display: flex; border: 1px solid var(--rd-linea); border-radius: 4px; overflow: hidden; }
+.tema-muestra > i { width: 14px; height: 18px; background: var(--pal-paper); }
+.tema-muestra > i:nth-child(2) { background: var(--pal-acc); }
+.tema-muestra > i:nth-child(3) { background: var(--pal-dep-nat); }
+.tema-muestra > i:nth-child(4) { background: var(--pal-dep-pad); }
+.tema-marca { margin-left: auto; }
+.tema-oscuro { justify-content: space-between; margin-top: 6px; border-top-color: var(--rd-linea); border-radius: 0; padding-top: 6px; }
+.tema-interruptor { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--rd-trazo); }
+.tema-interruptor::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--rd-superficie); }
+.tema-oscuro[aria-checked="true"] .tema-interruptor { background: var(--rd-acento); }
+.tema-oscuro[aria-checked="true"] .tema-interruptor::after { left: 16px; }
 
 /* ── Botón de menú (solo móvil) ── */
 .rail-menu-btn { display: none; }

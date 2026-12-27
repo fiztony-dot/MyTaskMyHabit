@@ -357,7 +357,7 @@ export default function Lugares() {
             <span style={{ color: 'var(--color-danger)' }}>{error}</span>
             <button
               onClick={recargar}
-              style={{ padding: '0.375rem 0.875rem', background: 'var(--color-primary)', color: 'var(--color-on-primary)', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontSize: '0.875rem' }}
+              style={{ padding: '0.375rem 0.875rem', background: 'var(--color-acento)', color: 'var(--color-on-primary)', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontSize: '0.875rem' }}
             >
               Reintentar
             </button>

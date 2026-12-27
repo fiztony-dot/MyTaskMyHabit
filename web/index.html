@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F6F4EF" />
-    <script>try{var t=localStorage.getItem('mtmh_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');else if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
+    <meta name="theme-color" content="#F6F4F1" />
+    <script>
+      // Antes del primer pintado: paleta y modo guardados; sin almacenamiento, Papel y claro
+      (function () {
+        var m, p
+        try { m = localStorage.getItem('mtmh_theme'); p = localStorage.getItem('mtmh_paleta') } catch (e) {}
+        var r = document.documentElement
+        r.setAttribute('data-theme', m === 'dark' ? 'dark' : 'light')
+        r.setAttribute('data-paleta', /^(papel|salvia|lavanda|melocoton|cielo)$/.test(p) ? p : 'papel')
+      })()
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MTMH" />

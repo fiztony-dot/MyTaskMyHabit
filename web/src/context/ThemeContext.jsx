@@ -1,48 +1,36 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
+import { CLAVE_MODO, CLAVE_PALETA, leerTema } from '../lib/paletas'
 
 const ThemeContext = createContext(null)
-const STORAGE_KEY = 'mtmh_theme'
 
-function getStoredPref() {
-  try { return localStorage.getItem(STORAGE_KEY) || 'auto' } catch { return 'auto' }
-}
-
-function applyTheme(pref) {
-  const root = document.documentElement
-  if (pref === 'dark')       root.setAttribute('data-theme', 'dark')
-  else if (pref === 'light') root.setAttribute('data-theme', 'light')
-  else                       root.removeAttribute('data-theme')
-
+function aplicar({ paleta, oscuro }) {
+  const raiz = document.documentElement
+  raiz.setAttribute('data-theme', oscuro ? 'dark' : 'light')
+  raiz.setAttribute('data-paleta', paleta)
+  // La barra del navegador sigue al papel de la paleta, o al fondo oscuro
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) {
-    const dark = pref === 'dark' ||
-      (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    meta.content = dark ? '#17181B' : '#F6F4EF'
-  }
+  const papel = getComputedStyle(raiz).getPropertyValue('--rd-papel').trim()
+  if (meta && papel && !papel.includes('var(')) meta.content = papel
 }
 
 export function ThemeProvider({ children }) {
-  const [pref, setPrefState] = useState(getStoredPref)
+  const [tema, setTema] = useState(() => leerTema({ getItem: (k) => window.localStorage.getItem(k) }))
 
-  useEffect(() => {
-    applyTheme(pref)
-    try { localStorage.setItem(STORAGE_KEY, pref) } catch {}
-  }, [pref])
+  useLayoutEffect(() => {
+    aplicar(tema)
+    try {
+      localStorage.setItem(CLAVE_PALETA, tema.paleta)
+      localStorage.setItem(CLAVE_MODO, tema.oscuro ? 'dark' : 'light')
+    } catch {}
+  }, [tema])
 
-  useEffect(() => {
-    if (pref !== 'auto') return
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const handler = () => applyTheme('auto')
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [pref])
-
-  function cyclePref() {
-    setPrefState((p) => p === 'auto' ? 'light' : p === 'light' ? 'dark' : 'auto')
-  }
+  const setPaleta = (paleta) => setTema((t) => ({ ...t, paleta }))
+  const setOscuro = (oscuro) => setTema((t) => ({ ...t, oscuro }))
+  // Las barras de móvil siguen con un solo botón: cambia entre claro y oscuro
+  const cyclePref = () => setTema((t) => ({ ...t, oscuro: !t.oscuro }))
 
   return (
-    <ThemeContext.Provider value={{ pref, cyclePref }}>
+    <ThemeContext.Provider value={{ ...tema, pref: tema.oscuro ? 'dark' : 'light', setPaleta, setOscuro, cyclePref }}>
       {children}
     </ThemeContext.Provider>
   )

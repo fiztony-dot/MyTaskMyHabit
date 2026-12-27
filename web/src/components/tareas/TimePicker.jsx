@@ -118,7 +118,7 @@ export default function TimePicker({ id, value, onChange, disabled }) {
     <div className="tp-wrap" ref={wrapRef}>
       {/* Input row */}
       <div className={`tp-row${disabled ? ' tp-disabled' : ''}${open ? ' tp-focused' : ''}`}>
-        <span className="material-icons tp-icon" style={{ color: value ? 'var(--color-primary)' : '#9ca3af' }}>
+        <span className="material-icons tp-icon" style={{ color: value ? 'var(--color-primary)' : 'var(--icono-tenue)' }}>
           schedule
         </span>
         <input

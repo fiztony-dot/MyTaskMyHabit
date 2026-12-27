@@ -1,48 +1,184 @@
-/* Tokens del rediseño visual («editorial sobria»). Un solo sitio para colores, tipografías, tamaños,
-   espaciados, radios y sombras. Definir las variables no cambia nada: las usan Ejercicio y Hábitos, cada uno
-   dentro de su contenedor (styles/ejercicio.css y styles/habitos.css). */
+/* Todos los colores de la app. Ningún otro fichero de src/ lleva colores fijos (tests/paletas.test.js).
+   1) Las paletas del modo claro (--pal-*). 2) Las variables que usa la interfaz. 3) El modo oscuro, propio y sin paletas. */
+
+:root, [data-paleta="papel"] {
+  --pal-paper: #F6F4F1; --pal-rail: #EFECE6; --pal-line: #DED9CF; --pal-hover: #E7E3DA; --pal-block: #EBE7E0; --pal-ink: #1F1B14; --pal-muted: #655F53; --pal-acc: #DC8D74; --pal-accSoft: #F8DCD3; --pal-accText: #78311C;
+  --pal-dep-nat: #6C9BD0; --pal-dep-fue: #D06C79; --pal-dep-pad: #A6D06C; --pal-dep-sen: #D0AC6C; --pal-dep-spi: #6CD0C8; --pal-dep-lib: #A8A194;
+  --pal-cat-aprendizaje: #6C9BD0; --pal-cat-salud: #B76CD0; --pal-cat-bienestar: #6CD09E; --pal-cat-ejercicio: #D0AC6C;
+  --pal-sube: #216342; --pal-baja: #853023;
+}
+[data-paleta="salvia"] {
+  --pal-paper: #F3F5F2; --pal-rail: #EAEEE7; --pal-line: #D5DBD1; --pal-hover: #DFE5DC; --pal-block: #E4EAE1; --pal-ink: #181F14; --pal-muted: #596553; --pal-acc: #75D194; --pal-accSoft: #D6F5E0; --pal-accText: #1C783B;
+  --pal-dep-nat: #6EB3C4; --pal-dep-fue: #C46E96; --pal-dep-pad: #BDC46E; --pal-dep-sen: #C4886E; --pal-dep-spi: #6EC4A0; --pal-dep-lib: #9BA894;
+  --pal-cat-aprendizaje: #6EB3C4; --pal-cat-salud: #926EC4; --pal-cat-bienestar: #6EC47C; --pal-cat-ejercicio: #C4886E;
+  --pal-sube: #216337; --pal-baja: #853023;
+}
+[data-paleta="lavanda"] {
+  --pal-paper: #F4F1F6; --pal-rail: #EBE7EF; --pal-line: #D6D0DD; --pal-hover: #E0DAE7; --pal-block: #E6E0EB; --pal-ink: #19141F; --pal-muted: #5C5365; --pal-acc: #CA8CDE; --pal-accSoft: #EED4F7; --pal-accText: #611C78;
+  --pal-dep-nat: #8286D3; --pal-dep-fue: #D39982; --pal-dep-pad: #90D382; --pal-dep-sen: #CFD382; --pal-dep-spi: #82B8D3; --pal-dep-lib: #9E94A8;
+  --pal-cat-aprendizaje: #8286D3; --pal-cat-salud: #D382C6; --pal-cat-bienestar: #82D3CD; --pal-cat-ejercicio: #CFD382;
+  --pal-sube: #216350; --pal-baja: #853023;
+}
+[data-paleta="melocoton"] {
+  --pal-paper: #F8F2EF; --pal-rail: #F3E8E2; --pal-line: #E5D2C8; --pal-hover: #EDDDD4; --pal-block: #F0E3DB; --pal-ink: #1F1814; --pal-muted: #655953; --pal-acc: #E39582; --pal-accSoft: #F9DAD2; --pal-accText: #782E1C;
+  --pal-dep-nat: #7895D9; --pal-dep-fue: #D97B78; --pal-dep-pad: #A0D978; --pal-dep-sen: #D9C578; --pal-dep-spi: #78D1D9; --pal-dep-lib: #A89C94;
+  --pal-cat-aprendizaje: #7895D9; --pal-cat-salud: #D178D9; --pal-cat-bienestar: #78D9B8; --pal-cat-ejercicio: #D9C578;
+  --pal-sube: #216348; --pal-baja: #853023;
+}
+[data-paleta="cielo"] {
+  --pal-paper: #F1F4F7; --pal-rail: #E5EBF0; --pal-line: #CDD8DF; --pal-hover: #D8E2E8; --pal-block: #DFE7EC; --pal-ink: #141A1F; --pal-muted: #535D65; --pal-acc: #7AB3DC; --pal-accSoft: #D4E8F7; --pal-accText: #1C5278;
+  --pal-dep-nat: #71ADD0; --pal-dep-fue: #D0718E; --pal-dep-pad: #B8D071; --pal-dep-sen: #D09E71; --pal-dep-spi: #71D0B8; --pal-dep-lib: #94A0A8;
+  --pal-cat-aprendizaje: #71ADD0; --pal-cat-salud: #A971D0; --pal-cat-bienestar: #71D091; --pal-cat-ejercicio: #D09E71;
+  --pal-sube: #21633D; --pal-baja: #853023;
+}
+
+/* Modo claro: cada variable sale de la paleta elegida */
+:root {
+  --rd-papel: var(--pal-paper);
+  --rd-superficie: #FFFFFF;
+  --rd-superficie-suave: color-mix(in srgb, var(--pal-paper) 40%, #FFFFFF);
+  --rd-hundido: var(--pal-block);
+  --rd-tinta: var(--pal-ink);
+  --rd-apagado: var(--pal-muted);
+  --rd-linea: var(--pal-line);
+  --rd-trazo: color-mix(in srgb, var(--pal-line) 55%, var(--pal-muted));
+  --rd-acento: var(--pal-acc);
+  --rd-acento-texto: var(--pal-accText);
+  --rd-dep-nat: var(--pal-dep-nat);
+  --rd-dep-fue: var(--pal-dep-fue);
+  --rd-dep-pad: var(--pal-dep-pad);
+  --rd-dep-sen: var(--pal-dep-sen);
+  --rd-dep-spi: var(--pal-dep-spi);
+  --rd-dep-lib: var(--pal-dep-lib);
+  --rd-dep-otro1: color-mix(in srgb, var(--pal-dep-nat) 50%, var(--pal-dep-fue));
+  --rd-dep-otro2: color-mix(in srgb, var(--pal-dep-fue) 50%, var(--pal-dep-sen));
+  --rd-dep-otro3: color-mix(in srgb, var(--pal-dep-pad) 50%, var(--pal-dep-spi));
+  --rd-rail: var(--pal-rail);
+  --rd-rail-hover: var(--pal-hover);
+  --rd-activo: var(--pal-accSoft);
+  --rd-cat-aprendizaje: var(--pal-cat-aprendizaje);
+  --rd-cat-salud: var(--pal-cat-salud);
+  --rd-cat-bienestar: var(--pal-cat-bienestar);
+  --rd-cat-ejercicio: var(--pal-cat-ejercicio);
+  --rd-cat-otra: var(--pal-dep-lib);
+  --rd-sube: var(--pal-sube);
+  --rd-baja: var(--pal-baja);
+  --rd-ambar: var(--pal-dep-sen);
+  --rd-rayado: color-mix(in srgb, var(--pal-line) 80%, var(--pal-muted));
+  --rd-descanso: color-mix(in srgb, var(--pal-dep-sen) 70%, #FFFFFF);
+  --rd-pausa: var(--pal-dep-sen);
+  --rd-sobre-acento: var(--pal-ink);
+  --rd-foco: var(--pal-accText);
+  --color-bg: var(--pal-paper);
+  --color-surface: #FFFFFF;
+  --color-surface-2: color-mix(in srgb, var(--pal-paper) 40%, #FFFFFF);
+  --color-text: var(--pal-ink);
+  --color-text-muted: var(--pal-muted);
+  --color-border: var(--pal-line);
+  --color-border-soft: var(--pal-block);
+  --color-primary: var(--pal-accText);
+  --color-primary-hover: var(--pal-accText);
+  --color-primary-strong: var(--pal-accText);
+  --color-primary-tint: var(--pal-accSoft);
+  --color-primary-tint-2: color-mix(in srgb, var(--pal-accSoft) 55%, #FFFFFF);
+  --color-on-primary: var(--pal-ink);
+  --color-header-bg: var(--pal-accSoft);
+  --color-header-fg: color-mix(in srgb, var(--pal-ink) 82%, transparent);
+  --color-header-fg-full: var(--pal-ink);
+  --color-header-hover: color-mix(in srgb, var(--pal-ink) 8%, transparent);
+  --color-header-active: color-mix(in srgb, var(--pal-ink) 14%, transparent);
+  --color-subheader-bg: color-mix(in srgb, var(--pal-accSoft) 85%, var(--pal-acc));
+  --color-danger: var(--pal-baja);
+  --color-danger-tint: color-mix(in srgb, var(--pal-baja) 14%, #FFFFFF);
+  --color-danger-text: var(--pal-baja);
+  --pill-vencida-bg: color-mix(in srgb, var(--pal-baja) 14%, #FFFFFF);
+  --pill-vencida-text: var(--pal-baja);
+  --pill-hoy-bg: color-mix(in srgb, var(--pal-dep-sen) 35%, #FFFFFF);
+  --pill-hoy-text: var(--pal-ink);
+  --pill-neutro-bg: var(--pal-block);
+  --pill-neutro-text: var(--pal-ink);
+  --pill-ok-bg: color-mix(in srgb, var(--pal-sube) 14%, #FFFFFF);
+  --pill-ok-text: var(--pal-sube);
+  --mapa-pendiente: var(--pal-block);
+  --mapa-antes: color-mix(in srgb, var(--pal-acc) 55%, var(--pal-paper));
+  --mapa-actual: var(--pal-acc);
+  --mapa-ciudad: var(--pal-ink);
+  --mapa-borde: #FFFFFF;
+  --hb-cat-1: var(--pal-dep-nat);
+  --hb-cat-2: var(--pal-acc);
+  --hb-cat-3: var(--pal-cat-bienestar);
+  --hb-cat-4: var(--pal-dep-sen);
+  --hb-cat-5: var(--pal-dep-fue);
+  --hb-cat-6: var(--pal-dep-pad);
+  --hb-cat-7: var(--pal-cat-salud);
+  --hb-cat-8: var(--pal-dep-spi);
+  --color-acento: var(--pal-acc);
+  --color-acento-hover: color-mix(in srgb, var(--pal-acc) 85%, var(--pal-ink));
+  --color-acento-fuerte: color-mix(in srgb, var(--pal-acc) 75%, var(--pal-ink));
+  --color-on-danger: #FFFFFF;
+  --color-error: var(--pal-baja);
+  --color-sombra: #000000;
+  --color-sombra-acento: var(--pal-acc);
+  --color-brillo: #FFFFFF;
+  --marco-header-bg: var(--pal-accSoft);
+  --marco-primary: var(--pal-accText);
+  --color-warning: var(--pal-dep-sen);
+  --color-warning-text: color-mix(in srgb, var(--pal-dep-sen) 40%, var(--pal-ink));
+  --estado-ok: var(--pal-sube);
+  --estado-off: var(--pal-muted);
+  --texto-tenue: var(--pal-muted);
+  --icono-tenue: var(--pal-muted);
+  --sec-vencidas: color-mix(in srgb, var(--pal-dep-fue) 65%, var(--pal-ink));
+  --sec-hoy: color-mix(in srgb, var(--pal-dep-sen) 65%, var(--pal-ink));
+  --sec-semana: color-mix(in srgb, var(--pal-cat-bienestar) 65%, var(--pal-ink));
+  --sec-resto: color-mix(in srgb, var(--pal-dep-lib) 65%, var(--pal-ink));
+  --sec-sin: color-mix(in srgb, var(--pal-dep-lib) 65%, var(--pal-ink));
+  --chip-cat-texto: var(--pal-ink);
+  --icono-shopping-cart: var(--pal-cat-bienestar);
+  --icono-fuerte-shopping-cart: color-mix(in srgb, var(--pal-cat-bienestar) 60%, var(--pal-ink));
+  --icono-work: var(--pal-dep-nat);
+  --icono-fuerte-work: color-mix(in srgb, var(--pal-dep-nat) 60%, var(--pal-ink));
+  --icono-home: var(--pal-dep-sen);
+  --icono-fuerte-home: color-mix(in srgb, var(--pal-dep-sen) 60%, var(--pal-ink));
+  --icono-star: var(--pal-dep-sen);
+  --icono-fuerte-star: color-mix(in srgb, var(--pal-dep-sen) 60%, var(--pal-ink));
+  --icono-event: var(--pal-dep-fue);
+  --icono-fuerte-event: color-mix(in srgb, var(--pal-dep-fue) 60%, var(--pal-ink));
+  --icono-settings: var(--pal-dep-lib);
+  --icono-fuerte-settings: color-mix(in srgb, var(--pal-dep-lib) 60%, var(--pal-ink));
+  --icono-person: var(--pal-dep-spi);
+  --icono-fuerte-person: color-mix(in srgb, var(--pal-dep-spi) 60%, var(--pal-ink));
+  --icono-code: var(--pal-cat-salud);
+  --icono-fuerte-code: color-mix(in srgb, var(--pal-cat-salud) 60%, var(--pal-ink));
+  --icono-lightbulb: var(--pal-dep-pad);
+  --icono-fuerte-lightbulb: color-mix(in srgb, var(--pal-dep-pad) 60%, var(--pal-ink));
+  --icono-restaurant: var(--pal-acc);
+  --icono-fuerte-restaurant: color-mix(in srgb, var(--pal-acc) 60%, var(--pal-ink));
+  --icono-directions-car: var(--pal-dep-fue);
+  --icono-fuerte-directions-car: color-mix(in srgb, var(--pal-dep-fue) 60%, var(--pal-ink));
+  --icono-fitness-center: var(--pal-dep-spi);
+  --icono-fuerte-fitness-center: color-mix(in srgb, var(--pal-dep-spi) 60%, var(--pal-ink));
+  --icono-payments: var(--pal-cat-bienestar);
+  --icono-fuerte-payments: color-mix(in srgb, var(--pal-cat-bienestar) 60%, var(--pal-ink));
+  --icono-medical-services: var(--pal-dep-fue);
+  --icono-fuerte-medical-services: color-mix(in srgb, var(--pal-dep-fue) 60%, var(--pal-ink));
+  --icono-school: var(--pal-cat-aprendizaje);
+  --icono-fuerte-school: color-mix(in srgb, var(--pal-cat-aprendizaje) 60%, var(--pal-ink));
+  --icono-pet-page: var(--pal-cat-ejercicio);
+  --icono-fuerte-pet-page: color-mix(in srgb, var(--pal-cat-ejercicio) 60%, var(--pal-ink));
+  --icono-favorite: var(--pal-dep-fue);
+  --icono-fuerte-favorite: color-mix(in srgb, var(--pal-dep-fue) 60%, var(--pal-ink));
+  --icono-build: var(--pal-dep-lib);
+  --icono-fuerte-build: color-mix(in srgb, var(--pal-dep-lib) 60%, var(--pal-ink));
+  --icono-call: var(--pal-cat-bienestar);
+  --icono-fuerte-call: color-mix(in srgb, var(--pal-cat-bienestar) 60%, var(--pal-ink));
+  --icono-list: var(--pal-dep-lib);
+  --icono-fuerte-list: color-mix(in srgb, var(--pal-dep-lib) 60%, var(--pal-ink));
+  --icono-defecto: var(--pal-dep-lib);
+  --icono-fuerte-defecto: color-mix(in srgb, var(--pal-dep-lib) 60%, var(--pal-ink));
+}
 
 :root {
-  --rd-papel: #F6F4EF;
-  --rd-superficie: #FFFFFF;
-  --rd-superficie-suave: #FBFAF7;
-  --rd-hundido: #EAE6DB;
-  --rd-tinta: #16181D;
-  --rd-apagado: #5F5E5A;
-  --rd-linea: #DDD8CC;
-  --rd-trazo: #B8B2A3;
-  --rd-acento: #D9552B;
-  --rd-acento-texto: #B93E15;
-
-  --rd-dep-nat: #2B6CB0;
-  --rd-dep-fue: #8F2D2D;
-  --rd-dep-pad: #7A9A2E;
-  --rd-dep-sen: #C98A1B;
-  --rd-dep-spi: #1F8A8A;
-  --rd-dep-lib: #8A8F98;
-  --rd-dep-otro1: #6B5B95;
-  --rd-dep-otro2: #A0522D;
-  --rd-dep-otro3: #4A6B52;
-
-  /* Hábitos */
-  /* Marco */
-  --rd-rail: #EFEBE2;
-  --rd-rail-hover: #E6E1D5;
-  --rd-activo: #F4DDD2;
-
-  --rd-cat-aprendizaje: #2B6CB0;
-  --rd-cat-salud: #8A4F9E;
-  --rd-cat-bienestar: #1F8A6A;
-  --rd-cat-ejercicio: #B8801A;
-  --rd-cat-otra: #8A8F98;
-  --rd-sube: #1E7B55;
-  --rd-baja: #B03A1A;
-  --rd-ambar: #E0A33A;
-  --rd-rayado: #CFC9BA;
-
-  --rd-descanso: #E0B35A;
-  --rd-pausa: #C98A1B;
-
   --rd-serif: 'Newsreader', Georgia, serif;
   --rd-sans: 'Inter', system-ui, sans-serif;
   --rd-texto-xs: 12px;
@@ -65,20 +201,149 @@
   --rd-sombra: 0 1px 2px rgba(22, 24, 29, 0.08);
 }
 
-/* Tema oscuro: los mismos papeles, invertidos */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --rd-rail: #1D1F23; --rd-rail-hover: #2C2E34; --rd-activo: #3D2A23; --rd-sube: #5CC295; --rd-baja: #FF8A6B;
-    --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
-    --rd-tinta: #F1EEE7; --rd-apagado: #ABA79D; --rd-linea: #3A3C42; --rd-trazo: #6E6A61; --rd-acento-texto: #FF8A63;
-    --rd-dep-nat: #6FA8E8; --rd-dep-fue: #E07070; --rd-dep-pad: #A9C95A; --rd-dep-sen: #E3A93F;
-    --rd-dep-spi: #4FC2C2; --rd-dep-lib: #AEB3BC; --rd-dep-otro1: #AC9BD8; --rd-dep-otro2: #D8906A; --rd-dep-otro3: #8FB89A;
-  }
-}
+
+/* Modo oscuro (interruptor «Modo oscuro»): igual con cualquier paleta */
 :root[data-theme="dark"] {
-  --rd-rail: #1D1F23; --rd-rail-hover: #2C2E34; --rd-activo: #3D2A23; --rd-sube: #5CC295; --rd-baja: #FF8A6B;
-    --rd-papel: #17181B; --rd-superficie: #222429; --rd-superficie-suave: #1D1F23; --rd-hundido: #2C2E34;
-  --rd-tinta: #F1EEE7; --rd-apagado: #ABA79D; --rd-linea: #3A3C42; --rd-trazo: #6E6A61; --rd-acento-texto: #FF8A63;
-  --rd-dep-nat: #6FA8E8; --rd-dep-fue: #E07070; --rd-dep-pad: #A9C95A; --rd-dep-sen: #E3A93F;
-  --rd-dep-spi: #4FC2C2; --rd-dep-lib: #AEB3BC; --rd-dep-otro1: #AC9BD8; --rd-dep-otro2: #D8906A; --rd-dep-otro3: #8FB89A;
+  --rd-papel: #17181B;
+  --rd-superficie: #222429;
+  --rd-superficie-suave: #1D1F23;
+  --rd-hundido: #2C2E34;
+  --rd-tinta: #F1EEE7;
+  --rd-apagado: #ABA79D;
+  --rd-linea: #3A3C42;
+  --rd-trazo: #6E6A61;
+  --rd-acento: #D9552B;
+  --rd-acento-texto: #FF8A63;
+  --rd-dep-nat: #6FA8E8;
+  --rd-dep-fue: #E07070;
+  --rd-dep-pad: #A9C95A;
+  --rd-dep-sen: #E3A93F;
+  --rd-dep-spi: #4FC2C2;
+  --rd-dep-lib: #AEB3BC;
+  --rd-dep-otro1: #AC9BD8;
+  --rd-dep-otro2: #D8906A;
+  --rd-dep-otro3: #8FB89A;
+  --rd-rail: #1D1F23;
+  --rd-rail-hover: #2C2E34;
+  --rd-activo: #3D2A23;
+  --rd-cat-aprendizaje: #2B6CB0;
+  --rd-cat-salud: #8A4F9E;
+  --rd-cat-bienestar: #1F8A6A;
+  --rd-cat-ejercicio: #B8801A;
+  --rd-cat-otra: #8A8F98;
+  --rd-sube: #5CC295;
+  --rd-baja: #FF8A6B;
+  --rd-ambar: #E0A33A;
+  --rd-rayado: #CFC9BA;
+  --rd-descanso: #E0B35A;
+  --rd-pausa: #C98A1B;
+  --rd-sobre-acento: #FFFFFF;
+  --rd-foco: #D9552B;
+  --color-bg: #17181B;
+  --color-surface: #222429;
+  --color-surface-2: #2C2E34;
+  --color-text: #F1EEE7;
+  --color-text-muted: #ABA79D;
+  --color-border: rgba(255,255,255,0.10);
+  --color-border-soft: rgba(255,255,255,0.06);
+  --color-primary: #FF8A63;
+  --color-primary-hover: #FFA385;
+  --color-primary-strong: #FFC2AD;
+  --color-primary-tint: #3D2A23;
+  --color-primary-tint-2: #33241F;
+  --color-on-primary: #17181B;
+  --color-header-bg: #2A201C;
+  --color-header-fg: rgba(241,238,231,0.80);
+  --color-header-fg-full: #F1EEE7;
+  --color-header-hover: rgba(241,238,231,0.10);
+  --color-header-active: rgba(241,238,231,0.18);
+  --color-subheader-bg: #221A17;
+  --color-danger: #F87171;
+  --color-danger-tint: #3B1A1E;
+  --color-danger-text: #FCA5A5;
+  --pill-vencida-bg: #3B1A1E;
+  --pill-vencida-text: #FCA5A5;
+  --pill-hoy-bg: #3A2E12;
+  --pill-hoy-text: #FCD34D;
+  --pill-neutro-bg: #2A2D3A;
+  --pill-neutro-text: #D1D5DB;
+  --pill-ok-bg: #14301F;
+  --pill-ok-text: #86EFAC;
+  --mapa-pendiente: #2C2E34;
+  --mapa-antes: #9A4A30;
+  --mapa-actual: #FF8A63;
+  --mapa-ciudad: #F1EEE7;
+  --mapa-borde: #1B1D27;
+  --hb-cat-1: #338ced;
+  --hb-cat-2: #e76624;
+  --hb-cat-3: #00a888;
+  --hb-cat-4: #d28e05;
+  --hb-cat-5: #e24d8b;
+  --hb-cat-6: #0aac23;
+  --hb-cat-7: #9887ef;
+  --hb-cat-8: #eb6263;
+  --color-acento: #FF8A63;
+  --color-acento-hover: #FFA385;
+  --color-acento-fuerte: #FFC2AD;
+  --color-on-danger: #FFFFFF;
+  --color-error: #EF4444;
+  --color-sombra: #000000;
+  --color-sombra-acento: #B93E15;
+  --color-brillo: #FFFFFF;
+  --marco-header-bg: #16181D;
+  --marco-primary: #B93E15;
+  --color-warning: #F59E0B;
+  --color-warning-text: #B45309;
+  --estado-ok: #22C55E;
+  --estado-off: #6B7280;
+  --texto-tenue: #D1D5DB;
+  --icono-tenue: #9CA3AF;
+  --sec-vencidas: #EF4444;
+  --sec-hoy: #F59E0B;
+  --sec-semana: #10B981;
+  --sec-resto: #6B7280;
+  --sec-sin: #9CA3AF;
+  --chip-cat-texto: #3B2A2A;
+  --icono-shopping-cart: #81C784;
+  --icono-fuerte-shopping-cart: #388E3C;
+  --icono-work: #90CAF9;
+  --icono-fuerte-work: #1565C0;
+  --icono-home: #FFCC80;
+  --icono-fuerte-home: #E65100;
+  --icono-star: #FFD54F;
+  --icono-fuerte-star: #F57F17;
+  --icono-event: #F48FB1;
+  --icono-fuerte-event: #AD1457;
+  --icono-settings: #90A4AE;
+  --icono-fuerte-settings: #37474F;
+  --icono-person: #80DEEA;
+  --icono-fuerte-person: #006064;
+  --icono-code: #CE93D8;
+  --icono-fuerte-code: #6A1B9A;
+  --icono-lightbulb: #FFF176;
+  --icono-fuerte-lightbulb: #F57F17;
+  --icono-restaurant: #FFAB91;
+  --icono-fuerte-restaurant: #BF360C;
+  --icono-directions-car: #EF9A9A;
+  --icono-fuerte-directions-car: #B71C1C;
+  --icono-fitness-center: #80CBC4;
+  --icono-fuerte-fitness-center: #00695C;
+  --icono-payments: #A5D6A7;
+  --icono-fuerte-payments: #2E7D32;
+  --icono-medical-services: #EF9A9A;
+  --icono-fuerte-medical-services: #B71C1C;
+  --icono-school: #9FA8DA;
+  --icono-fuerte-school: #283593;
+  --icono-pet-page: #BCAAA4;
+  --icono-fuerte-pet-page: #4E342E;
+  --icono-favorite: #F48FB1;
+  --icono-fuerte-favorite: #AD1457;
+  --icono-build: #B0BEC5;
+  --icono-fuerte-build: #455A64;
+  --icono-call: #A5D6A7;
+  --icono-fuerte-call: #2E7D32;
+  --icono-list: #9E9E9E;
+  --icono-fuerte-list: #424242;
+  --icono-defecto: #757575;
+  --icono-fuerte-defecto: #374151;
 }

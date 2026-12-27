@@ -51,7 +51,7 @@ export default function Sidebar({
         <span className="sidebar-logo">MyTask</span>
         <span
           className="sidebar-realtime"
-          style={{ background: realtimeConectado ? '#22c55e' : '#6b7280' }}
+          style={{ background: realtimeConectado ? 'var(--estado-ok)' : 'var(--estado-off)' }}
           title={realtimeConectado ? 'Realtime activo' : 'Sin Realtime'}
           aria-hidden="true"
         />

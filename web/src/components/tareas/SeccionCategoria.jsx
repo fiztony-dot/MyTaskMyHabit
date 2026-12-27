@@ -13,7 +13,7 @@ export default function SeccionCategoria({ categoria, tareas, catData, onEdit, o
 
   const nombre = categoria?.titulo ?? 'Sin categoría'
   const icono = categoria?.icono ?? 'label_off'
-  const color = categoria ? 'var(--color-primary)' : '#9ca3af'
+  const color = categoria ? 'var(--color-primary)' : 'var(--icono-tenue)'
 
   return (
     <section className="t-section">
@@ -28,7 +28,7 @@ export default function SeccionCategoria({ categoria, tareas, catData, onEdit, o
         >
           {icono}
         </span>
-        <span className="t-section-name" style={{ color }}>
+        <span className="t-section-name" style={{ '--sec': color }}>
           {nombre.toUpperCase()}
         </span>
         <span className="t-section-count">{tareas.length}</span>

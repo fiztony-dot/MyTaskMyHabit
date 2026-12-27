@@ -2,7 +2,7 @@
    Solo escritorio. */
 
 .app-layout:has(.hb-raiz) .app-panel { min-width: 0; }
-.app-layout:has(.hb-raiz) .app-sidebar { --color-header-bg: #16181D; --color-subheader-bg: #16181D; --color-primary: #B93E15; }
+.app-layout:has(.hb-raiz) .app-sidebar { --color-header-bg: var(--marco-header-bg); --color-subheader-bg: var(--marco-header-bg); --color-primary: var(--marco-primary); }
 
 .hb-raiz { position: relative; flex: 1; min-height: 0; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--rd-papel); color: var(--rd-tinta); font: 400 var(--rd-texto)/1.4 var(--rd-sans); }
 .hb-hoja { max-width: 1600px; margin: 0 auto; padding: 24px 40px 40px; display: flex; flex-direction: column; gap: 12px; }
@@ -32,7 +32,7 @@
 .hb-raiz .hb-pestanas button, .hb-raiz .hb-chips button { padding: 6px 14px; border: 1px solid var(--rd-linea); border-radius: 999px; background: transparent; }
 .hb-raiz .hb-pestanas button[aria-selected="true"], .hb-raiz .hb-chips button[aria-pressed="true"] { background: var(--rd-tinta); border-color: var(--rd-tinta); color: var(--rd-papel); }
 .hb-raiz .hb-rangos button { padding: 6px 12px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio); background: var(--rd-superficie); font-size: var(--rd-texto-s); }
-.hb-raiz .hb-rangos button[aria-pressed="true"] { background: var(--rd-acento); border-color: var(--rd-acento); color: #fff; }
+.hb-raiz .hb-rangos button[aria-pressed="true"] { background: var(--rd-acento); border-color: var(--rd-acento); color: var(--rd-sobre-acento); }
 .hb-raiz .hb-boton { padding: 6px 12px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio); background: var(--rd-superficie-suave); font-size: var(--rd-texto-s); }
 .hb-raiz .hb-icono { display: inline-flex; padding: 6px; }
 .hb-icono .material-icons { font-size: 18px; }

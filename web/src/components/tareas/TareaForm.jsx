@@ -197,7 +197,7 @@ export default function TareaForm({ tarea, categorias, onGuardar, onEliminar, on
             </div>
             <div className="m-field">
               <label className="m-label" htmlFor="tf-hora">
-                Hora límite{!form.fecha_limite && <span style={{ color: '#d1d5db' }}> (requiere fecha)</span>}
+                Hora límite{!form.fecha_limite && <span style={{ color: 'var(--texto-tenue)' }}> (requiere fecha)</span>}
               </label>
               <TimePicker
                 id="tf-hora"
@@ -242,7 +242,7 @@ export default function TareaForm({ tarea, categorias, onGuardar, onEliminar, on
 
           <AdjuntosSection ref={adjuntosRef} tareaId={esEdicion ? tarea?.id : null} />
 
-          {error && <p style={{ color: '#ef4444', fontSize: '.8125rem', margin: '0 0 .75rem' }}>{error}</p>}
+          {error && <p style={{ color: 'var(--color-error)', fontSize: '.8125rem', margin: '0 0 .75rem' }}>{error}</p>}
 
           <div className="m-footer">
             {esEdicion && (

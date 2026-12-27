@@ -48,7 +48,7 @@
 }
 .c-btn-nueva {
   padding: 0.4rem 0.875rem;
-  background: var(--color-primary-hover);
+  background: var(--color-acento-hover);
   color: var(--color-on-primary);
   border: none;
   border-radius: var(--r-sm);
@@ -61,7 +61,7 @@
   font-family: inherit;
   transition: background var(--t-fast);
 }
-.c-btn-nueva:hover { background: var(--color-primary-strong); }
+.c-btn-nueva:hover { background: var(--color-acento-fuerte); }
 
 /* ── Lista ── */
 .c-list {
@@ -83,7 +83,7 @@
   transition: box-shadow var(--t-fast), border-color var(--t-fast);
 }
 .c-item:hover {
-  box-shadow: 0 1px 4px rgba(185,62,21,0.08);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-sombra-acento) 8%, transparent);
   border-color: var(--color-primary-tint);
 }
 .c-item.inactiva {
@@ -99,7 +99,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--r-sm);
-  background: rgba(0, 0, 0, 0.05);
+  background: color-mix(in srgb, var(--color-sombra) 5%, transparent);
 }
 .c-item-body {
   flex: 1;
@@ -175,7 +175,7 @@
 .c-error button {
   margin-top: 0.5rem;
   padding: 0.35rem 0.875rem;
-  background: var(--color-primary);
+  background: var(--color-acento);
   color: var(--color-on-primary);
   border: none;
   border-radius: var(--r-sm);
@@ -188,7 +188,7 @@
 .cf-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.45);
+  background: color-mix(in srgb, var(--color-sombra) 45%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -201,7 +201,7 @@
   padding: 1.375rem 1.25rem 1.25rem;
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.20);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--color-sombra) 20%, transparent);
   border: 1px solid var(--color-border);
 }
 .cf-header {
@@ -296,7 +296,7 @@
 }
 .cf-btn-primary {
   padding: 0.525rem 1.125rem;
-  background: var(--color-primary-hover);
+  background: var(--color-acento-hover);
   color: var(--color-on-primary);
   border: none;
   border-radius: var(--r-sm);
@@ -307,7 +307,7 @@
   font-family: inherit;
   transition: background var(--t-fast);
 }
-.cf-btn-primary:hover:not(:disabled) { background: var(--color-primary-strong); }
+.cf-btn-primary:hover:not(:disabled) { background: var(--color-acento-fuerte); }
 .cf-btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
 .cf-btn-secondary {
   padding: 0.525rem 0.875rem;

@@ -43,13 +43,13 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 400;
-  background: var(--color-primary);
+  background: var(--color-acento);
   color: var(--color-on-primary);
   padding: 0.5rem 1rem;
   border-radius: var(--r-sm);
   font-size: 0.875rem;
   font-weight: 600;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-sombra) 18%, transparent);
   animation: lf-aviso-in 0.2s ease;
 }
 @keyframes lf-aviso-in {
@@ -62,7 +62,7 @@
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: rgba(0,0,0,0.42);
+  background: color-mix(in srgb, var(--color-sombra) 42%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -226,7 +226,7 @@
   background: var(--color-surface);
   border: 1.5px solid var(--color-border);
   border-radius: var(--r-sm);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-sombra) 14%, transparent);
   max-height: 220px;
   overflow-y: auto;
 }
@@ -415,7 +415,7 @@
 }
 
 .lugar-modal-btn--guardar {
-  background: var(--color-primary);
+  background: var(--color-acento);
   color: var(--color-on-primary);
 }
 .lugar-modal-btn--guardar:hover:not(:disabled) {

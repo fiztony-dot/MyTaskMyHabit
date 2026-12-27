@@ -22,7 +22,7 @@ export default function CabeceraTareas({
         MIS TAREAS ({totalPendientes})
         <span
           className="t-realtime-dot"
-          style={{ background: realtimeConectado ? '#22c55e' : '#6b7280' }}
+          style={{ background: realtimeConectado ? 'var(--estado-ok)' : 'var(--estado-off)' }}
           title={realtimeConectado ? 'Sincronización en tiempo real activa' : 'Sin sincronización en tiempo real'}
         />
       </h1>

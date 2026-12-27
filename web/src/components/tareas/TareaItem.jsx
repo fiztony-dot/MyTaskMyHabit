@@ -1,7 +1,7 @@
 import { getIconColor } from '../../lib/iconColors'
 import '../../styles/tareas.css'
 
-const CAT_TEXT_COLOR = '#3B2A2A'
+const CAT_TEXT_COLOR = 'var(--chip-cat-texto)'
 
 function clasificarFecha(fechaStr, completada) {
   if (!fechaStr || completada) return null

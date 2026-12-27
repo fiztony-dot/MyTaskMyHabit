@@ -1345,7 +1345,7 @@ export default function MyTravel() {
                 <button className="lugar-modal-btn lugar-modal-btn--cancelar"
                   onClick={() => setConfirmEliminar(null)}>Cancelar</button>
                 <button className="lugar-modal-btn"
-                  style={{ background: 'var(--color-danger)', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)' }}
+                  style={{ background: 'var(--color-danger)', color: 'var(--color-on-danger)', border: 'none', borderRadius: 'var(--r-sm)' }}
                   onClick={confirmarEliminar}>Eliminar</button>
               </div>
             </div>

@@ -1,14 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../hooks/useAuth'
 import Icono from './Icono'
+import PanelTema from './PanelTema'
 import { MODULOS } from './modulos'
 import '../../styles/marco.css'
 import '../../styles/rail.css'
-
-const THEME_ICON  = { auto: 'temaAuto', light: 'temaClaro', dark: 'temaOscuro' }
-const THEME_LABEL = { auto: 'Tema automático', light: 'Tema claro', dark: 'Tema oscuro' }
 
 // Cada página monta su barra: con teclado, el foco vuelve al módulo que se acaba de abrir
 let enfocarActivo = false
@@ -16,7 +13,6 @@ let enfocarActivo = false
 export default function Rail({ onMenuOpen }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { pref, cyclePref } = useTheme()
   const { logout } = useAuth()
 
   // Lo que no es Viajes, Hábitos ni Ejercicio cuelga de Tareas
@@ -65,9 +61,7 @@ export default function Rail({ onMenuOpen }) {
 
       {/* ── Controles globales (solo escritorio) ── */}
       <div className="rail-global" role="group" aria-label="Controles globales">
-        <button className="rail-global-btn" onClick={cyclePref} aria-label={THEME_LABEL[pref]} title="Tema">
-          <Icono nombre={THEME_ICON[pref]} />
-        </button>
+        <PanelTema />
         <button className="rail-global-btn" onClick={() => navigate('/cambiar-password')} aria-label="Cambiar contraseña" title="Cambiar contraseña">
           <Icono nombre="contrasena" />
         </button>
