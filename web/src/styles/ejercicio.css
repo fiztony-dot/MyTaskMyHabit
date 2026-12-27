@@ -179,6 +179,27 @@
 @keyframes ej-latido { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .ej-esqueleto > div { animation: none; } }
 
+/* Un mes de seis semanas (más de 42 celdas con los días de la semana): celdas algo más bajas */
+@media (min-width: 768px) {
+  .ej-raiz .ej-mensual:has(> :nth-child(43)) .ej-dia { height: clamp(38px, calc((100vh - 572px) / 6), 71px); padding-block: 1px; }
+}
+
+/* Ventana baja y tarjetas en una fila (1912 × 818): tarjetas y calendario más bajos */
+@media (min-width: 1564px) and (max-height: 899px) {
+  .ej-raiz { --ej-alto-tarjeta: 156px; }
+  .ej-hoja { padding-bottom: 12px; gap: 8px; }
+  .ej-heroe { padding-bottom: 6px; }
+  .ej-heroe-n { font-size: 40px; }
+  .ej-cifras > div > div:first-child { font-size: 22px; }
+  .ej-encabezado { margin-bottom: 6px; }
+  .ej-raiz .ej-tarjeta { padding: 7px 12px; gap: 2px; }
+  .ej-tarjeta-n { font-size: 22px; }
+  .ej-tarjeta-datos { gap: 0 8px; }
+  .ej-tarjeta-datos > span { line-height: 1.2; }
+  .ej-mini { height: 14px; }
+  .ej-mensual { gap: 4px; }
+}
+
 /* Pantalla baja y con las tarjetas en dos filas (1280 × 800): las mismas filas, más juntas */
 @media (min-width: 768px) and (max-width: 1563px) and (max-height: 899px) {
   .ej-raiz { --ej-alto-tarjeta: 132px; }
@@ -195,6 +216,7 @@
   .ej-tarjeta-datos > span { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 6px; }
   .ej-mini { height: 14px; }
   .ej-tarjeta-pie { line-height: 1.3; }
+  .ej-meses { height: 240px; }
   .ej-mensual { gap: 4px; }
 }
 

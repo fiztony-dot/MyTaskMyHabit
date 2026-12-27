@@ -8,7 +8,8 @@ export default function CabeceraModulo({ modulo, children }) {
   return (
     <header className="cm">
       <span className="cm-icono"><Icono nombre={m.clave} tam={30} /></span>
-      <div className="cm-texto">
+      {/* title: en ventanas bajas el subtítulo no se ve */}
+      <div className="cm-texto" title={m.subtitulo}>
         <div className="cm-sobre">Módulo</div>
         <h1 className="cm-nombre">{m.nombre}</h1>
         <p className="cm-subtitulo">{m.subtitulo}</p>

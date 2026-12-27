@@ -1558,7 +1558,12 @@ button.mapa-opcion:focus-visible { box-shadow: none; }
   outline: none;
 }
 
-/* Panel flotante (< 1100px) */
+/* Panel flotante (< 1228px): flota sobre el mapa, sin tapar la cabecera ni las cifras */
+.travel-contenido { position: relative; }
+.travel-contenido:has(> .travel-panel--floating:not(.travel-panel--collapsed)) .mapa-controls--right { margin-right: 260px; }
+.travel-contenido:has(> .travel-panel--floating:not(.travel-panel--collapsed)) .mapa-timeline { padding-right: 272px; }
+.travel-contenido:has(> .travel-panel--floating.travel-panel--collapsed) .mapa-controls--right { margin-right: 40px; }
+.travel-contenido:has(> .travel-panel--floating.travel-panel--collapsed) .mapa-timeline { padding-right: 52px; }
 .travel-panel--floating {
   position: absolute;
   right: 0;

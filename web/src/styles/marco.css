@@ -50,3 +50,12 @@
 .app-layout:has(.cm) .t-search-input::placeholder { color: var(--rd-apagado); }
 .app-layout:has(.cm) .t-search-input:focus { outline: 2px solid var(--rd-acento); outline-offset: 1px; background: var(--rd-superficie); }
 .app-layout:has(.cm) .t-search-clear, .app-layout:has(.cm) .t-search-clear:hover { color: var(--rd-apagado); }
+
+/* Ventanas bajas, del ancho que sean: cabecera compacta */
+@media (min-width: 768px) and (max-height: 899px) {
+  .cm { gap: 14px; min-height: 0; height: 70px; padding-bottom: 10px; }
+  .cm-icono { width: 44px; height: 44px; border-radius: 12px; }
+  .cm-icono svg { width: 24px; height: 24px; }
+  .cm .cm-nombre { font-size: 30px; }
+  .cm .cm-subtitulo { display: none; }
+}
