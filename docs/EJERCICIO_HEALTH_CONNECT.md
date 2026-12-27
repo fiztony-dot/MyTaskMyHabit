@@ -679,7 +679,9 @@ Rangos 30 días / 90 días / 12 meses / Todo, botón de actualizar y tres pesta�
 
 - **Pruebas en el PC:** importación, repetición, cambios, borrado por aviso, ausencia, token caducado, métricas tardías, pasos con dos orígenes, desfase, tiempo activo, etiquetas, copias y exclusiones.
 - **Emulador** (datos inventados, sin red): crear e importar; repetir y reimportar sin cambios; etiquetar; exportar y restaurar con el mismo contenido; base dañada conservada, con aviso, y recuperada al restaurar. Las tablas de `tareas_db` tienen los mismos recuentos y huellas antes y después.
-- **Móvil real: pendiente.** No estaba conectado. Falta comparar con E1a (1.4), repetir la importación, ver los tramos de una natación, etiquetar un «Entrenamiento libre» y reimportar, comparar `tareas_db` y «Verificar sin subir» de hábitos. La lectura en segundo plano y el permiso real tampoco se han probado.
+- **Móvil real** (tras `installDebug`), comprobado desde el PC leyendo solo recuentos: coincide con E1a (1.4), con 9 sesiones en 30 días (5 de natación, 1 de senderismo y 3 de «Entrenamiento libre»), 7 días de pasos y 7 de frecuencia en reposo; las 5 nataciones tienen tramos guardados. Las tablas de `tareas_db` tienen los mismos recuentos y huellas antes y después de instalar.
+- **Móvil real**, confirmado por el usuario: la importación se repite sin cambios (misma lista de sesiones); la etiqueta se conserva tras volver a importar; «Verificar sin subir» de hábitos dice «Verificación correcta»; «Exportar a archivo» pregunta por el segundo archivo, el de ejercicio, con el aviso de que no va cifrado.
+- **Sin probar:** la lectura en segundo plano, el tema claro y TalkBack. Tampoco consta que en el móvil se hayan visto los tramos en pantalla, restaurado una copia, cambiado el objetivo de pasos ni usado «Guardar fuera».
 - **Para E2b:** cambiar una etiqueta no toca la fila de la sesión; el envío tiene que detectarlo comparando las dos tablas (ver 13.6).
 
 ---
