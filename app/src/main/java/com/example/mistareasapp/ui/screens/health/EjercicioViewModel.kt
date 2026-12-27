@@ -22,6 +22,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -55,16 +56,19 @@ class EjercicioViewModel(application: Application) : AndroidViewModel(applicatio
     private val _vista = MutableStateFlow(VistaEjercicio())
     val vista = _vista.asStateFlow()
     private val hoy = MutableStateFlow(LocalDate.now().toString())
-    private var observando = false
+    private var observada: SaludDatabase? = null
+    private var observacion: Job? = null
 
     private val dao get() = SaludDatabase.obtener(app).dao()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observar() {
-        if (observando) return
-        observando = true
-        viewModelScope.launch {
-            val dao = dao
+        val db = SaludDatabase.obtener(app)
+        if (observada === db) return
+        observada = db
+        observacion?.cancel()
+        observacion = viewModelScope.launch {
+            val dao = db.dao()
             val pasosHoy = hoy.flatMapLatest { dao.observarPasos(it) }
             combine(dao.ultimas(30), dao.etiquetas(), dao.ultimoReposo(), dao.primerDia()) { s, e, r, d ->
                 DatosEjercicio(s, e.associate { (it.origen to it.inicioMs) to it.etiqueta }, null, r, d)

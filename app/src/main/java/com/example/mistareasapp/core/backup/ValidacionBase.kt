@@ -18,14 +18,23 @@ private const val NO_ES_BASE = "El archivo no es una base de datos SQLite válid
  * Por qué no se puede importar ni restaurar [fichero], o null si vale. [inspeccionar] lo abre sin
  * modificarlo y puede lanzar una excepción si no se deja leer.
  */
-fun motivoDeRechazo(fichero: File, versionEsperada: Int, inspeccionar: (File) -> DatosBase): String? {
+fun motivoDeRechazo(fichero: File, versionEsperada: Int, inspeccionar: (File) -> DatosBase): String? =
+    motivoDeRechazo(fichero, versionEsperada, TABLAS_ESPERADAS, inspeccionar)
+
+/** Lo mismo para una base con otras tablas. */
+fun motivoDeRechazo(
+    fichero: File,
+    versionEsperada: Int,
+    tablasEsperadas: Set<String>,
+    inspeccionar: (File) -> DatosBase
+): String? {
     if (!esBaseSqlite(fichero)) return NO_ES_BASE
     val datos = try {
         inspeccionar(fichero)
     } catch (e: Exception) {
         return "El archivo está dañado y no se puede leer."
     }
-    val faltan = TABLAS_ESPERADAS - datos.tablas
+    val faltan = tablasEsperadas - datos.tablas
     return when {
         !datos.integra -> "El archivo está dañado: no pasa la comprobación de integridad."
         datos.version != versionEsperada ->

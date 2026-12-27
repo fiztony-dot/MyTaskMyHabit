@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mistareasapp.data.habits.migracion.TablaHabitos
+import com.example.mistareasapp.ui.screens.health.rememberGuardarSalud
 import com.example.mistareasapp.viewmodel.Habits.MigracionHabitosViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -94,9 +95,13 @@ private fun SeccionCopiasAutomaticas(vm: MigracionHabitosViewModel, libre: Boole
     var verTodas by remember { mutableStateOf(false) }
     var aRestaurar by remember { mutableStateOf<CopiaLocal?>(null) }
     var aGuardar by remember { mutableStateOf<CopiaLocal?>(null) }
+    val guardarSalud = rememberGuardarSalud()
     val guardar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val copia = aGuardar
-        if (uri != null && copia != null) vm.guardarFuera(copia, uri)
+        if (uri != null && copia != null) {
+            vm.guardarFuera(copia, uri)
+            guardarSalud()
+        }
     }
     LaunchedEffect(Unit) { vm.cargarCopias() }
     val formato = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")

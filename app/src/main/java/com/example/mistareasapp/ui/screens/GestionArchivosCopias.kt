@@ -20,6 +20,8 @@ import com.example.mistareasapp.core.backup.BackupAutoWorker
 import com.example.mistareasapp.core.backup.ResultadoImportacion
 import com.example.mistareasapp.data.AppDatabase
 import com.example.mistareasapp.data.DatabaseBackup
+import com.example.mistareasapp.ui.screens.health.SeccionCopiaSalud
+import com.example.mistareasapp.ui.screens.health.rememberGuardarSalud
 import com.example.mistareasapp.viewmodel.Tasks.TareasViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,11 +54,15 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
         backups = cargarBackups(context)
     }
 
+    // Al exportar la base se ofrece guardar además el ejercicio, en un fichero aparte
+    val guardarSalud = rememberGuardarSalud()
+
     // ── Lanzadores SAF (compatibilidad con ficheros externos) ─────────────────
     val exportarLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         uri?.let {
+            guardarSalud()
             scope.launch(Dispatchers.IO) {
                 DatabaseBackup.exportDatabase(context, it)
                 withContext(Dispatchers.Main) {
@@ -344,6 +350,11 @@ fun GestionDatosScreen(viewModel: TareasViewModel) {
                     ) { Text("Seleccionar archivo…") }
                 }
             }
+        }
+
+        item {
+            Spacer(Modifier.height(8.dp))
+            SeccionCopiaSalud()
         }
 
         item { Spacer(Modifier.height(32.dp)) }

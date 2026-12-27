@@ -1,19 +1,31 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los datos de salud no salen del móvil con las copias de Android. El resto se copia como siempre.
+     Android 12 o posterior: copia en la nube y traspaso entre móviles. -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="database" path="salud_db" />
+        <exclude domain="database" path="salud_db-wal" />
+        <exclude domain="database" path="salud_db-shm" />
+        <exclude domain="database" path="salud_db-journal" />
+        <exclude domain="database" path="salud_db.importando" />
+        <exclude domain="file" path="ejercicio_estado.json" />
+        <exclude domain="file" path="ejercicio_estado.json.tmp" />
+        <exclude domain="file" path="backups_salud/" />
+        <exclude domain="external" path="backups_salud/" />
+        <exclude domain="file" path="bases_danadas_salud/" />
+        <exclude domain="external" path="bases_danadas_salud/" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="salud_db" />
+        <exclude domain="database" path="salud_db-wal" />
+        <exclude domain="database" path="salud_db-shm" />
+        <exclude domain="database" path="salud_db-journal" />
+        <exclude domain="database" path="salud_db.importando" />
+        <exclude domain="file" path="ejercicio_estado.json" />
+        <exclude domain="file" path="ejercicio_estado.json.tmp" />
+        <exclude domain="file" path="backups_salud/" />
+        <exclude domain="external" path="backups_salud/" />
+        <exclude domain="file" path="bases_danadas_salud/" />
+        <exclude domain="external" path="bases_danadas_salud/" />
     </device-transfer>
-    -->
 </data-extraction-rules>
