@@ -30,6 +30,24 @@ export function mover(periodo, t, pasos) {
   return masDias(inicio, dia - 1);
 }
 
+/** Mueve el periodo sin pasar de hoy: desde una semana pasada, «3 meses» adelante no puede caer en el futuro. */
+export function moverHasta(periodo, t, pasos, hoy) {
+  const a = mover(periodo, t, pasos);
+  return hoy && a > hoy ? hoy : a;
+}
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** «Del 1 al 31 de diciembre»; el año solo si no es el de hoy o si cambia. */
+export function textoFechas(desde, hasta, hoy) {
+  const larga = (t) => `${+t.slice(8)} de ${MESES[+t.slice(5, 7) - 1]}`;
+  const anio = (t) => (t.slice(0, 4) === hoy.slice(0, 4) ? '' : ` de ${t.slice(0, 4)}`);
+  if (desde === hasta) return `El ${larga(desde)}${anio(desde)}`;
+  if (desde.slice(0, 7) === hasta.slice(0, 7)) return `Del ${+desde.slice(8)} al ${larga(hasta)}${anio(hasta)}`;
+  if (desde.slice(0, 4) === hasta.slice(0, 4)) return `Del ${larga(desde)} al ${larga(hasta)}${anio(hasta)}`;
+  return `Del ${larga(desde)} de ${desde.slice(0, 4)} al ${larga(hasta)} de ${hasta.slice(0, 4)}`;
+}
+
 /** La fecha de España, sea cual sea la zona del ordenador. */
 export const fechaEspana = (ahora = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora);
 

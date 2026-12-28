@@ -174,8 +174,11 @@ function pesoTarjeta(r) {
 }
 
 // ---- Diario -------------------------------------------------------------------------------
+/** El Diario va por semanas o por meses: con «3 meses» o «Año» elegidos, enseña el mes. */
+const periodoDiario = (v) => (v.periodo === 'semana' ? 'semana' : 'mes');
+
 function diarioPantalla() {
-  const [a, b] = C.rango('mes', vista.ancla);
+  const [a, b] = C.rango(periodoDiario(vista), vista.ancla);
   const conDatos = datos.apuntes.filter((x) => x.fecha >= a && x.fecha <= b);
   if (!vista.dia || vista.dia < a || vista.dia > b) vista.dia = hoy >= a && hoy <= b ? hoy : conDatos.map((x) => x.fecha).sort().at(-1) ?? a;
   const celdas = [];
@@ -367,14 +370,14 @@ export function cuerpo(d, v, dia, p) {
   vista = v;
   hoy = dia;
   const enDiario = p === 'diario';
-  const periodo = enDiario ? 'mes' : vista.periodo;
+  const periodo = enDiario ? periodoDiario(vista) : vista.periodo;
   const [a, b] = C.rango(periodo, vista.ancla);
   const r = C.resumen(datos, a, b, hoy);
   const barra = `<div class="periodo">
       <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, vista.ancla)}</h2>
       <button class="flecha" data-mover="1" aria-label="Periodo siguiente" ${b >= hoy ? 'disabled' : ''}>›</button>
-      <span class="gris">${C.recuento(r)}</span>
-      <div class="selector" role="group" aria-label="Periodo">${PERIODOS.map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}" ${enDiario && k !== 'mes' ? 'disabled title="El Diario va por meses"' : ''}>${n}</button>`).join('')}</div></div>`;
+      <span class="gris">${C.textoFechas(a, b, hoy)} · ${C.recuento(r)}</span>
+      <div class="selector" role="group" aria-label="Periodo">${PERIODOS.filter(([k]) => !enDiario || k === 'semana' || k === 'mes').map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>`;
   if (p === 'resumen') {
     const [x, y] = C.rango(periodo, C.mover(periodo, vista.ancla, -1));
     return barra + (!r.dias && r.enCurso ? soloHoy(r, p) : resumenPantalla(r, C.resumen(datos, x, y, hoy)));
@@ -388,7 +391,7 @@ export function cuerpo(d, v, dia, p) {
  */
 export function pulsar(v, d, pestana) {
   if (d.periodo) v.periodo = d.periodo;
-  else if (d.mover) v.ancla = C.mover(pestana === 'diario' ? 'mes' : v.periodo, v.ancla, +d.mover);
+  else if (d.mover) v.ancla = C.moverHasta(pestana === 'diario' ? periodoDiario(v) : v.periodo, v.ancla, +d.mover, hoy);
   else if (d.dia) v.dia = d.dia;
   else if (d.orden) v.orden = [d.orden, v.orden[0] === d.orden ? -v.orden[1] : d.orden === 'nombre' ? 1 : -1];
   else if (d.alimento !== undefined) v.alimento = d.alimento;

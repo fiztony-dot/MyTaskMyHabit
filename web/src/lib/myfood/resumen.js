@@ -197,7 +197,7 @@ export function resumenHtml(datos, vista, hoy) {
   return `<div class="periodo">
       <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, ancla)}</h2>
       <button class="flecha" data-mover="1" aria-label="Periodo siguiente" ${b >= hoy ? 'disabled' : ''}>›</button>
-      <span class="gris">${C.recuento(r)}</span>
+      <span class="gris">${C.textoFechas(a, b, hoy)} · ${C.recuento(r)}</span>
       <div class="selector" role="group" aria-label="Periodo">${PERIODOS.map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>
     ${actual ? lineaHoy(datos, hoy) : ''}
     ${cifras(datos, r, previo, referencia, actual && !r.dias)}

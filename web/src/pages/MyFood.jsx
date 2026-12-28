@@ -148,7 +148,7 @@ function Seccion() {
           {!cargando && !fallo && !datos && (
             <section className="tarjeta"><p className="nota">Todavía no ha llegado ningún envío. En el móvil: Ajustes → Enviar a la web.</p></section>
           )}
-          {datos && enInformes && <Informes datos={datos} hoy={hoy} onDia={irADia} onAlimento={irAAlimento} />}
+          {datos && enInformes && <Informes datos={datos} hoy={hoy} vista={vista.current} onDia={irADia} onAlimento={irAAlimento} />}
           {datos && !enInformes && <div key="datos" className="mf-contenido" ref={contenido} onClick={pulsado} onInput={escrito} dangerouslySetInnerHTML={{ __html: html }} />}
         </div>
       </main>

@@ -102,9 +102,9 @@ function Periodo({ datos, eleccion, hoy, onCambio }) {
         </div>
       ) : (
         <div className="mf-mover">
-          <button className="flecha" aria-label="Periodo anterior" onClick={() => onCambio({ ancla: C.mover(periodo, ancla, -1) })}>‹</button>
+          <button className="flecha" aria-label="Periodo anterior" onClick={() => onCambio({ ancla: C.moverHasta(periodo, ancla, -1, hoy) })}>‹</button>
           <b>{tituloPeriodo(periodo, ancla)}</b>
-          <button className="flecha" aria-label="Periodo siguiente" disabled={b >= hoy} onClick={() => onCambio({ ancla: C.mover(periodo, ancla, 1) })}>›</button>
+          <button className="flecha" aria-label="Periodo siguiente" disabled={b >= hoy} onClick={() => onCambio({ ancla: C.moverHasta(periodo, ancla, 1, hoy) })}>›</button>
         </div>
       )}
       {mal
@@ -114,7 +114,7 @@ function Periodo({ datos, eleccion, hoy, onCambio }) {
   )
 }
 
-export default function Informes({ datos, hoy, onDia, onAlimento }) {
+export default function Informes({ datos, hoy, vista, onDia, onAlimento }) {
   const [lista, setLista] = useState(null)
   const [informe, setInforme] = useState(null)
   const [elegido, setElegido] = useState(elegidoAntes)
@@ -125,7 +125,9 @@ export default function Informes({ datos, hoy, onDia, onAlimento }) {
   const [previa, setPrevia] = useState(null)
   const [enviando, setEnviando] = useState(false)
 
-  const [eleccion, setEleccion] = useState(() => periodoAntes ?? inicial(hoy))
+  // el periodo es el mismo que en las demás pestañas; solo «Personalizado» es propio de los informes
+  const [eleccion, setEleccion] = useState(() => (periodoAntes?.periodo === 'libre' ? periodoAntes
+    : { ...(periodoAntes ?? inicial(hoy)), periodo: vista.periodo, ancla: vista.ancla }))
   const [a, b] = fechasDe(eleccion)
   const mal = problemaFechas(eleccion, hoy)
   const nada = !mal && !anotado(datos, a, b, hoy).hay
@@ -133,6 +135,7 @@ export default function Informes({ datos, hoy, onDia, onAlimento }) {
   // cambiar de periodo no toca la pregunta escrita
   const cambiar = (cambios) => {
     periodoAntes = { ...eleccion, ...cambios }
+    if (periodoAntes.periodo !== 'libre') Object.assign(vista, { periodo: periodoAntes.periodo, ancla: periodoAntes.ancla })
     setEleccion(periodoAntes)
     setFallo(null)
     setExiste(null)
