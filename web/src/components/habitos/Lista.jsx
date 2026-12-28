@@ -68,7 +68,7 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
         <section key={k.id ?? 'sin'} style={{ '--c': k.color }} aria-label={k.nombre}>
           <div className="hb-linea-titulo">
             <i className="hb-punto" /><h2>{k.nombre}</h2>
-            <span className="hb-nota">{k.n} {k.n === 1 ? 'hábito' : 'hábitos'} · {tanto(k.pct)} de cumplimiento · <Variacion puntos={k.variacion.puntos} /></span>
+            <span className="hb-nota">{k.n} {k.n === 1 ? 'hábito' : 'hábitos'} · {k.pct == null ? '— sin periodos cerrados en este rango' : <>{tanto(k.pct)} de cumplimiento · <Variacion puntos={k.variacion.puntos} /></>}</span>
             <BotonCalculo de={k.nombre} onClick={() => onCalculo({ tipo: 'categoria', id: k.id })} />
           </div>
           <div className="hb-rejilla">
@@ -77,7 +77,7 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
                 <button type="button" className="hb-cubre" title={f.nombre} aria-label={`Abrir ${f.nombre}`} onClick={() => onHabito(f.id)} />
                 <b className="hb-ficha-nombre">{f.nombre}</b>
                 <span className="hb-ficha-v"><span>{tanto(f.pct)}</span><Variacion puntos={f.variacion.puntos} pausado={f.pausado} /></span>
-                <span className="hb-ficha-que">cumplimiento <BotonCalculo de={f.nombre} corto onClick={() => onCalculo({ tipo: 'habito', id: f.id })} /></span>
+                <span className="hb-ficha-que">{f.sinDatos ? 'sin periodos cerrados en este rango' : 'cumplimiento'} <BotonCalculo de={f.nombre} corto onClick={() => onCalculo({ tipo: 'habito', id: f.id })} /></span>
                 {esMaximoMensual(f.d.habito)
                   ? <MiniMaximo meses={mesesDeMaximo(f.d, rango, hoy)} unidad={f.d.habito.unidad} />
                   : <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} habito={f.d.habito} />}

@@ -39,7 +39,7 @@ function Ponderado({ x, grupos }) {
                     <th scope="row">
                       {f.nombre}
                       {f.diasEnPausa != null && <small>En pausa {f.diasEnPausa} días: peso reducido de {f.base} a {f.peso}</small>}
-                      {f.sinPeriodos && <small>Sin periodos cerrados en el rango: cuenta como 0 %</small>}
+                      {f.sinPeriodos && <small>Todos sus periodos están en pausa: cuenta como 0 %, como en el móvil</small>}
                     </th>
                     <td>{f.pct} %</td><td>{f.dificultad}</td><td>{f.peso}</td><td>{decimal(f.sobreTotal, 1)} pp</td><td>{f.producto}</td>
                   </tr>
@@ -51,7 +51,13 @@ function Ponderado({ x, grupos }) {
         </table>
       )}
       {x.fuera.length > 0 && <p className="hb-nota">No cuentan: {x.fuera.map((f) => `${f.nombre} (${f.motivo})`).join('; ')}.</p>}
-      {x.media == null ? <p>No hay ningún hábito que pese: no hay cifra.</p>
+      {x.sinCifra.length > 0 && (
+        <div className="hb-nota">
+          <p>Sin periodos cerrados en este rango: no cuentan en el promedio</p>
+          <ul>{x.sinCifra.map((f) => <li key={f.id}>{f.nombre}</li>)}</ul>
+        </div>
+      )}
+      {x.media == null ? <p>Ningún hábito tiene cifra en este rango: el % es «—».</p>
         : <Final pasos={`${x.suma} ÷ ${total} = ${decimal(x.media)} % →`} pct={x.pct} />}
     </>
   )
@@ -77,7 +83,11 @@ function Habito({ x, habito }) {
       <p>{fraseObjetivo(habito)}.</p>
       <ul>{x.reglas.map((r) => <li key={r}>{r}</li>)}</ul>
       {x.sinTope && <p>Por eso puede salir 100 % con {x.varios} por debajo del objetivo: lo que sobra en unos compensa lo que falta en otros, y el total se corta en 100 %.</p>}
-      {x.n === 0 ? <p>Todavía no hay periodos cerrados en el rango: no hay cifra.</p> : (
+      {x.pct == null ? (
+        <p><b>{x.nuevo
+          ? 'Todavía no ha cerrado ningún periodo, así que no hay cifra ni cuenta en los promedios. La tendrá cuando termine el primero.'
+          : 'No tiene periodos cerrados en este rango, así que no hay cifra ni cuenta en los promedios. Prueba con un rango más amplio.'}</b></p>
+      ) : x.n === 0 ? <p>Todos sus periodos están en pausa: cuenta como 0 %, como en el móvil.</p> : (
         <>
           <p className="hb-nota">{x.n} {x.n === 1 ? x.uno : x.varios} del {formatear(x.desde)} al {formatear(x.hasta)}{x.grupos && ' · pulsa un mes para ver sus días'}.</p>
           {x.grupos ? x.grupos.map((g) => (

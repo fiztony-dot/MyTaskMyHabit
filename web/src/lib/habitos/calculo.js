@@ -141,6 +141,18 @@ export function porcentaje(habito, periodos) {
   return Math.min(Math.max(Math.fround(mediaDePeriodos(habito, periodos).entero / 100), 0), 1)
 }
 
+/**
+ * La cifra de un hábito en el rango, o null si no hay nada que medir (y entonces no entra en ningún
+ * promedio). Como el móvil, que deja fuera al que aún no ha cerrado ningún periodo: uno que ya los ha
+ * cerrado por fecha pero los tiene todos en pausa cuenta como 0. [periodos] son los del rango.
+ */
+export function cifraDelRango(ctx, periodos) {
+  const { habito, hoy } = ctx
+  if (periodos.length > 0) return porcentaje(habito, periodos)
+  const yaCerro = habito.fecha_inicio <= finHistorico(habito.frecuencia, hoy)
+  return yaCerro && periodosCerrados(ctx).length === 0 ? 0 : null
+}
+
 /** Los pasos de porcentaje(): la suma de lo que vale cada periodo y su media en tanto por ciento. */
 export function mediaDePeriodos(habito, periodos) {
   const binario = !esLimite(habito) && habito.tipo_medicion === 'BINARIO'
@@ -182,17 +194,20 @@ export function pesoEnGeneral({ habito, dias }, hoy) {
   return peso <= 0 ? null : { base, peso, diasEnPausa }
 }
 
-/** % general ponderado (datosCalculos de Android). [datos]: { habito, pct, dias, periodosPosibles } */
+/**
+ * % general ponderado (datosCalculos de Android). [datos]: { habito, pct, dias }. Los que no tienen
+ * cifra (pct null) no suman ni arriba ni al peso; null si ninguno pesa.
+ */
 export function porcentajeGeneral(datos, hoy) {
   let total = 0
   let pesos = 0
   for (const dato of datos) {
     const w = pesoEnGeneral(dato, hoy)
-    if (!w) continue
+    if (!w || dato.pct == null) continue
     total += dato.pct * w.peso
     pesos += w.peso
   }
-  return pesos > 0 ? Math.fround(total / pesos) : 0
+  return pesos > 0 ? Math.fround(total / pesos) : null
 }
 
 /** Progreso del periodo en curso, como la tarjeta de la vista Hoy (definición actual). */
@@ -338,7 +353,7 @@ export function analizar(definiciones, registros, desde, hoy) {
       return {
         ...ctx,
         periodos,
-        pct: porcentaje(habito, periodos),
+        pct: cifraDelRango(ctx, periodos),
         racha: rachas(periodos),
         dias: diasVidaEfectivos(ctx),
         hoyEstado: estadoHoy(ctx),

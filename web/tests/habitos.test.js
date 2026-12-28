@@ -997,11 +997,80 @@ test('el detalle reproduce el % de cada hábito, categoría y el general en los 
     assert.equal(pn.tanto(pn.kpis(datos, lista, hoy, rango).general), `${global.pct} %`, rango)
     assert.equal(global.filas.reduce((t, y) => t + y.producto, 0), global.suma)
     assert.ok(Math.abs(global.media - global.pct) <= 0.5 + 1e-4)
-    assert.deepEqual(global.fuera.map((y) => y.id), [6])
-    assert.ok(global.filas.find((y) => y.id === 5).peso < global.filas.find((y) => y.id === 5).base)
+    // El 5 está en pausa desde octubre: en 30 días no tiene nada que medir
+    assert.deepEqual(global.sinCifra.map((y) => y.id), rango === '30d' ? [5, 6] : [6])
+    if (rango !== '30d') assert.ok(global.filas.find((y) => y.id === 5).peso < global.filas.find((y) => y.id === 5).base)
     for (const k of pn.resumenCategorias(datos, lista, definiciones.categorias, desde, hoy)) {
       const x = det.calculoPonderado(datos.filter((d) => d.habito.categoria_id === k.id), hoy)
       assert.equal(pn.tanto(k.pct), `${x.pct} %`, `${rango} categoría ${k.id}`)
     }
+  }
+})
+
+// ── Sin periodos cerrados en el rango, no cuenta ────────────────────────────
+
+// Hoy es 31 para que «30 días» empiece ya en diciembre: ningún mes cerrado cae dentro
+const HOY_SC = '2026-12-31'
+const escenario = (habitos, pausas = []) => {
+  const definiciones = { categorias: [{ id: 1, nombre: 'Uno' }, { id: 2, nombre: 'Dos' }], versiones: [], tareas: [], habitos, pausas }
+  const registros = habitos.flatMap((h) => f.rango('2026-01-05', '2026-12-30').filter((_, i) => (i + h.id) % 3 !== 0)
+    .map((fecha) => ({ habito_id: h.id, fecha, completado: true, valor_progreso: 1 })))
+  return (rango) => {
+    const desde = c.inicioRango(rango, HOY_SC, habitos)
+    const datos = c.analizar(definiciones, registros, desde, HOY_SC)
+    const lista = pn.fichas(datos, definiciones.categorias, rango, HOY_SC)
+    const cats = pn.resumenCategorias(datos, lista, definiciones.categorias, desde, HOY_SC)
+    return { datos, lista, cats, global: pn.kpis(datos, lista, HOY_SC, rango).general, detalle: det.calculoPonderado(datos, HOY_SC) }
+  }
+}
+const sc = { fecha_inicio: '2026-01-05', archivado: false, orden: 0 }
+const diarioSc = habito({ ...sc, id: 1, categoria_id: 1 })
+const mensualSc = habito({ ...sc, id: 2, categoria_id: 2, frecuencia: 'MENSUAL', veces_por_dia: 10, dificultad: 5 })
+
+test('un hábito sin periodos cerrados en el rango deja el global como si no existiera', () => {
+  const con = escenario([diarioSc, mensualSc])
+  const sin = escenario([diarioSc])
+  const r = con('30d')
+  assert.equal(r.global, sin('30d').global)
+  assert.equal(r.lista.at(-1).id, 2)
+  assert.equal(r.lista.at(-1).pct, null)
+  assert.equal(r.cats.find((k) => k.id === 2).pct, null)
+  assert.equal(r.cats.find((k) => k.id === 1).pct, r.global)
+  assert.deepEqual(r.detalle.sinCifra.map((x) => x.id), [2])
+  assert.deepEqual(r.detalle.filas.map((x) => x.id), [1])
+  assert.equal(det.calculoHabito(r.datos[1], r.datos, HOY_SC).pct, null)
+})
+
+test('en los rangos en los que sí tiene periodos, vuelve a contar', () => {
+  const con = escenario([diarioSc, mensualSc])
+  for (const rango of ['90d', '12m', 'todo']) {
+    const r = con(rango)
+    assert.notEqual(r.cats.find((k) => k.id === 2).pct, null, rango)
+    assert.equal(r.detalle.sinCifra.length, 0, rango)
+    assert.equal(r.detalle.filas.length, 2, rango)
+  }
+})
+
+test('si ninguno tiene periodos, ni la categoría ni el global tienen cifra', () => {
+  const r = escenario([mensualSc])('30d')
+  assert.equal(r.global, null)
+  assert.equal(r.cats[0].pct, null)
+  assert.equal(r.detalle.pct, null)
+  assert.equal(pn.tanto(r.global), '—')
+})
+
+test('en pausa: cuenta si tiene periodos en el rango, no si no los tiene, y como el móvil si nunca tuvo', () => {
+  const enPausa = (desde) => escenario([diarioSc, habito({ ...sc, id: 3, categoria_id: 2, pausado: true, fecha_inicio_pausa: desde })],
+    [{ habito_id: 3, fecha_inicio: desde, fecha_fin: null }])
+  // En pausa desde octubre: en 30 días no hay nada; en 90 días sí
+  assert.equal(enPausa('2026-10-15')('30d').cats.find((k) => k.id === 2).pct, null)
+  const r = enPausa('2026-10-15')('90d')
+  assert.notEqual(r.cats.find((k) => k.id === 2).pct, null)
+  assert.ok(r.detalle.filas.find((x) => x.id === 3).peso < r.detalle.filas.find((x) => x.id === 3).base)
+  // En pausa desde el primer día: ya ha cerrado periodos por fecha, así que cuenta como 0
+  for (const rango of ['30d', '90d', '12m', 'todo']) {
+    const nunca = escenario([habito({ ...sc, id: 4, categoria_id: 2, fecha_inicio: '2026-12-01', pausado: true, fecha_inicio_pausa: '2026-12-01' })],
+      [{ habito_id: 4, fecha_inicio: '2026-12-01', fecha_fin: null }])(rango)
+    assert.equal(nunca.lista[0].pct, 0, rango)
   }
 })

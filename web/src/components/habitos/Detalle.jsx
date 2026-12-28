@@ -14,7 +14,7 @@ const CELDA = { '30d': 26, '90d': 18, '12m': 11, todo: 11 }
 
 const rotulo = (unidad, c) => (unidad === 'mes' ? etiquetaPeriodo(unidad, c) : formatear(c))
 
-function Grafica({ x, sinTope }) {
+function Grafica({ x, sinTope, sinCifra }) {
   const { periodos, suelo, unidad } = x
   const conValor = periodos.length <= 13
   const mayor = Math.max(1, ...periodos.map((p) => p.real ?? 0))
@@ -23,8 +23,8 @@ function Grafica({ x, sinTope }) {
   const compensa = sinTope && mayor > 1 + 1e-9
   return (
     <section className="hb-caja">
-      <h3>{unidad === 'mes' ? 'Mes a mes' : 'Semana a semana'} <small>· línea punteada = objetivo (100 %) · la escala empieza en {suelo * 100} %{compensa && ' · la cifra es la media de los periodos: el exceso compensa, con tope 100 %'}</small></h3>
-      {periodos.length === 0 ? <p className="hb-nota">Todavía no hay {unidad === 'mes' ? 'meses' : 'semanas'} completas en el rango.</p> : (
+      <h3>{unidad === 'mes' ? 'Mes a mes' : 'Semana a semana'} {!sinCifra && <small>· línea punteada = objetivo (100 %) · la escala empieza en {suelo * 100} %{compensa && ' · la cifra es la media de los periodos: el exceso compensa, con tope 100 %'}</small>}</h3>
+      {sinCifra ? <p className="hb-nota">Sin periodos cerrados en este rango: no hay cumplimiento que dibujar.</p> : periodos.length === 0 ? <p className="hb-nota">Todavía no hay {unidad === 'mes' ? 'meses' : 'semanas'} completas en el rango.</p> : (
         <>
           <div className={`hb-grafica${periodos.length > 20 ? ' hb-grafica--densa' : ''}`} style={{ '--linea': `${linea + 2}px` }}>
             {periodos.map((p) => (
@@ -171,20 +171,20 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
         <h2 className="hb-oculto">{habito.nombre}</h2>
         <span className="hb-barra-cat" style={{ '--c': ficha.color }}><i className="hb-punto" />{ficha.categoria} · {ficha.frase}</span>
         <span className={`hb-pildora${ficha.pausado ? ' hb-pildora--pausa' : ''}`}>{ficha.pausado ? `En pausa${desdePausa ? ` desde ${formatear(desdePausa)}` : ''}` : 'Activo'}</span>
-        <span className="hb-barra-pct"><strong>{tanto(ficha.pct)}</strong><span>cumplimiento en el rango</span>
+        <span className="hb-barra-pct"><strong>{tanto(ficha.pct)}</strong><span>{ficha.sinDatos ? 'sin periodos cerrados en este rango' : 'cumplimiento en el rango'}</span>
           <BotonCalculo de={habito.nombre} onClick={() => onCalculo({ tipo: 'habito', id: habito.id })} /></span>
       </div>
 
       <div className="hb-kpis">
         {[
           ...(maximo ? [
-            [`${maximo.dentro} de ${maximo.cerrados}`, 'meses dentro del límite'],
+            [maximo.cerrados && !ficha.sinDatos ? `${maximo.dentro} de ${maximo.cerrados}` : '—', 'meses dentro del límite'],
             [consumo(maximo.mejor), 'mejor mes (menor consumo)'],
             [consumo(maximo.peor), 'peor mes (mayor consumo)'],
           ] : [
-            [`${x.cumplidos} de ${x.evaluados}`, `${varios} cumplid${x.unidad === 'mes' ? 'os' : 'as'}`],
-            [tanto(x.mejor), `mejor ${uno}`],
-            [tanto(x.peor), `peor ${uno}`],
+            [x.evaluados && !ficha.sinDatos ? `${x.cumplidos} de ${x.evaluados}` : '—', `${varios} cumplid${x.unidad === 'mes' ? 'os' : 'as'}`],
+            [tanto(ficha.sinDatos ? null : x.mejor), `mejor ${uno}`],
+            [tanto(ficha.sinDatos ? null : x.peor), `peor ${uno}`],
           ]),
           [x.diasActivos, 'días con actividad'],
           [`${x.pausas.veces} ${x.pausas.veces === 1 ? 'pausa' : 'pausas'}`, x.pausas.veces ? `${x.pausas.dias} días en total` : 'sin pausas'],
@@ -194,7 +194,7 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
       </div>
 
       <div className="hb-dos hb-dos--detalle">
-        {meses ? <MesAMesMaximo meses={meses} unidad={habito.unidad} /> : <Grafica x={x} sinTope={habito.tipo_medicion === 'PROPORCIONAL_SIN_TOPE'} />}
+        {meses ? <MesAMesMaximo meses={meses} unidad={habito.unidad} /> : <Grafica x={x} sinCifra={ficha.sinDatos} sinTope={habito.tipo_medicion === 'PROPORCIONAL_SIN_TOPE'} />}
         <section className="hb-caja">
           <h3>Comparativa y tendencia</h3>
           <table className="hb-comparativa">

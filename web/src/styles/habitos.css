@@ -82,7 +82,7 @@
 .hb-ficha-v > span:first-child { font: 500 26px/1.2 var(--rd-serif); }
 .hb-ficha-v > .hb-var { font-size: var(--rd-texto-xs); }
 .hb-ficha-nombre, .hb-ficha-obj { display: block; overflow-wrap: anywhere; line-height: 1.35; min-height: 2.7em; }
-.hb-ficha-que { margin-top: -4px; font-size: var(--rd-texto-xs); color: var(--rd-apagado); }
+.hb-ficha-que { display: flex; align-items: center; min-height: 28px; line-height: 1.15; margin-top: -4px; font-size: var(--rd-texto-xs); color: var(--rd-apagado); }
 .hb-ficha-obj { margin-top: 4px; font-size: var(--rd-texto-xs); color: var(--rd-apagado); }
 .hb-ficha-barras { font-size: 10px; line-height: 1.4; color: var(--rd-apagado); }
 /* Las barras y, a la derecha, el hueco del rótulo de la línea */

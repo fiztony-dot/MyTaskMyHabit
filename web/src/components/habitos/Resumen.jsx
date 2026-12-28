@@ -55,7 +55,9 @@ export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCa
             <button key={f.id} className={`hb-rank${f.pausado ? ' hb-tenue' : ''}`} style={{ '--c': f.color }} onClick={() => onHabito(f.id)}>
               <i className="hb-punto" />
               <span className="hb-corta" title={f.nombre}>{f.nombre}</span>
-              <span className="hb-pista"><b style={{ width: `${Math.min((f.pct ?? 0) * 100, 100)}%` }} /></span>
+              {f.sinDatos
+                ? <span className="hb-nota">sin periodos cerrados en este rango</span>
+                : <span className="hb-pista"><b style={{ width: `${Math.min(f.pct * 100, 100)}%` }} /></span>}
               <strong>{tanto(f.pct)}</strong>
               <Variacion puntos={f.variacion.puntos} pausado={f.pausado} />
             </button>

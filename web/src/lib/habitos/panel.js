@@ -111,7 +111,7 @@ export function fraseObjetivo(v) {
 
 // ── Listas de hábitos y categorías ──────────────────────────────────────────
 
-/** Un elemento por hábito, con su % (el de siempre) y su variación; activos primero y de mayor a menor. */
+/** Un elemento por hábito, con su % (el de siempre) y su variación; activos primero y de mayor a menor; sin cifra, al final. */
 export function fichas(datos, categorias, clave, hoy, tareas = []) {
   const t = tramos(clave, hoy, primerDiaDe(datos, hoy))
   return datos.map((d) => {
@@ -119,13 +119,13 @@ export function fichas(datos, categorias, clave, hoy, tareas = []) {
     const n = tareas.filter((x) => x.habito_id === d.habito.id).length
     return {
       d, id: d.habito.id, nombre: d.habito.nombre, categoriaId: c?.id ?? null, categoria: c?.nombre ?? 'Sin categoría',
-      color: colorDe(c?.nombre), pausado: !!d.habito.pausado, sinDatos: d.periodos.length === 0,
-      pct: d.periodos.length ? d.pct : null,
+      color: colorDe(c?.nombre), pausado: !!d.habito.pausado, sinDatos: d.pct == null,
+      pct: d.pct,
       objetivo: `${textoObjetivo(d.habito)}${n ? `, ${n} ${n === 1 ? 'tarea' : 'tareas'}` : ''}`,
       frase: `${fraseObjetivo(d.habito)}${n ? ` · ${n} ${n === 1 ? 'tarea' : 'tareas'}` : ''}`,
       variacion: variacion(d, t),
     }
-  }).sort((a, b) => a.pausado - b.pausado || (b.pct ?? -1) - (a.pct ?? -1) || a.nombre.localeCompare(b.nombre, 'es'))
+  }).sort((a, b) => a.sinDatos - b.sinDatos || a.pausado - b.pausado || (b.pct ?? -1) - (a.pct ?? -1) || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 /** Las categorías con hábitos, con su % ponderado, su variación y los meses del año en curso. */
@@ -151,15 +151,13 @@ export function resumenCategorias(datos, lista, categorias, desde, hoy) {
 export function generalTramo(datos, [desde, hasta], hoy) {
   if (desde > hasta) return null
   const referencia = hasta >= hoy ? hoy : sumarDias(hasta, 1)
-  let hayPeriodos = false
   const lista = datos
     .filter((d) => d.habito.fecha_inicio <= finHistorico(d.habito.frecuencia, referencia))
     .map((d) => {
       const periodos = periodosCerrados(d, desde).filter((p) => p.fin >= desde && p.fin <= hasta)
-      if (periodos.length) hayPeriodos = true
-      return { habito: d.habito, dias: d.dias, pct: porcentaje(d.habito, periodos) }
+      return { habito: d.habito, dias: d.dias, pct: periodos.length ? porcentaje(d.habito, periodos) : null }
     })
-  return hayPeriodos ? porcentajeGeneral(lista, hoy) : null
+  return porcentajeGeneral(lista, hoy)
 }
 
 export function cambioGeneral(datos, clave, hoy) {

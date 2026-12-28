@@ -1,7 +1,7 @@
 // «Cómo se calcula»: los números que hay detrás de cada %. No hay fórmulas propias: salen de las
 // mismas funciones de calculo.js que dan las cifras de la pantalla. Puras.
 import {
-  enTantoPorCiento, finHistorico, mediaDePeriodos, pesoEnGeneral, porcentaje, porcentajeGeneral,
+  enTantoPorCiento, finHistorico, mediaDePeriodos, pesoEnGeneral, porcentajeGeneral,
 } from './calculo.js'
 import { diasEntre, formatear } from './fechas.js'
 
@@ -16,13 +16,18 @@ const UNIDAD = { DIARIA: ['día', 'días'], SEMANAL: ['semana', 'semanas'], MENS
 export function calculoPonderado(datos, hoy) {
   const filas = []
   const fuera = []
+  const sinCifra = []
   for (const d of datos) {
+    if (d.pct == null) {
+      sinCifra.push({ id: d.habito.id, nombre: d.habito.nombre })
+      continue
+    }
     const w = pesoEnGeneral(d, hoy)
     if (!w) {
       fuera.push({
         id: d.habito.id,
         nombre: d.habito.nombre,
-        motivo: d.habito.fecha_inicio > finHistorico(d.habito.frecuencia, hoy) ? 'todavía no ha cerrado ningún periodo' : 'en pausa desde hace 180 días o más',
+        motivo: 'en pausa desde hace 180 días o más',
       })
       continue
     }
@@ -38,7 +43,7 @@ export function calculoPonderado(datos, hoy) {
   for (const f of filas) f.sobreTotal = pesoTotal > 0 ? f.producto / pesoTotal : 0
   filas.sort((a, b) => b.producto - a.producto || a.nombre.localeCompare(b.nombre, 'es'))
   return {
-    filas, fuera, pesoTotal, suma,
+    filas, fuera, sinCifra, pesoTotal, suma,
     media: pesoTotal > 0 ? suma / pesoTotal : null,
     pct: pesoTotal > 0 ? enTantoPorCiento(porcentajeGeneral(datos, hoy)) : null,
   }
@@ -112,7 +117,9 @@ export function calculoHabito(d, datos, hoy) {
     cumplidos: periodos.filter((p) => p.cumplido).length,
     suma: media?.suma ?? 0,
     media: media ? media.suma / periodos.length * 100 : null,
-    pct: media ? enTantoPorCiento(porcentaje(habito, periodos)) : null,
+    pct: d.pct == null ? null : enTantoPorCiento(d.pct),
+    // Nunca ha cerrado un periodo: ampliar el rango no le daría cifra
+    nuevo: habito.fecha_inicio > fin,
     peso: {
       desdeInicio,
       pausados: Math.max(desdeInicio - d.dias, 0),

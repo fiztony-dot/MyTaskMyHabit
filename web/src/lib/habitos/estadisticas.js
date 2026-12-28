@@ -44,9 +44,8 @@ export function mapaCalor(datos, desde, hoy) {
 
 // ── Categorías y ranking ────────────────────────────────────────────────────
 
-// porcentajeGeneral devuelve 0 tanto si todo va mal como si nada pesa: se distingue aquí
-const general = (lista, hoy) =>
-  porcentajeGeneral(lista.map((x) => ({ ...x, pct: 1 })), hoy) === 0 ? null : porcentajeGeneral(lista, hoy)
+// null si ningún hábito del grupo pesa o tiene cifra
+const general = porcentajeGeneral
 
 /** Cumplimiento del rango y por mes de cada categoría, ponderado como el global. */
 export function porCategoria(datos, categorias, desde, hoy) {
