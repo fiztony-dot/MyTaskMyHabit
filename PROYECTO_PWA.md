@@ -1038,3 +1038,13 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
   `web/tests/myfood-informes.test.js`.
 - Sin mínimo de días: el servidor (Worker de MyFood) decide qué se envía y qué se admite según los días que haya.
 - En el móvil, las gráficas con muchas barras escalonan o alternan las etiquetas.
+
+### Periodo, alimentos por nutriente y Análisis (MF6 a MF9)
+
+- Selector Semana, Mes, 3 meses y Año compartido por todas las pestañas, también Informes; las fechas, siempre a la vista.
+  El Diario solo ofrece Semana y Mes.
+- Alimentos: botones por nutriente, alimentos sin el dato y cuándo se tomó cada uno. Resumen, «Lo que más aporta», igual.
+- Análisis: pirámide AESAN, ultraprocesados, a limitar y a asegurar. Sale de `balance` en `calc.js` (copiado de MyFood);
+  «En qué te desvías» del Resumen usa las mismas cuentas. El límite de azúcares añadidos sale del objetivo de calorías.
+- Los datos anteriores a la app 1.18 no traen grupo ni omega 3: se ven como «sin clasificar» hasta el siguiente envío.
+
