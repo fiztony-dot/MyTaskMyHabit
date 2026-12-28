@@ -917,3 +917,40 @@ test('máximo al mes a 12 meses: la gráfica empieza en el mes en que empieza el
   const meses = pn.mesesDeMaximo(ctx(h), '12m', '2026-09-12')
   assert.deepEqual([meses.length, meses[0].clave, meses.at(-1).clave], [13, '2025-09-01', '2026-09-01'])
 })
+
+// ── H12: mapa de calor «Por día» ────────────────────────────────────────────
+
+const dia = (d, fecha) => pn.celdaDia(d, fecha, d.hoy).dia
+
+test('por día: en un diario se distinguen hecho, en parte, no hecho, pausa y fuera de su vida', () => {
+  const d = ctx(habito({ tipo_objetivo: 'CUANTITATIVO', objetivo_valor: 10, unidad: 'pág.' }),
+    [cantidad('2026-09-02', 10), cantidad('2026-09-03', 4)], '2026-09-12',
+    { pausas: [{ fecha_inicio: '2026-09-05', fecha_fin: '2026-09-07' }] })
+  assert.deepEqual(['2026-08-31', '2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-12', '2026-09-13'].map((f) => dia(d, f)),
+    ['sin', 'hecho', 'parcial', 'no', 'pausa', 'sin', 'sin'])
+  assert.equal(pn.celdaDia(d, '2026-09-03', d.hoy).cantidad, '4 pág.')
+})
+
+test('por día: en semanales y mensuales un día sin hacer no es un fallo', () => {
+  for (const frecuencia of ['SEMANAL', 'MENSUAL']) {
+    const d = ctx(habito({ frecuencia, veces_por_dia: 3 }), [hecho('2026-09-02')])
+    assert.equal(dia(d, '2026-09-02'), 'hecho')
+    assert.equal(dia(d, '2026-09-03'), 'sin')
+    assert.equal(pn.recuentoDias(d, '2026-09-01'), null)
+    assert.ok(!pn.leyendaDias(d.habito).some(([e]) => e === 'no' || e === 'parcial'))
+  }
+})
+
+test('por día: en un máximo mensual se marca el consumo y coincide con los días con actividad', () => {
+  const d = ctx(habito({ frecuencia: 'MENSUAL', tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 4 }),
+    ['2026-09-02', '2026-09-08'].map((f) => hecho(f, { valor_decimal: 1 })))
+  const celdas = pn.mapaDeCalor(d, 'mes', '2026-09-01', d.hoy).celdas
+  assert.equal(celdas.filter((c) => c.dia === 'hecho').length, 2)
+  assert.equal(pn.detalle(d, '30d', d.hoy).diasActivos, 2)
+})
+
+test('por día: el recuento de un diario usa los días cerrados del %', () => {
+  const d = ctx(habito(), ['2026-09-02', '2026-09-03', '2026-09-12'].map((f) => hecho(f)), '2026-09-12',
+    { pausas: [{ fecha_inicio: '2026-09-05', fecha_fin: '2026-09-07' }] })
+  assert.equal(pn.recuentoDias(d, '2026-09-01'), '2 de 9 días hechos (sin contar hoy)')
+})

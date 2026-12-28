@@ -4,7 +4,7 @@
 
 import {
   enTantoPorCiento, estaPausada, evolucion, finHistorico, inicioRango, periodoActual, periodosCerrados, porcentaje, porcentajeGeneral,
-} from './calculo.js'
+  estadoDia } from './calculo.js'
 import { porCategoria } from './estadisticas.js'
 import { diasEntre, formatear, inicioMes, lunes, maxF, rango as dias, sumarDias, sumarMeses } from './fechas.js'
 import { historialDeHabito, sumaRegistrada, tareasDeHabito, tipoDeHabito, valoresDiarios } from './porHabito.js'
@@ -383,6 +383,8 @@ export function detalle(d, clave, hoy) {
     diasActivos: dias(maxF(desde, d.habito.fecha_inicio), hoy).filter((f) => conActividad(d.registros.get(f))).length,
     pausas: { veces: pausas.length, dias: pausas.reduce((t, p) => t + p.dias, 0) },
     calor: mapaDeCalor(d, unidad, desde, hoy),
+    recuento: recuentoDias(d, desde),
+    leyenda: leyendaDias(d.habito),
   }
 }
 
@@ -400,7 +402,7 @@ export function mapaDeCalor(d, unidad, desde, hoy) {
     else if (!conActividad(d.registros.get(fecha))) estado = 'sin'
     else if (u === actual) estado = 'curso'
     else estado = grupos.get(u)?.cumplido ? 'cumplida' : 'no'
-    return { fecha, estado }
+    return { fecha, estado, ...celdaDia(d, fecha, hoy) }
   })
   const semanas = celdas.length / 7
   // El nombre del mes va en la semana en que empieza, dejando sitio al anterior
@@ -417,6 +419,62 @@ export function mapaDeCalor(d, unidad, desde, hoy) {
     ultima = i
   }
   return { celdas, semanas, meses }
+}
+
+// ── Mapa de calor «Por día» ──────────────────────────────────────────────────
+
+/**
+ * Estado de un día para la vista «Por día»: la regla es la de estadoDia. En hábitos semanales y
+ * mensuales un día sin hacer no es un fallo («sin actividad»), y en los de máximo por semana o mes
+ * lo que se marca es que hubo consumo. dia: hecho | parcial | no | sin | pausa.
+ */
+export function celdaDia(d, fecha, hoy) {
+  const { habito, registros } = d
+  const tipo = tipoDeHabito(habito)
+  const diario = habito.frecuencia === 'DIARIA'
+  if (fecha > hoy) return { dia: 'sin', textoDia: 'día futuro' }
+  if (fecha < habito.fecha_inicio) return { dia: 'sin', textoDia: 'antes de empezar' }
+  const estado = estadoDia({ ...d, hoy }, fecha)
+  if (estado === 'pausa') return { dia: 'pausa', textoDia: 'en pausa' }
+  const r = registros.get(fecha)
+  const hubo = conActividad(r)
+  const celda = (dia, textoDia) => ({
+    dia, textoDia,
+    cantidad: tipo === 'veces' ? null : [numero((tipo === 'limite' ? r?.valor_decimal : r?.valor_progreso) ?? 0), habito.unidad].filter(Boolean).join(' '),
+  })
+  if (tipo === 'limite') {
+    if (estado === 'noCumplido') return celda('no', 'por encima del límite')
+    if (diario) return celda('hecho', 'dentro del límite')
+    return hubo ? celda('hecho', 'con consumo') : celda('sin', 'sin consumo')
+  }
+  if (estado === 'cumplido') return celda('hecho', 'hecho')
+  if (estado === 'fuera') return celda('sin', 'no tocaba')
+  if (diario && hubo) return celda('parcial', 'en parte')
+  if (estado === 'pendiente') return celda('sin', 'pendiente')
+  return estado === 'noCumplido' ? celda('no', 'no hecho') : celda('sin', 'sin actividad')
+}
+
+/** Leyenda de «Por día»: solo los estados que ese tipo de hábito puede tener. */
+export function leyendaDias(habito) {
+  const limite = tipoDeHabito(habito) === 'limite'
+  const diario = habito.frecuencia === 'DIARIA'
+  const enParte = diario && !limite && (tipoDeHabito(habito) === 'cantidad' || habito.veces_por_dia > 1)
+  return [
+    ['hecho', limite ? (diario ? 'Dentro del límite' : 'Con consumo') : 'Hecho'],
+    enParte && ['parcial', 'En parte'],
+    limite ? ['no', 'Por encima del límite'] : diario && ['no', 'No hecho'],
+    ['sin', limite && !diario ? 'Sin consumo' : 'Sin actividad o no tocaba'],
+    ['pausa', 'En pausa'],
+  ].filter(Boolean)
+}
+
+/** «N de M días hechos», con los días cerrados que cuenta el %. Semanales y mensuales no se cuentan por días. */
+export function recuentoDias(d, desde) {
+  if (d.habito.frecuencia !== 'DIARIA') return null
+  const periodos = periodosCerrados(d, desde)
+  if (periodos.length === 0) return null
+  const que = tipoDeHabito(d.habito) === 'limite' ? 'dentro del límite' : 'hechos'
+  return `${periodos.filter((p) => p.cumplido).length} de ${periodos.length} días ${que} (sin contar hoy)`
 }
 
 export const textoCelda = { fuera: 'sin datos', pausa: 'en pausa', sin: 'sin actividad', curso: 'semana en curso', cumplida: 'semana cumplida', no: 'semana no cumplida' }

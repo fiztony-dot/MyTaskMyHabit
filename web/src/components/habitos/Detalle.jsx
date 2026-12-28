@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatear } from '../../lib/habitos/fechas'
 import { historialDeHabito } from '../../lib/habitos/porHabito'
 import {
@@ -53,31 +53,84 @@ function Grafica({ x, sinTope }) {
   )
 }
 
-function Calor({ x, rango, nombre }) {
+// Se recuerda mientras dure la sesión, al cambiar de hábito o de rango
+let vistaCalor = 'dia'
+
+/** Celdas «Por día»: una sola parada de tabulador; las flechas mueven por días y semanas. */
+function RejillaDias({ celdas, lado }) {
+  const ultima = celdas.findLastIndex((c) => c.textoDia !== 'día futuro')
+  const [foco, setFoco] = useState(null)
+  const [globo, setGlobo] = useState(null)
+  const texto = (c) => `${formatear(c.fecha)}: ${c.textoDia}${c.cantidad ? ` · ${c.cantidad}` : ''}`
+  const mostrar = (c, e) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    setGlobo({ texto: texto(c), x: Math.min(Math.max(r.left + r.width / 2, 130), window.innerWidth - 130), y: r.top })
+  }
+  const ocultar = () => setGlobo(null)
+  const tecla = (e, i) => {
+    const paso = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key]
+    if (e.key === 'Escape') ocultar()
+    if (!paso) return
+    e.preventDefault()
+    e.currentTarget.parentNode.children[Math.min(Math.max(i + paso, 0), celdas.length - 1)].focus()
+  }
+  const activa = foco != null && foco < celdas.length ? foco : ultima
+  return (
+    <>
+      <div className="hb-calor-rejilla" style={{ '--lado': `${lado}px` }} onMouseLeave={ocultar}>
+        {celdas.map((c, i) => (
+          <i key={c.fecha} role="img" aria-label={texto(c)} tabIndex={i === activa ? 0 : -1}
+            className={`hb-dia--${c.dia}${c.dia === 'pausa' ? ' hb-rayado' : ''}`}
+            onMouseEnter={(e) => mostrar(c, e)} onFocus={(e) => { setFoco(i); mostrar(c, e) }} onBlur={ocultar}
+            onKeyDown={(e) => tecla(e, i)} />
+        ))}
+      </div>
+      {globo && <div className="hb-globo" aria-hidden="true" style={{ left: globo.x, top: globo.y }}>{globo.texto}</div>}
+    </>
+  )
+}
+
+function Calor({ x, rango, nombre, color }) {
   const { celdas, semanas, meses } = x.calor
   const lado = CELDA[rango]
   const caja = useRef(null)
   // Si no cabe, se ve primero lo más reciente
   useEffect(() => { if (caja.current) caja.current.scrollLeft = caja.current.scrollWidth }, [rango, nombre])
   const unidad = x.unidad === 'mes' ? 'mes' : 'semana'
+  const [vista, setVista] = useState(vistaCalor)
+  const porDia = vista === 'dia'
+  const elegir = (v) => { vistaCalor = v; setVista(v) }
   const cuenta = (e) => celdas.filter((c) => c.estado === e).length
+  const resumen = porDia
+    ? x.leyenda.map(([e, t]) => `${celdas.filter((c) => c.dia === e).length} ${t.toLowerCase()}`).join(', ')
+    : `${cuenta('cumplida')} días con actividad en periodos cumplidos, ${cuenta('no')} en periodos no cumplidos, ${cuenta('sin')} sin actividad y ${cuenta('pausa')} en pausa`
+  const leyenda = porDia ? x.leyenda : [['cumplida', unidad === 'mes' ? 'Mes cumplido' : 'Semana cumplida'], ['no', unidad === 'mes' ? 'Mes no cumplido' : 'Semana no cumplida'], ['curso', unidad === 'mes' ? 'Mes en curso' : 'Semana en curso'], ['sin', 'Sin actividad'], ['pausa', 'En pausa']]
+  const prefijo = porDia ? 'hb-dia--' : 'hb-celda--'
   return (
-    <section className="hb-caja">
-      <h3>Mapa de calor <small>· cada celda es un día; el color dice cómo acabó su {unidad}</small></h3>
-      <div className="hb-calor" ref={caja} tabIndex={0} role="img"
-        aria-label={`Mapa de calor de ${nombre}: ${cuenta('cumplida')} días con actividad en periodos cumplidos, ${cuenta('no')} en periodos no cumplidos, ${cuenta('sin')} sin actividad y ${cuenta('pausa')} en pausa`}>
+    <section className="hb-caja" style={{ '--c': color }}>
+      <div className="hb-calor-cabeza">
+        <h3>Mapa de calor <small>· cada celda es un día; {porDia ? 'muestra lo que pasó ese día' : `el color dice cómo acabó su ${unidad}`}</small></h3>
+        <div className="hb-chips" role="group" aria-label="Vista del mapa de calor">
+          {[['dia', 'Por día'], ['semana', `Por ${unidad}`]].map(([v, t]) => <button key={v} aria-pressed={vista === v} onClick={() => elegir(v)}>{t}</button>)}
+        </div>
+      </div>
+      <div className="hb-calor" ref={caja} tabIndex={porDia ? -1 : 0} role={porDia ? 'group' : 'img'}
+        aria-label={`Mapa de calor de ${nombre}: ${resumen}`}>
         <div className="hb-calor-meses" style={{ width: `${semanas * (lado + 2)}px` }}>
           {meses.map((m) => <span key={m.semana} style={{ left: `${m.semana * (lado + 2)}px` }}>{m.texto}</span>)}
         </div>
-        <div className="hb-calor-rejilla" style={{ '--lado': `${lado}px` }}>
-          {celdas.map((c) => <i key={c.fecha} className={`hb-celda--${c.estado}${c.estado === 'pausa' ? ' hb-rayado' : ''}`} title={`${formatear(c.fecha)}: ${textoCelda[c.estado].replace('semana', unidad)}`} />)}
-        </div>
+        {porDia ? <RejillaDias key={`${rango}-${nombre}`} celdas={celdas} lado={lado} /> : (
+          <div className="hb-calor-rejilla" style={{ '--lado': `${lado}px` }}>
+            {celdas.map((c) => <i key={c.fecha} className={`hb-celda--${c.estado}${c.estado === 'pausa' ? ' hb-rayado' : ''}`} title={`${formatear(c.fecha)}: ${textoCelda[c.estado].replace('semana', unidad)}`} />)}
+          </div>
+        )}
       </div>
       <div className="hb-leyenda">
-        {[['cumplida', unidad === 'mes' ? 'Mes cumplido' : 'Semana cumplida'], ['no', unidad === 'mes' ? 'Mes no cumplido' : 'Semana no cumplida'], ['curso', unidad === 'mes' ? 'Mes en curso' : 'Semana en curso'], ['sin', 'Sin actividad'], ['pausa', 'En pausa']].map(([e, texto]) => (
-          <span key={e}><i className={`hb-muestra hb-celda--${e}${e === 'pausa' ? ' hb-rayado' : ''}`} />{texto}</span>
+        {leyenda.map(([e, texto]) => (
+          <span key={e}><i className={`hb-muestra ${prefijo}${e}${e === 'pausa' ? ' hb-rayado' : ''}`} />{texto}</span>
         ))}
       </div>
+      {porDia && x.recuento && <p className="hb-nota">{x.recuento}</p>}
     </section>
   )
 }
@@ -161,7 +214,7 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
 
       {/* Con «Detalle», va entre el mapa y «Objetivos y pausas», los tres a lo ancho */}
       <div className={extra ? 'hb-columna' : 'hb-dos hb-dos--calor'}>
-        <Calor x={x} rango={rango} nombre={habito.nombre} />
+        <Calor x={x} rango={rango} nombre={habito.nombre} color={ficha.color} />
         {extra && <DetalleDatos key={habito.id} datos={extra} unidad={habito.unidad} color={ficha.color} />}
         <section className="hb-caja">
           <h3>Objetivos y pausas</h3>
