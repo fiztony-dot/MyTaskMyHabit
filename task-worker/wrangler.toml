@@ -23,6 +23,14 @@ VAPID_PUBLIC_KEY    = ""          # sustituir con el valor del script
 # Para probar: cambiar temporalmente a "unos minutos más adelante" y hacer wrangler deploy.
 # Para restaurar: volver a "08:30" y redesplegar.
 DIGEST_HORA         = "08:30"
+# Único usuario (usuarios.id) que ve MyFood. Vacío: nadie.
+MYFOOD_USUARIO_ID   = "1"
+
+# ── MyFood: conexión interna con su Worker, sin direcciones públicas ──────────
+[[services]]
+binding    = "MYFOOD"
+service    = "myfood-web"
+entrypoint = "Interno"
 
 # ── Email Sending ─────────────────────────────────────────────────────────────
 # En Workers Free solo se puede enviar a direcciones de destino verificadas.

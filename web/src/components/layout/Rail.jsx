@@ -13,10 +13,11 @@ let enfocarActivo = false
 export default function Rail({ onMenuOpen }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
+  const modulos = MODULOS.filter((m) => !m.privado || user?.[m.clave])
 
-  // Lo que no es Viajes, Hábitos ni Ejercicio cuelga de Tareas
-  const activo = MODULOS.slice(1).find((m) => location.pathname.startsWith(m.ruta)) ?? MODULOS[0]
+  // Lo que no es de otro módulo cuelga de Tareas
+  const activo = modulos.slice(1).find((m) => location.pathname.startsWith(m.ruta)) ?? modulos[0]
 
   const botonActivo = useRef(null)
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function Rail({ onMenuOpen }) {
     <nav className="app-rail" aria-label="Módulos">
       {/* ── Módulos ── */}
       <div className="rail-apps">
-        {MODULOS.map((m) => (
+        {modulos.map((m) => (
           <button
             key={m.clave}
             className={`rail-app-btn${activo === m ? ' activo' : ''}`}

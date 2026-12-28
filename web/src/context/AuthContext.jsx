@@ -40,7 +40,7 @@ export function AuthProvider({ children }) {
 
     getMe()
       .then(({ user: serverUser }) => {
-        const u = { id: serverUser.id, username: serverUser.username }
+        const u = { id: serverUser.id, username: serverUser.username, myfood: serverUser.myfood === true }
         setUser(u)
         setToken(storedToken)
         localStorage.setItem(USER_KEY, JSON.stringify(u))
@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
     async (username, password) => {
       const data = await apiLogin(username, password)
       const newToken = data.token
-      const basicUser = { username: data.user.username }
+      const basicUser = { username: data.user.username, myfood: data.user.myfood === true }
 
       localStorage.setItem(TOKEN_KEY, newToken)
       localStorage.setItem(USER_KEY, JSON.stringify(basicUser))
@@ -80,7 +80,7 @@ export function AuthProvider({ children }) {
       // Enriquecer con id del usuario en segundo plano
       try {
         const { user: serverUser } = await getMe()
-        const fullUser = { id: serverUser.id, username: serverUser.username }
+        const fullUser = { id: serverUser.id, username: serverUser.username, myfood: serverUser.myfood === true }
         setUser(fullUser)
         localStorage.setItem(USER_KEY, JSON.stringify(fullUser))
       } catch {

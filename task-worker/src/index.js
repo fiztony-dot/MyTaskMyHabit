@@ -1,3 +1,4 @@
+import { PREFIJO, esDueno, handleMyFood } from './myfood.js'
 import { handleHabitos } from './habitos.js'
 import { handleEjercicio } from './ejercicio.js'
 import bcrypt from 'bcryptjs'
@@ -681,7 +682,7 @@ async function handleLogin(request, env) {
     { sub: username, iat: now, exp: now + 365 * 24 * 3600 },
     env.JWT_SECRET
   )
-  return json({ token, user: { username } })
+  return json({ token, user: { username, myfood: esDueno(env, await resolveUser(username, env)) } })
 }
 
 async function handleRealtimeToken(request, env) {
@@ -728,7 +729,7 @@ async function handleMe(request, env) {
     return json({ error: 'Usuario no encontrado en la base de datos' }, 404)
   }
   const u = data[0]
-  return json({ user: { id: Number(u.id), username: u.username, nombreVisible: u.nombre_visible } })
+  return json({ user: { id: Number(u.id), username: u.username, nombreVisible: u.nombre_visible, myfood: esDueno(env, Number(u.id)) } })
 }
 
 async function handleWebhookEmail(request, env) {
@@ -2023,6 +2024,10 @@ async function dispatch(request, env, ctx) {
       if (method === 'PUT')    return handlePutTarea(request, env, p[2])
       if (method === 'DELETE') return handleDeleteTarea(request, env, p[2])
     }
+  }
+
+  if (pathname.startsWith(PREFIJO)) {
+    return handleMyFood(request, env, { requireAuth, resolveUser })
   }
 
   if (pathname.startsWith('/api/ejercicio/')) {

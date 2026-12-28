@@ -10,6 +10,7 @@ import CambiarPassword from './pages/CambiarPassword'
 import MyTravel from './pages/MyTravel'
 import Habitos from './pages/Habitos'
 import Ejercicio from './pages/Ejercicio'
+import MyFood from './pages/MyFood'
 import ProtectedRoute from './components/ProtectedRoute'
 
 function RootRedirect() {
@@ -19,6 +20,7 @@ function RootRedirect() {
     if (app === 'travel') destino = '/travel'
     if (app === 'habitos') destino = '/habitos'
     if (app === 'ejercicio') destino = '/ejercicio'
+    if (app === 'myfood') destino = '/myfood'
   } catch {}
   return <Navigate to={destino} replace />
 }
@@ -79,6 +81,15 @@ function App() {
             element={
               <ProtectedRoute>
                 <Ejercicio />
+              </ProtectedRoute>
+            }
+          />
+          {/* MyFood — solo su dueño; la propia página lo comprueba y el Worker lo exige */}
+          <Route
+            path="/myfood/:vista?"
+            element={
+              <ProtectedRoute>
+                <MyFood />
               </ProtectedRoute>
             }
           />

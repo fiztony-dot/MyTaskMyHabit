@@ -45,7 +45,7 @@ export default function Login() {
           <p>Tus tareas, viajes, hábitos y ejercicio en un solo sitio</p>
         </div>
         <ul className="entrada-modulos">
-          {MODULOS.map((m) => (
+          {MODULOS.filter((m) => !m.privado).map((m) => (
             <li key={m.clave}><Icono nombre={m.clave} tam={28} /><span>{m.nombre}</span></li>
           ))}
         </ul>

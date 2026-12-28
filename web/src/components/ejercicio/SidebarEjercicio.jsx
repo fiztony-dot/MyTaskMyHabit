@@ -5,13 +5,13 @@ import '../../styles/layout.css'
 const THEME_ICON = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
 
 /** Menú de la app en móvil; en escritorio estos controles están en la barra lateral. */
-export default function SidebarEjercicio({ onLogout }) {
+export default function SidebarEjercicio({ onLogout, titulo = 'Ejercicio' }) {
   const navigate = useNavigate()
   const { pref, cyclePref } = useTheme()
 
   return (
     <>
-      <div className="sidebar-header"><span className="sidebar-logo">Ejercicio</span></div>
+      <div className="sidebar-header"><span className="sidebar-logo">{titulo}</span></div>
       <div className="sidebar-mobile-global">
         <button className="sidebar-mobile-global-btn" onClick={cyclePref} aria-label="Cambiar tema">
           <span className="material-icons" aria-hidden="true">{THEME_ICON[pref]}</span>Tema
