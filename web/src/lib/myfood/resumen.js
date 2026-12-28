@@ -1,0 +1,211 @@
+// La pestaña Resumen de la PWA: «cómo voy en este periodo». Es propia de la PWA (la web de MyFood tiene la suya),
+// pero todas las cuentas salen de calc.js: aquí solo se elige qué enseñar.
+import * as C from './calc.js'
+import { fechaDatos, tituloPeriodo } from './vistas.js'
+
+const PERIODOS = [['semana', 'Semana'], ['mes', 'Mes'], ['trimestre', '3 meses'], ['anio', 'Año']]
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const entero = (v) => Math.round(v).toLocaleString('es-ES', { useGrouping: 'always' })
+const decimal = (v) => (+v.toFixed(1)).toLocaleString('es-ES', { maximumFractionDigits: 1, useGrouping: 'always' })
+const gramos = (v) => (v < 9.95 ? decimal(v) : entero(v))
+const fmt = (t, o) => C.fecha(t).toLocaleDateString('es-ES', { timeZone: 'UTC', ...o })
+const corta = (t) => fmt(t, { day: 'numeric', month: 'short' }).replace('.', '')
+const hay = (v) => v !== null && v !== undefined
+
+/** Con menos días terminados y anotados que estos, en cualquiera de los dos periodos, no se compara. */
+export const MINIMO_COMPARAR = 3
+
+// ---- gráfica ------------------------------------------------------------------------------
+/** Una barra por día (semana y mes), por semana de lunes a domingo (3 meses) o por mes (año). */
+export function barras(datos, periodo, desde, hasta, hoy) {
+  const l = []
+  const porDia = periodo === 'semana' || periodo === 'mes'
+  for (let a = desde; a <= hasta;) {
+    const sig = porDia ? C.masDias(a, 1) : periodo === 'trimestre' ? C.masDias(a, 8 - C.diaSemana(a)) : C.mover('mes', a, 1)
+    const ultimo = C.masDias(sig, -1)
+    const b = ultimo > hasta ? hasta : ultimo
+    const contieneHoy = a <= hoy && hoy <= b
+    let r = null
+    let enCurso = false
+    if (porDia) {
+      if (a <= hoy) r = C.resumen(datos, a, a, hoy)
+      enCurso = a === hoy
+    } else if (a <= hoy) {
+      // hoy no suma a una semana o un mes; si aún no hay otro día, se enseña él, en curso
+      const fin = contieneHoy ? C.masDias(hoy, -1) : b
+      if (fin >= a) r = C.resumen(datos, a, fin, hoy)
+      if (contieneHoy && !r?.dias) {
+        r = C.resumen(datos, hoy, hoy, hoy)
+        enCurso = r.dias > 0
+      }
+    }
+    const valor = r?.dias ? r.media('kcal') : null
+    const meta = r && (r.dias || enCurso) ? r.objetivo('kcal') : null
+    const marca = meta > 0 ? meta : null
+    const fuera = !enCurso && valor !== null && marca !== null && !C.cumplido(valor, marca)
+    l.push({
+      desde: a, hasta: b, valor, marca, enCurso, futuro: a > hoy, fuera,
+      etiqueta: periodo === 'anio' ? fmt(a, { month: 'narrow' }) : periodo === 'trimestre' ? corta(a) : periodo === 'semana' ? fmt(a, { weekday: 'short' }) : String(+a.slice(8)),
+      nombre: periodo === 'anio' ? fmt(a, { month: 'long' }) : periodo === 'trimestre' ? `semana del ${corta(a)}` : corta(a),
+      abre: porDia ? { ir: a } : { abre: periodo === 'anio' ? 'mes' : 'semana', t: a },
+    })
+    a = sig
+  }
+  return l
+}
+
+const atributos = (o) => Object.entries(o).map(([k, v]) => `data-${k}="${v}"`).join(' ')
+
+function grafica(l, periodo) {
+  const maximo = Math.max(1, ...l.map((b) => Math.max(b.valor ?? 0, b.marca ?? 0))) * 1.08
+  const columnas = l.map((b, i) => {
+    const signo = b.fuera ? (b.valor > b.marca ? '▲' : '▼') : ''
+    const estado = b.valor === null ? 'sin anotar'
+      : `${entero(b.valor)} kcal${b.marca ? `, objetivo ${entero(b.marca)}${b.enCurso ? '' : b.fuera ? ', fuera' : ', dentro'}` : ''}`
+    const titulo = esc(`${b.nombre}${b.enCurso ? ', en curso' : ''}${b.futuro ? '' : `: ${estado}`}`)
+    const lado = i < 2 ? ' izq' : i > l.length - 3 ? ' der' : ''
+    const dentro = `<span class="zona">
+        ${b.valor === null ? '' : `<span class="barra ${!b.marca ? 'neutro' : b.fuera ? 'fuera' : 'dentro'}" style="height:${(b.valor / maximo) * 100}%">${signo ? `<i class="signo">${signo}</i>` : ''}</span>`}
+        ${b.marca ? `<span class="marca" style="bottom:${(b.marca / maximo) * 100}%"></span>` : ''}
+        ${b.enCurso ? `<span class="en-curso-marca${lado}">en curso</span>` : ''}
+      </span><small>${esc(b.etiqueta)}</small>`
+    const clase = `col${b.enCurso ? ' en-curso' : ''}`
+    return b.futuro ? `<div class="${clase}" title="${titulo}">${dentro}</div>`
+      : `<button class="${clase}" ${atributos(b.abre)} title="${titulo}" aria-label="${titulo}">${dentro}</button>`
+  })
+  const nombre = periodo === 'anio' ? 'Calorías, media por mes' : periodo === 'trimestre' ? 'Calorías, media por semana' : 'Calorías por día'
+  // la leyenda solo nombra lo que se ve
+  const conBarra = l.filter((b) => b.valor !== null)
+  const terminadas = conBarra.filter((b) => !b.enCurso)
+  const leyenda = [
+    terminadas.some((b) => b.marca && !b.fuera) && '<span><i class="dentro"></i>Dentro (±10 %)</span>',
+    terminadas.some((b) => b.fuera) && `<span><i class="fuera"></i>Fuera (${[terminadas.some((b) => b.fuera && b.valor > b.marca) && '▲ de más', terminadas.some((b) => b.fuera && b.valor < b.marca) && '▼ de menos'].filter(Boolean).join(', ')})</span>`,
+    conBarra.some((b) => !b.marca) && '<span><i class="neutro"></i>Sin objetivo</span>',
+    l.some((b) => b.marca) && '<span>— Objetivo</span>',
+    conBarra.some((b) => b.enCurso) && '<span><i class="dentro suave-hoy"></i>Hoy, en curso (más claro)</span>',
+  ].filter(Boolean).join('')
+  return `<section class="tarjeta mf-res-grafica"><h2>${nombre}</h2>
+    <div class="grafica ${periodo}" role="group" aria-label="${nombre}">${columnas.join('')}</div>
+    ${leyenda ? `<p class="leyenda">${leyenda}</p>` : ''}</section>`
+}
+
+// ---- cifras -------------------------------------------------------------------------------
+const cifra = (titulo, valor, detalle = '', comparacion = '') => `<section class="tarjeta mf-cifra"><h2>${titulo}</h2>
+  <p class="valor">${valor}</p><p class="gris">${detalle}</p>${comparacion ? `<p class="comparacion">${comparacion}</p>` : ''}</section>`
+
+const diferencia = (d, formato, unidad, referencia) => {
+  const n = Math.round(d)
+  return n === 0 ? `Igual que ${referencia}` : `${formato(Math.abs(n))} ${Math.abs(n) === 1 ? unidad[0] : unidad[1]} ${n > 0 ? 'más' : 'menos'} que ${referencia}`
+}
+
+function peso(datos, r) {
+  const l = datos.pesos.filter(([f]) => f >= r.desde && f <= r.hasta)
+  const meta = datos.metaKg ? `meta ${decimal(datos.metaKg)} kg` : ''
+  if (!l.length) return cifra('Peso', 'Sin datos', meta)
+  const ultimo = l.at(-1)
+  if (l.length === 1) return cifra('Peso', `${decimal(ultimo[1])} <span>kg</span>`, [`el ${corta(ultimo[0])}`, meta].filter(Boolean).join(' · '))
+  const d = +(ultimo[1] - l[0][1]).toFixed(1)
+  return cifra('Peso', `${d > 0 ? '+' : d < 0 ? '−' : '±'}${decimal(Math.abs(d))} <span>kg</span>`,
+    [`último ${decimal(ultimo[1])} kg`, meta].filter(Boolean).join(' · '), `del ${corta(l[0][0])} al ${corta(ultimo[0])}`)
+}
+
+function cifras(datos, r, previo, referencia, esperando) {
+  const falta = esperando ? ['–', 'Desde mañana'] : ['Sin datos', '']
+  const comparar = r.dias >= MINIMO_COMPARAR && previo.dias >= MINIMO_COMPARAR
+  const media = (titulo, campo, unidad) => {
+    const v = r.dias ? r.media(campo) : null
+    if (v === null) return cifra(titulo, ...falta)
+    const m = r.objetivo(campo)
+    const antes = comparar ? previo.media(campo) : null
+    return cifra(titulo, `${entero(v)} <span>${unidad}</span>`, m > 0 ? `objetivo ${entero(m)} ${unidad}` : 'sin objetivo',
+      antes === null ? '' : diferencia(Math.round(v) - Math.round(antes), entero, [unidad, unidad], referencia))
+  }
+  const c = r.cumplidos()
+  const a = previo.cumplidos()
+  const pct = (x) => Math.round((x.dentro * 100) / x.de)
+  const cumplidos = !c.de ? cifra('Días cumplidos', ...falta)
+    : cifra('Días cumplidos', `${c.dentro} de ${c.de}`, `${pct(c)} % de los días`,
+      comparar && a.de ? diferencia(pct(c) - pct(a), entero, ['punto', 'puntos'], referencia) : '')
+  return `<div class="mf-cifras">${media('Calorías, media diaria', 'kcal', 'kcal')}${cumplidos}${media('Proteínas, media diaria', 'proteinas', 'g')}${peso(datos, r)}</div>`
+}
+
+// ---- macros, alimentos y desviaciones ----------------------------------------------------
+const MACROS = [['Proteínas', 'proteinas'], ['Hidratos', 'hidratos'], ['Grasas', 'grasas']]
+const relleno = (fraccion, clase) => `<div class="fina"><span class="${clase}" style="width:${Math.min(100, Math.max(0, fraccion * 100))}%"></span></div>`
+
+function macros(r) {
+  return `<section class="tarjeta mf-res-macros"><div class="fila entre"><h2>Macros</h2><span class="gris">media diaria</span></div>
+    ${MACROS.map(([n, c]) => {
+    const v = r.dias ? r.media(c) : null
+    const m = r.dias ? r.objetivo(c) : null
+    return `<div class="macro"><div class="fila"><span class="crece">${n}</span><b>${v === null ? 'Sin datos' : `${entero(v)} g`}</b>
+        <span class="gris">${v === null ? '' : m > 0 ? `de ${entero(m)} g` : 'sin objetivo'}</span></div>${relleno(m > 0 && v !== null ? v / m : 0, c)}</div>`
+  }).join('')}</section>`
+}
+
+function aportan(r) {
+  // con lo de hoy, como en Alimentos
+  const top = r.conHoy().aportaciones('kcal').slice(0, 5)
+  return `<section class="tarjeta"><div class="fila entre"><h2>Lo que más aporta</h2><span class="gris">calorías del periodo</span></div>
+    ${top.map((a) => `<button class="mf-fila-enlace" data-ver-alimento="${esc(a.clave)}"><span class="crece">${esc(a.nombre)}</span><b>${entero(a.valor)} kcal</b><span class="gris pct">${a.pct} %</span></button>`).join('') || '<p class="nota">Sin datos.</p>'}</section>`
+}
+
+/** Las medias que se salen (±10 %, o por encima del máximo), de la que más a la que menos. */
+export function desviaciones(r) {
+  const l = []
+  const miradas = []
+  for (const [nombre, campo, unidad] of [['Calorías', 'kcal', 'kcal'], ...MACROS.map(([n, c]) => [n, c, 'g'])]) {
+    const v = r.media(campo)
+    const m = r.objetivo(campo)
+    if (v === null || !(m > 0)) continue
+    miradas.push(nombre.toLowerCase())
+    if (C.cumplido(v, m)) continue
+    const d = (v - m) / m
+    l.push({ nombre, cuanto: Math.abs(d), texto: `${entero(v)} ${unidad} al día, objetivo ${entero(m)}: ${entero(Math.abs(v - m))} ${unidad} ${d > 0 ? 'de más' : 'de menos'}` })
+  }
+  for (const [nombre, v] of [['Grasas saturadas', C.saturadas(r)], ['Azúcares libres', C.libres(r)]]) {
+    if (!v) continue
+    miradas.push(nombre.toLowerCase())
+    if (v.porEncima) l.push({ nombre, cuanto: (v.media - v.maximo) / v.maximo, texto: `${gramos(v.media)} g al día, máximo ${gramos(v.maximo)} g` })
+  }
+  return { miradas, lista: l.sort((a, b) => b.cuanto - a.cuanto).slice(0, 3) }
+}
+
+function desvios(r) {
+  const { miradas, lista } = desviaciones(r)
+  const cuerpo = lista.length
+    ? lista.map((x) => `<button class="mf-fila-enlace" data-ver="analisis"><span class="crece"><b>${x.nombre}</b><small class="gris">${x.texto}</small></span><span class="gris pct">${entero(x.cuanto * 100)} %</span></button>`).join('')
+    : `<p>${miradas.length ? `Todo está dentro: ${miradas.join(', ').replace(/, ([^,]+)$/, ' y $1')}.` : 'Sin datos.'}</p>`
+  return `<section class="tarjeta"><div class="fila entre"><h2>En qué te desvías</h2><span class="gris">media diaria</span></div>${cuerpo}</section>`
+}
+
+// ---- la pantalla --------------------------------------------------------------------------
+function lineaHoy(datos, hoy) {
+  const r = C.resumen(datos, hoy, hoy, hoy)
+  const kcal = r.kcalDe(hoy)
+  const m = r.meta(hoy).kcal
+  const texto = kcal === null ? 'sin datos todavía' : m > 0 ? `${entero(kcal)} de ${entero(m)} kcal` : `${entero(kcal)} kcal, sin objetivo`
+  return `<p class="mf-res-hoy"><span>Hoy, en curso: <b>${texto}</b></span><button class="mf-enlace" data-ir="${hoy}">Ver en Diario</button></p>`
+}
+
+export function resumenHtml(datos, vista, hoy) {
+  fechaDatos(datos, hoy) // los títulos de vistas.js dependen del día en curso
+  const { periodo, ancla } = vista
+  const [a, b] = C.rango(periodo, ancla)
+  const r = C.resumen(datos, a, b, hoy)
+  const [x, y] = C.rango(periodo, C.mover(periodo, ancla, -1))
+  const previo = C.resumen(datos, x, y, hoy)
+  const referencia = { semana: 'la semana anterior', mes: `en ${fmt(x, { month: 'long' })}`, trimestre: 'en los 3 meses anteriores', anio: 'el año anterior' }[periodo]
+  const actual = a <= hoy && hoy <= b
+  const final = r.dias ? `<div class="mf-res-final">${aportan(r)}${desvios(r)}</div>`
+    : `<p class="tarjeta mf-res-vacio">${actual ? 'Lo que más aporta y en qué te desvías aparecerán cuando termine el primer día.' : 'No anotaste nada en este periodo.'}</p>`
+  return `<div class="periodo">
+      <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, ancla)}</h2>
+      <button class="flecha" data-mover="1" aria-label="Periodo siguiente" ${b >= hoy ? 'disabled' : ''}>›</button>
+      <span class="gris">${C.recuento(r)}</span>
+      <div class="selector" role="group" aria-label="Periodo">${PERIODOS.map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>
+    ${actual ? lineaHoy(datos, hoy) : ''}
+    ${cifras(datos, r, previo, referencia, actual && !r.dias)}
+    <div class="mf-res-medio">${grafica(barras(datos, periodo, a, b, hoy), periodo)}${macros(r)}</div>
+    ${final}`
+}

@@ -7,6 +7,7 @@ import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
 import { getDatos, mensajeDe } from '../api/myfood'
 import Informes from '../components/myfood/Informes'
 import * as C from '../lib/myfood/calc.js'
+import { resumenHtml } from '../lib/myfood/resumen.js'
 import { PESTANAS, avisosDatos, cuerpo, fechaDatos, filtrar, nuevaVista, pulsar } from '../lib/myfood/vistas.js'
 import { useAuth } from '../hooks/useAuth'
 import '@fontsource/inter/latin-400.css'
@@ -75,7 +76,7 @@ function Seccion() {
   const foco = useRef(null)
   const pestana = SECCIONES.some(([k]) => k === sub) ? sub : 'resumen'
   const enInformes = pestana === 'informes'
-  const html = datos && !enInformes ? cuerpo(datos, vista.current, hoy, pestana) : ''
+  const html = !datos || enInformes ? '' : pestana === 'resumen' ? resumenHtml(datos, vista.current, hoy) : cuerpo(datos, vista.current, hoy, pestana)
   useLayoutEffect(() => {
     if (!contenido.current) return
     if (pestana === 'alimentos') filtrar(contenido.current, vista.current.buscar)
@@ -88,6 +89,11 @@ function Seccion() {
     const b = e.target.closest('button, a, tr[data-clave]')
     if (!b) return
     if (b.tagName === 'A') e.preventDefault()
+    // lo propio del Resumen: una semana o un mes abren su periodo; un alimento o una desviación, su pestaña
+    const { abre, t, verAlimento, ver } = b.dataset
+    if (abre) { Object.assign(vista.current, { periodo: abre, ancla: t }); return repintar() }
+    if (verAlimento !== undefined) { Object.assign(vista.current, { alimento: verAlimento, buscar: '' }); return ir('alimentos') }
+    if (ver) return ir(ver)
     const r = pulsar(vista.current, b.dataset, pestana)
     if (r === null) return
     if (r === 'diario') return ir('diario')

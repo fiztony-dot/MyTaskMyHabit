@@ -1017,3 +1017,17 @@ Sección `/myfood` de la PWA con Resumen, Diario, Alimentos, Análisis e Informe
 - **Orden de despliegue:** primero `myfood/worker`, después `task-worker` (el binding necesita la entrada `Interno`),
   por último la PWA (Pages se publica con `git push`).
 - La web antigua (`myfood.myafiappdomain.com`) sigue activa hasta que se retire a mano.
+
+### Resumen (MF4)
+
+El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimentos y Análisis siguen saliendo de
+`vistas.js`. Las cuentas son las de `calc.js`. Responde a «cómo voy en este periodo» y nunca lista las comidas de un día.
+
+- De arriba abajo: hoy en una línea, cuatro cifras (calorías, días cumplidos, proteínas, peso), gráfica y macros,
+  «Lo que más aporta» y «En qué te desvías».
+- Se compara con el periodo anterior solo si los dos tienen 3 días terminados y anotados o más.
+- En 3 meses las barras son semanas de lunes a domingo (recortadas al periodo), para que cada una abra su semana.
+  Por eso la primera y la última pueden no coincidir con la media de la semana entera, y los tramos difieren de los
+  de Análisis, que cuenta de 7 en 7 desde el día 1.
+- «Lo que más aporta» incluye hoy, como Alimentos; el resto de cifras no, como Análisis.
+- Tests: `web/tests/myfood-resumen.test.js`.

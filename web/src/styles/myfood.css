@@ -52,18 +52,11 @@
 .mf-raiz .ambar { color: var(--ambar); font-weight: 600; }
 .mf-raiz .nota { color: var(--gris); font-size: 12px; margin: 0; }
 .mf-raiz .grande { font-size: 30px; }
-.mf-raiz .cifras { display: flex; gap: 24px; text-align: right; }
-.mf-raiz .cifras b { font-size: 17px; display: block; }
-.mf-raiz .cifras small { color: var(--gris); }
 .mf-raiz .aviso { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--fuera-suave); }
 .mf-raiz .aviso-caja { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--fondo); }
 .mf-raiz .pildora { padding: 3px 12px; border-radius: 14px; font-size: 12px; font-weight: 700; }
 .mf-raiz .pildora.encima { background: var(--fuera-suave); }
 .mf-raiz .pildora.bien { background: var(--suave); }
-.mf-raiz .rejilla-resumen { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
-.mf-raiz .rejilla-resumen > * { grid-column: span 4; }
-.mf-raiz .rejilla-resumen > :first-child { grid-column: span 7; }
-.mf-raiz .rejilla-resumen > :nth-child(2) { grid-column: span 5; }
 .mf-raiz .grafica { display: flex; align-items: stretch; gap: 3px; height: 150px; }
 .mf-raiz .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .mf-raiz .col small { font-size: 10px; color: var(--gris); white-space: nowrap; }
@@ -85,9 +78,6 @@
 .mf-raiz .apiladas span { flex-basis: 0; }
 .mf-raiz .macro { display: flex; flex-direction: column; gap: 4px; }
 .mf-raiz .pct { min-width: 4.2em; text-align: right; }
-.mf-raiz .peso { width: 100%; height: 100px; }
-.mf-raiz .peso line { stroke: var(--verde); stroke-width: 2; }
-.mf-raiz .peso circle { fill: var(--verde); }
 .mf-raiz .dos-columnas { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 12px; align-items: start; }
 .mf-raiz .dos-iguales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .mf-raiz .tabla-y-lado { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
@@ -123,12 +113,9 @@
 .mf-raiz .aporte b { text-align: right; }
 .mf-raiz .dias-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 160px; overflow: auto; }
 @media (max-width: 1100px) {
-  .mf-raiz .rejilla-resumen > *, .mf-raiz .rejilla-resumen > :nth-child(2) { grid-column: span 6; }
-  .mf-raiz .rejilla-resumen > :first-child { grid-column: span 12; }
   .mf-raiz .dos-columnas, .mf-raiz .tabla-y-lado, .mf-raiz .dos-iguales { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
-  .mf-raiz .rejilla-resumen > *, .mf-raiz .rejilla-resumen > :nth-child(2), .mf-raiz .rejilla-resumen > :first-child { grid-column: span 12; }
   .mf-raiz .selector { margin-left: 0; }
   .mf-raiz .celda { padding: 3px; }
   .mf-raiz .celda small { font-size: 8px; }
@@ -151,6 +138,58 @@
 .mf-raiz .celda.elegido { border-color: var(--rd-tinta); }
 .mf-raiz .fuera { background: var(--ambar); }
 .mf-raiz .celda.fuera, .mf-raiz .leyenda i.fuera.suave { background: var(--fuera-suave); }
+
+/* Resumen */
+.mf-raiz .mf-res-hoy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; }
+.mf-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.mf-raiz .mf-cifra { gap: 2px; }
+.mf-raiz .mf-cifra p { margin: 0; overflow-wrap: anywhere; }
+.mf-raiz .mf-cifra .valor { font: 400 30px/1.25 var(--rd-serif); }
+.mf-raiz .mf-cifra .valor span { font: 400 var(--rd-texto)/1 var(--rd-sans); }
+.mf-raiz .mf-cifra .comparacion { font-size: var(--rd-texto-s); }
+.mf-res-medio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.mf-res-final { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.mf-raiz .mf-res-vacio { margin: 0; color: var(--gris); }
+.mf-raiz .mf-res-macros { justify-content: flex-start; gap: 16px; }
+.mf-raiz .mf-res-grafica .grafica { flex: 1; height: auto; min-height: clamp(170px, 24vh, 300px); }
+.mf-raiz .mf-res-grafica button.col { border-radius: var(--rd-radio-s); }
+.mf-raiz .mf-res-grafica button.col:hover { background: var(--rd-activo); }
+.mf-raiz .mf-res-grafica .zona { display: block; margin-top: 18px; }
+.mf-raiz .mf-res-grafica .barra { display: block; border-radius: 4px 4px 0 0; }
+.mf-raiz .mf-res-grafica .marca { display: block; }
+.mf-raiz .col.en-curso small { font-weight: 700; color: var(--rd-tinta); }
+.mf-raiz .en-curso-marca { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 4px; font-size: 10px; white-space: nowrap; color: var(--rd-tinta); }
+.mf-raiz .en-curso-marca.izq { left: 0; transform: none; }
+.mf-raiz .en-curso-marca.der { left: auto; right: 0; transform: none; }
+.mf-raiz .leyenda i.suave-hoy { opacity: .4; }
+.mf-raiz .mf-fila-enlace { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; padding: 5px 0; border-top: 1px solid var(--rd-linea); }
+.mf-raiz .mf-fila-enlace:hover { background: var(--rd-activo); }
+.mf-raiz .mf-fila-enlace small { display: block; }
+@media (max-width: 900px) {
+  .mf-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mf-res-medio, .mf-res-final { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .mf-raiz .mf-res-grafica { padding-left: 10px; padding-right: 10px; }
+  .mf-raiz .mf-res-grafica .grafica { gap: 1px; }
+  .mf-raiz .mf-res-grafica .col small { font-size: 8px; letter-spacing: -.3px; }
+  .mf-raiz .mf-res-grafica .grafica.trimestre .col:nth-child(even) small { visibility: hidden; }
+  /* con 31 días no caben seguidos: los pares van una línea más abajo */
+  .mf-raiz .mf-res-grafica .grafica.mes { padding-bottom: 11px; }
+  .mf-raiz .mf-res-grafica .grafica.mes .col:nth-child(even) small { transform: translateY(100%); }
+  .mf-raiz .mf-res-grafica .signo { font-size: 6px; }
+}
+/* La cabecera de la sección, en el móvil: las pestañas debajo del nombre y sin desplazar la página */
+@media (max-width: 767px) {
+  .mf-raiz .mf-hoja { padding: 16px 12px 80px; }
+  .mf-raiz .cm { flex-wrap: wrap; min-height: 0; }
+  .mf-raiz .cm-subtitulo { display: none; }
+  .mf-raiz .cm-controles { flex: 1 1 100%; justify-content: flex-start; }
+  .mf-raiz .mf-pestanas button { padding: 6px 9px; }
+  /* con MyFood son cinco módulos y el menú */
+  .app-layout:has(.mf-raiz) .rail-app-label { font-size: 10px; letter-spacing: -.2px; }
+  .app-layout:has(.mf-raiz) .rail-app-btn { min-width: 0; }
+}
 
 /* Informes */
 .mf-informes { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--rd-esp-3); align-items: start; }
