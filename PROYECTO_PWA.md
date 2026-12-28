@@ -1048,3 +1048,9 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
   «En qué te desvías» del Resumen usa las mismas cuentas. El límite de azúcares añadidos sale del objetivo de calorías.
 - Los datos anteriores a la app 1.18 no traen grupo ni omega 3: se ven como «sin clasificar» hasta el siguiente envío.
 
+### Desglose de macros e informes concisos (MF11 y MF12)
+
+- En Alimentos, al elegir proteínas, hidratos o grasas sale la barra «De dónde vienen» con los mismos textos que la app.
+- Informes: la respuesta `v: 2` del servidor lleva titular, explicación, hallazgos y `tarjeta` de cambios con antes y
+  después (`Respuesta` en `components/myfood/Informes.jsx`). Los informes antiguos se pintan como antes. Un fallo ofrece
+  «Reintentar».
