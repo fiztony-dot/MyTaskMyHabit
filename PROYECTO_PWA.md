@@ -1026,8 +1026,15 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
 - De arriba abajo: hoy en una línea, cuatro cifras (calorías, días cumplidos, proteínas, peso), gráfica y macros,
   «Lo que más aporta» y «En qué te desvías».
 - Se compara con el periodo anterior solo si los dos tienen 3 días terminados y anotados o más.
-- En 3 meses las barras son semanas de lunes a domingo (recortadas al periodo), para que cada una abra su semana.
-  Por eso la primera y la última pueden no coincidir con la media de la semana entera, y los tramos difieren de los
-  de Análisis, que cuenta de 7 en 7 desde el día 1.
+- En 3 meses las barras son semanas de lunes a domingo, recortadas al periodo: el mismo cálculo (`limites` de
+  `calc.js`) que usan Análisis, la web antigua y la app.
 - «Lo que más aporta» incluye hoy, como Alimentos; el resto de cifras no, como Análisis.
 - Tests: `web/tests/myfood-resumen.test.js`.
+
+### Informes: periodo y pocos datos
+
+- El único selector de periodo de Informes está en «Nuevo informe» (semana, mes, 3 meses, año, personalizado); la
+  cabecera del periodo se ha quitado de esa pestaña. Lógica en `web/src/lib/myfood/periodoInforme.js`, con tests en
+  `web/tests/myfood-informes.test.js`.
+- Sin mínimo de días: el servidor (Worker de MyFood) decide qué se envía y qué se admite según los días que haya.
+- En el móvil, las gráficas con muchas barras escalonan o alternan las etiquetas.

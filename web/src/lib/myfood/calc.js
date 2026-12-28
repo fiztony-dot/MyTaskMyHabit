@@ -110,19 +110,29 @@ export function resumen(datos, desde, hasta, hoy, incluirHoy = false) {
 /** «3 días anotados y hoy en curso». Los días son los terminados. */
 export const recuento = (r) => `${r.dias} ${r.dias === 1 ? 'día anotado' : 'días anotados'}${r.enCurso ? ' y hoy en curso' : ''}`;
 
-/** Las barras de una gráfica: por día en semana y mes, por semana en 3 meses y por mes en el año. */
-export function tramos(r, periodo) {
+/**
+ * De qué día a qué día va cada barra: por día en semana y mes, por semana de lunes a domingo en 3 meses (la primera
+ * y la última, recortadas al periodo) y por mes en el año.
+ */
+export function limites(periodo, desde, hasta) {
   const l = [];
-  let t = r.desde;
-  while (t <= r.hasta) {
-    const sig = periodo === 'trimestre' ? masDias(t, 7) : periodo === 'anio' ? mover('mes', t, 1) : masDias(t, 1);
-    // hoy se ve en las barras de un día; a las de semanas o meses no suma
-    const enCurso = r.enCurso && t === r.hoy && (periodo === 'semana' || periodo === 'mes');
-    const origen = enCurso ? r.deHoy : r;
-    l.push({ t, enCurso, origen, dias: [...origen.porDia.keys()].filter((d) => d >= t && d < sig) });
+  for (let t = desde; t <= hasta;) {
+    const sig = periodo === 'trimestre' ? masDias(t, 8 - diaSemana(t)) : periodo === 'anio' ? mover('mes', t, 1) : masDias(t, 1);
+    const fin = masDias(sig, -1);
+    l.push([t, fin > hasta ? hasta : fin]);
     t = sig;
   }
   return l;
+}
+
+/** Las barras de una gráfica, con los días anotados de cada una. */
+export function tramos(r, periodo) {
+  return limites(periodo, r.desde, r.hasta).map(([t, fin]) => {
+    // hoy se ve en las barras de un día; a las de semanas o meses no suma
+    const enCurso = r.enCurso && t === r.hoy && (periodo === 'semana' || periodo === 'mes');
+    const origen = enCurso ? r.deHoy : r;
+    return { t, enCurso, origen, dias: [...origen.porDia.keys()].filter((d) => d >= t && d <= fin) };
+  });
 }
 
 export function reparto(hidratos, proteinas, grasas) {

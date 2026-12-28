@@ -37,6 +37,7 @@ test('mes completo: cifras sin hoy y comparadas con el anterior', () => {
   assert.match(html, /2\.000 <span>kcal/)
   assert.match(html, /100 kcal más que en noviembre/)
   assert.match(html, /27 de 27/)
+  assert.match(html, /100 % de los días; en noviembre, 100 %/)
   assert.match(html, /10 g más que en noviembre/)
   assert.match(html, /−1 <span>kg/)
 })

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { borrarInforme, getInforme, getInformes, getPrevia, mensajeDe, pedirInforme } from '../../api/myfood'
 import * as C from '../../lib/myfood/calc.js'
-import { tituloPeriodo } from '../../lib/myfood/vistas.js'
-
-const PERIODOS = [['semana', 'Semana'], ['mes', 'Mes'], ['trimestre', '3 meses'], ['anio', 'Año']]
+import { fechaDatos, tituloPeriodo } from '../../lib/myfood/vistas.js'
+import { PERIODOS_INFORME, anotado, fechasDe, inicial, peticionDe, problemaFechas, textoBoton, textoFechas } from '../../lib/myfood/periodoInforme.js'
 const TIPOS = [
   ['periodo', 'Cómo ha ido el periodo', 'Qué va bien, en qué te desvías y qué cambiar'],
   ['como', 'Cómo como', 'Patrones por días, comidas y alimentos'],
@@ -15,13 +14,11 @@ const creado = (t) => fecha(t, { day: 'numeric', month: 'short', hour: '2-digit'
 const dia = (d) => fecha(`${d}T12:00:00`, { weekday: 'short', day: 'numeric', month: 'short' })
 const dolares = (v) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} $`
 const tituloDe = (i) => (i.tipo === 'pregunta' ? i.pregunta : TIPOS.find(([k]) => k === i.tipo)?.[1])
-const boton = (periodo, ancla) => {
-  if (periodo === 'mes') return `Analizar ${fecha(`${ancla}T12:00:00`, { month: 'long' })}`
-  return { semana: 'Analizar la semana', trimestre: 'Analizar los 3 meses', anio: `Analizar ${ancla.slice(0, 4)}` }[periodo]
-}
+const mayuscula = (t) => t[0].toUpperCase() + t.slice(1)
 
 // lo elegido sobrevive al cambio de pestaña; los informes viven en el servidor
 let elegidoAntes = null
+let periodoAntes = null
 
 /** Las etiquetas de un hallazgo: cifras puestas por el servidor, con enlace a sus días o su alimento. */
 function Datos({ datos, onDia, onAlimento }) {
@@ -50,13 +47,15 @@ function Informe({ informe, onBorrar, onDia, onAlimento }) {
   return (
     <article className="tarjeta mf-informe" aria-live="polite">
       <div className="fila entre">
-        <p className="nota">{tituloDe(informe)}. {informe.nombre[0].toUpperCase() + informe.nombre.slice(1)}, {informe.dias} días anotados. Creado el {creado(informe.creado)}</p>
+        <p className="nota">{tituloDe(informe)}. {mayuscula(informe.nombre)}{r?.base ? '' : `, ${informe.dias === 1 ? '1 día anotado' : `${informe.dias} días anotados`}`}. Creado el {creado(informe.creado)}</p>
         <button className="mf-enlace" onClick={() => onBorrar(informe.id)}>Borrar</button>
       </div>
       {estado === 'pendiente' && <p role="status">Analizando… Puede tardar un minuto. Puedes salir: el informe quedará en «Anteriores».</p>}
       {estado === 'error' && <p className="aviso-caja" role="alert">{informe.error}</p>}
       {r && (
         <>
+          {r.base && <p className="mf-base">{r.base}</p>}
+          {r.avisos?.map((a) => <p key={a} className="aviso-caja">{a}</p>)}
           <h2 className="mf-conclusion">{r.conclusion}</h2>
           <ol className="mf-hallazgos">
             {r.hallazgos.map((h, i) => (
@@ -85,7 +84,37 @@ function Informe({ informe, onBorrar, onDia, onAlimento }) {
   )
 }
 
-export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
+/** El periodo del informe: el único selector de la pestaña. */
+function Periodo({ datos, eleccion, hoy, onCambio }) {
+  const { periodo, ancla, desde, hasta } = eleccion
+  const [a, b] = fechasDe(eleccion)
+  const mal = problemaFechas(eleccion, hoy)
+  fechaDatos(datos, hoy) // los títulos dependen del día en curso
+  return (
+    <div className="mf-periodo">
+      <div className="selector" role="group" aria-label="Periodo">
+        {PERIODOS_INFORME.map(([k, n]) => <button key={k} aria-pressed={k === periodo} onClick={() => onCambio({ periodo: k })}>{n}</button>)}
+      </div>
+      {periodo === 'libre' ? (
+        <div className="mf-fechas">
+          <label>Desde <input type="date" value={desde} max={hoy} onChange={(e) => onCambio({ desde: e.target.value })} /></label>
+          <label>Hasta <input type="date" value={hasta} max={hoy} onChange={(e) => onCambio({ hasta: e.target.value })} /></label>
+        </div>
+      ) : (
+        <div className="mf-mover">
+          <button className="flecha" aria-label="Periodo anterior" onClick={() => onCambio({ ancla: C.mover(periodo, ancla, -1) })}>‹</button>
+          <b>{tituloPeriodo(periodo, ancla)}</b>
+          <button className="flecha" aria-label="Periodo siguiente" disabled={b >= hoy} onClick={() => onCambio({ ancla: C.mover(periodo, ancla, 1) })}>›</button>
+        </div>
+      )}
+      {mal
+        ? <p className="aviso-caja" role="alert">{mal}</p>
+        : <p className="nota" role="status">{textoFechas(a, b, hoy)}. {anotado(datos, a, b, hoy).texto}.</p>}
+    </div>
+  )
+}
+
+export default function Informes({ datos, hoy, onDia, onAlimento }) {
   const [lista, setLista] = useState(null)
   const [informe, setInforme] = useState(null)
   const [elegido, setElegido] = useState(elegidoAntes)
@@ -96,9 +125,18 @@ export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
   const [previa, setPrevia] = useState(null)
   const [enviando, setEnviando] = useState(false)
 
-  const { periodo, ancla } = vista
-  const [desde, hasta] = C.rango(periodo, ancla)
-  const peticion = () => ({ tipo: pregunta.trim() ? 'pregunta' : tipo, periodo, ancla, pregunta: pregunta.trim() })
+  const [eleccion, setEleccion] = useState(() => periodoAntes ?? inicial(hoy))
+  const [a, b] = fechasDe(eleccion)
+  const mal = problemaFechas(eleccion, hoy)
+  const nada = !mal && !anotado(datos, a, b, hoy).hay
+  const peticion = () => ({ tipo: pregunta.trim() ? 'pregunta' : tipo, ...peticionDe(eleccion), pregunta: pregunta.trim() })
+  // cambiar de periodo no toca la pregunta escrita
+  const cambiar = (cambios) => {
+    periodoAntes = { ...eleccion, ...cambios }
+    setEleccion(periodoAntes)
+    setFallo(null)
+    setExiste(null)
+  }
 
   const ver = useCallback((id) => { elegidoAntes = id; setElegido(id); setExiste(null) }, [])
   const cargarLista = useCallback(async () => {
@@ -167,20 +205,11 @@ export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
 
   return (
     <div className="mf-contenido">
-      <div className="periodo">
-        <button className="flecha" aria-label="Periodo anterior" onClick={() => onVista({ ancla: C.mover(periodo, ancla, -1) })}>‹</button>
-        <h2>{tituloPeriodo(periodo, ancla)}</h2>
-        <button className="flecha" aria-label="Periodo siguiente" disabled={hasta >= hoy} onClick={() => onVista({ ancla: C.mover(periodo, ancla, 1) })}>›</button>
-        <span className="gris">Del {dia(desde)} al {dia(hasta)}</span>
-        <div className="selector" role="group" aria-label="Periodo">
-          {PERIODOS.map(([k, n]) => <button key={k} aria-pressed={k === periodo} onClick={() => onVista({ periodo: k })}>{n}</button>)}
-        </div>
-      </div>
-
       <div className="mf-informes">
         <div className="mf-lado">
           <section className="tarjeta">
             <h2>Nuevo informe</h2>
+            <Periodo datos={datos} eleccion={eleccion} hoy={hoy} onCambio={cambiar} />
             {TIPOS.map(([k, titulo, nota]) => (
               <button key={k} className="mf-tipo" aria-pressed={!pregunta.trim() && tipo === k} onClick={() => { setTipo(k); setPregunta('') }}>
                 <b>{titulo}</b><small>{nota}</small>
@@ -190,7 +219,8 @@ export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
               <b>O pregunta algo</b>
               <textarea rows={2} maxLength={300} value={pregunta} placeholder="¿Por qué no llego a las proteínas?" onChange={(e) => setPregunta(e.target.value)} />
             </label>
-            <button className="mf-boton principal" disabled={enviando} onClick={() => analizar()}>{enviando ? 'Pidiendo…' : boton(periodo, ancla)}</button>
+            <button className="mf-boton principal" disabled={enviando || !!mal || nada} onClick={() => analizar()}>{enviando ? 'Pidiendo…' : mal ? 'Analizar' : textoBoton(eleccion, hoy)}</button>
+            {nada && <p className="nota">No anotaste nada en este periodo.</p>}
             {fallo && <p className="aviso-caja" role="alert">{fallo}</p>}
             {existe && (
               <div className="aviso-caja" role="status">
@@ -203,7 +233,7 @@ export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
             )}
             <p className="nota">
               Se envía a la IA un resumen de lo que has comido, sin tu nombre, tu correo ni tu peso.{' '}
-              <button className="mf-enlace" onClick={verEnvio}>Ver qué se envía</button>
+              <button className="mf-enlace" disabled={!!mal || nada} onClick={verEnvio}>Ver qué se envía</button>
             </p>
           </section>
 
@@ -215,7 +245,7 @@ export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
                 <li key={i.id}>
                   <button aria-current={i.id === id ? 'true' : undefined} onClick={() => ver(i.id)}>
                     <b>{tituloDe(i)}</b>
-                    <small>{i.nombre[0].toUpperCase() + i.nombre.slice(1)}, creado el {creado(i.creado)}{i.estado === 'pendiente' ? ' · analizando…' : i.estado === 'error' ? ' · no se pudo hacer' : ''}</small>
+                    <small>{mayuscula(i.nombre)}, creado el {creado(i.creado)}{i.estado === 'pendiente' ? ' · analizando…' : i.estado === 'error' ? ' · no se pudo hacer' : ''}</small>
                   </button>
                 </li>
               ))}

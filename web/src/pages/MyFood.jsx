@@ -108,7 +108,6 @@ function Seccion() {
 
   const avisos = avisosDatos(datos, hoy)
   // los datos de un informe llevan a su día en el Diario o a su alimento
-  const cambiar = (cambios) => { Object.assign(vista.current, cambios); repintar() }
   const irADia = (d) => { Object.assign(vista.current, { dia: d, ancla: d }); ir('diario') }
   const irAAlimento = (clave, dias) => {
     Object.assign(vista.current, { alimento: clave, buscar: '', ...(dias?.length ? { ancla: dias.at(-1) } : {}) })
@@ -149,7 +148,7 @@ function Seccion() {
           {!cargando && !fallo && !datos && (
             <section className="tarjeta"><p className="nota">Todavía no ha llegado ningún envío. En el móvil: Ajustes → Enviar a la web.</p></section>
           )}
-          {datos && enInformes && <Informes vista={vista.current} hoy={hoy} onVista={cambiar} onDia={irADia} onAlimento={irAAlimento} />}
+          {datos && enInformes && <Informes datos={datos} hoy={hoy} onDia={irADia} onAlimento={irAAlimento} />}
           {datos && !enInformes && <div key="datos" className="mf-contenido" ref={contenido} onClick={pulsado} onInput={escrito} dangerouslySetInnerHTML={{ __html: html }} />}
         </div>
       </main>

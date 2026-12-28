@@ -20,10 +20,7 @@ export const MINIMO_COMPARAR = 3
 export function barras(datos, periodo, desde, hasta, hoy) {
   const l = []
   const porDia = periodo === 'semana' || periodo === 'mes'
-  for (let a = desde; a <= hasta;) {
-    const sig = porDia ? C.masDias(a, 1) : periodo === 'trimestre' ? C.masDias(a, 8 - C.diaSemana(a)) : C.mover('mes', a, 1)
-    const ultimo = C.masDias(sig, -1)
-    const b = ultimo > hasta ? hasta : ultimo
+  for (const [a, b] of C.limites(periodo, desde, hasta)) {
     const contieneHoy = a <= hoy && hoy <= b
     let r = null
     let enCurso = false
@@ -49,7 +46,6 @@ export function barras(datos, periodo, desde, hasta, hoy) {
       nombre: periodo === 'anio' ? fmt(a, { month: 'long' }) : periodo === 'trimestre' ? `semana del ${corta(a)}` : corta(a),
       abre: porDia ? { ir: a } : { abre: periodo === 'anio' ? 'mes' : 'semana', t: a },
     })
-    a = sig
   }
   return l
 }
@@ -124,8 +120,7 @@ function cifras(datos, r, previo, referencia, esperando) {
   const a = previo.cumplidos()
   const pct = (x) => Math.round((x.dentro * 100) / x.de)
   const cumplidos = !c.de ? cifra('Días cumplidos', ...falta)
-    : cifra('Días cumplidos', `${c.dentro} de ${c.de}`, `${pct(c)} % de los días`,
-      comparar && a.de ? diferencia(pct(c) - pct(a), entero, ['punto', 'puntos'], referencia) : '')
+    : cifra('Días cumplidos', `${c.dentro} de ${c.de}`, `${pct(c)} % de los días${comparar && a.de ? `; ${referencia}, ${pct(a)} %` : ''}`)
   return `<div class="mf-cifras">${media('Calorías, media diaria', 'kcal', 'kcal')}${cumplidos}${media('Proteínas, media diaria', 'proteinas', 'g')}${peso(datos, r)}</div>`
 }
 
