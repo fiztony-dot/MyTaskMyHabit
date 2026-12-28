@@ -199,3 +199,37 @@
 .hb-serie small { font-size: 10px; line-height: 14px; color: var(--rd-apagado); white-space: nowrap; }
 .hb-serie i { display: block; width: 100%; max-width: 56px; border-radius: 2px 2px 0 0; background: var(--c); }
 .hb-serie s { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--rd-tinta); pointer-events: none; }
+
+/* «Cómo se calcula». Las tarjetas son una caja con un botón que las cubre y, encima, el del detalle */
+.hb-raiz .hb-ficha, .hb-raiz .hb-categoria { position: relative; }
+.hb-raiz button.hb-cubre { position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: inherit; cursor: pointer; }
+.hb-ficha:has(> .hb-cubre:hover), .hb-categoria:has(> .hb-cubre:hover) { background: var(--rd-hundido); }
+.hb-ficha:has(> .hb-cubre:focus-visible), .hb-categoria:has(> .hb-cubre:focus-visible) { outline: 2px solid var(--rd-acento-texto); outline-offset: 2px; }
+.hb-raiz button.hb-cubre:focus-visible { outline: 0; }
+.hb-raiz button.hb-enlace { align-self: flex-start; padding: 0; border: 0; background: none; font-size: var(--rd-texto-xs); color: var(--rd-acento-texto); text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.hb-raiz button.hb-info { position: relative; z-index: 2; width: 16px; height: 16px; flex: none; padding: 0; border: 1px solid var(--rd-acento-texto); border-radius: 50%; background: var(--rd-superficie); color: var(--rd-acento-texto); font: italic 600 11px/1 var(--rd-serif); cursor: pointer; }
+.hb-categoria-v .hb-info { margin-left: auto; align-self: center; }
+.hb-raiz .hb-ficha-que .hb-info { margin-left: 4px; vertical-align: middle; }
+.hb-calculo { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-l); background: var(--rd-superficie); color: var(--rd-tinta); }
+.hb-calculo::backdrop { background: color-mix(in srgb, var(--color-sombra) 45%, transparent); }
+.hb-calculo-hoja { display: flex; flex-direction: column; max-height: calc(100vh - 50px); }
+.hb-calculo header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px 10px; border-bottom: 1px solid var(--rd-linea); }
+.hb-calculo-cuerpo { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding: 12px 18px 16px; font-size: var(--rd-texto-s); }
+.hb-calculo-cuerpo > * { flex: none; }
+.hb-calculo ul { padding-left: 18px; }
+.hb-calculo-tabla { width: 100%; border-collapse: collapse; font-size: var(--rd-texto-xs); font-variant-numeric: tabular-nums; }
+.hb-calculo-tabla th, .hb-calculo-tabla td { padding: 3px 6px; border-bottom: 1px solid var(--rd-hundido); text-align: right; font-weight: 400; }
+.hb-calculo-tabla th:first-child { text-align: left; overflow-wrap: anywhere; }
+.hb-calculo-tabla td { white-space: nowrap; }
+.hb-calculo-tabla thead th, .hb-calculo-tabla tfoot > tr > *, .hb-calculo-tabla .hb-calculo-grupo > * { font-weight: 600; }
+.hb-calculo-tabla .hb-calculo-grupo > * { background: var(--rd-hundido); }
+.hb-calculo-tabla small { display: block; color: var(--rd-apagado); }
+.hb-calculo summary { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--rd-hundido); cursor: pointer; font-size: var(--rd-texto-xs); }
+.hb-calculo summary::before { content: '▸'; }
+.hb-calculo details[open] > summary::before { content: '▾'; }
+.hb-calculo summary > span:last-child { margin-left: auto; color: var(--rd-apagado); }
+.hb-calculo-final { padding: 8px 12px; border-radius: var(--rd-radio); background: var(--rd-hundido); }
+.hb-calculo-final strong { font: 500 var(--rd-titulo-s)/1 var(--rd-serif); }
+.hb-calculo-peso { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; font-size: var(--rd-texto-xs); }
+.hb-calculo-peso dt { color: var(--rd-apagado); }
+

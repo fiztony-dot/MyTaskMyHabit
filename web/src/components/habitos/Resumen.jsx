@@ -1,15 +1,17 @@
 import { COMPARA, flecha, sentido, signo, tanto } from '../../lib/habitos/panel'
+import { BotonCalculo } from './Calculo'
 
 export const Variacion = ({ puntos, pausado }) => (
   <span className={`hb-var hb-var--${sentido(puntos) || 'igual'}`}>{pausado ? 'En pausa' : puntos == null ? '—' : `${flecha(puntos)} pts`}</span>
 )
 
-function Kpi({ etiqueta, valor, nota, tono }) {
+function Kpi({ etiqueta, valor, nota, tono, children }) {
   return (
     <div className="hb-caja hb-kpi">
       <div className="hb-kpi-l">{etiqueta}</div>
       <div className="hb-kpi-v">{valor}</div>
       <div className={`hb-kpi-n${tono ? ` hb-var--${tono}` : ''}`}>{nota}</div>
+      {children}
     </div>
   )
 }
@@ -27,14 +29,16 @@ function Cambios({ titulo, tono, lista, frase, onHabito }) {
   )
 }
 
-export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCategoria }) {
+export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCategoria, onCalculo }) {
   const c = COMPARA[rango]
   const { cambio } = kpis
   const puntos = cambio.puntos == null ? '—' : `${flecha(cambio.puntos)} pts`
   return (
     <>
       <div className="hb-kpis">
-        <Kpi etiqueta="Cumplimiento global" valor={tanto(kpis.general)} nota={`${puntos} · ${c.frase}`} tono={sentido(cambio.puntos)} />
+        <Kpi etiqueta="Cumplimiento global" valor={tanto(kpis.general)} nota={`${puntos} · ${c.frase}`} tono={sentido(cambio.puntos)}>
+          <BotonCalculo de="cumplimiento global" onClick={() => onCalculo({ tipo: 'global' })} />
+        </Kpi>
         <Kpi etiqueta="Hábitos activos" valor={kpis.activos} nota={`de ${kpis.total}`} />
         <Kpi etiqueta="En pausa" valor={kpis.enPausa} nota="fuera de la variación" />
         <Kpi etiqueta="Suben" valor={kpis.suben.length} nota={c.frase} tono="sube" />
@@ -61,13 +65,15 @@ export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCa
         <div className="hb-columna">
           <div className="hb-categorias">
             {categorias.map((k) => (
-              <button key={k.id ?? 'sin'} className="hb-caja hb-categoria" style={{ '--c': k.color }} onClick={() => onCategoria(k.id)}>
+              <div key={k.id ?? 'sin'} className="hb-caja hb-categoria" style={{ '--c': k.color }}>
+                <button type="button" className="hb-cubre" aria-label={`Ver los hábitos de ${k.nombre}`} onClick={() => onCategoria(k.id)} />
                 <span className="hb-categoria-t"><b>{k.nombre}</b><span>{k.n} {k.n === 1 ? 'hábito' : 'hábitos'}</span></span>
-                <span className="hb-categoria-v"><span>{tanto(k.pct)}</span><Variacion puntos={k.variacion.puntos} /></span>
+                <span className="hb-categoria-v"><span>{tanto(k.pct)}</span><Variacion puntos={k.variacion.puntos} />
+                  <BotonCalculo de={k.nombre} corto onClick={() => onCalculo({ tipo: 'categoria', id: k.id })} /></span>
                 <span className="hb-categoria-b" role="img" aria-label={`Por mes: ${k.meses.filter((m) => m.valor != null).map((m) => `${m.l} ${tanto(m.valor)}`).join(', ') || 'sin datos'}`}>
                   {k.meses.map((m) => <i key={m.l} title={`${m.l}: ${tanto(m.valor)}`} className={m.valor == null ? 'hb-rayado' : undefined} style={m.valor == null ? undefined : { height: `${Math.max(2, Math.round(m.valor * 34))}px` }} />)}
                 </span>
-              </button>
+              </div>
             ))}
           </div>
           <div className="hb-cambios">

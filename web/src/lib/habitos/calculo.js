@@ -138,12 +138,17 @@ export function periodosCerrados({ habito, versiones, pausas, registros, hoy }, 
 /** Porcentaje histórico (0 a 1), redondeado igual que la tarjeta del móvil. */
 export function porcentaje(habito, periodos) {
   if (periodos.length === 0) return 0
+  return Math.min(Math.max(Math.fround(mediaDePeriodos(habito, periodos).entero / 100), 0), 1)
+}
+
+/** Los pasos de porcentaje(): la suma de lo que vale cada periodo y su media en tanto por ciento. */
+export function mediaDePeriodos(habito, periodos) {
   const binario = !esLimite(habito) && habito.tipo_medicion === 'BINARIO'
-  const total = periodos.reduce((t, p) => t + p.pct, 0)
+  const suma = periodos.reduce((t, p) => t + p.pct, 0)
   const entero = binario
-    ? redondear(Math.fround(Math.fround(total / periodos.length) * 100))
-    : redondear(total / periodos.length * 100)
-  return Math.min(Math.max(Math.fround(entero / 100), 0), 1)
+    ? redondear(Math.fround(Math.fround(suma / periodos.length) * 100))
+    : redondear(suma / periodos.length * 100)
+  return { binario, suma, entero }
 }
 
 export const enTantoPorCiento = (fraccion) => redondear(Math.fround(fraccion * 100))
@@ -164,20 +169,28 @@ export function diasVidaEfectivos({ habito, pausas, hoy }) {
   return Math.max(diasActivos(pausas, habito.fecha_inicio, fin), 1)
 }
 
+/**
+ * El peso de un hábito en el % general, o null si no entra (sin periodos cerrados en su vida o en
+ * pausa desde hace 180 días o más). { base, peso, diasEnPausa (null si no está en pausa) }
+ */
+export function pesoEnGeneral({ habito, dias }, hoy) {
+  if (habito.fecha_inicio > finHistorico(habito.frecuencia, hoy)) return null
+  const base = Math.min(dias, 180) * habito.dificultad
+  if (!habito.pausado || !habito.fecha_inicio_pausa) return { base, peso: base, diasEnPausa: null }
+  const diasEnPausa = Math.max(diasEntre(habito.fecha_inicio_pausa, hoy), 0)
+  const peso = Math.trunc(base * Math.max(0, (180 - diasEnPausa) / 180))
+  return peso <= 0 ? null : { base, peso, diasEnPausa }
+}
+
 /** % general ponderado (datosCalculos de Android). [datos]: { habito, pct, dias, periodosPosibles } */
 export function porcentajeGeneral(datos, hoy) {
   let total = 0
   let pesos = 0
-  for (const { habito, pct, dias } of datos) {
-    if (habito.fecha_inicio > finHistorico(habito.frecuencia, hoy)) continue
-    let peso = Math.min(dias, 180) * habito.dificultad
-    if (habito.pausado && habito.fecha_inicio_pausa) {
-      const pausado = Math.max(diasEntre(habito.fecha_inicio_pausa, hoy), 0)
-      peso = Math.trunc(peso * Math.max(0, (180 - pausado) / 180))
-      if (peso <= 0) continue
-    }
-    total += pct * peso
-    pesos += peso
+  for (const dato of datos) {
+    const w = pesoEnGeneral(dato, hoy)
+    if (!w) continue
+    total += dato.pct * w.peso
+    pesos += w.peso
   }
   return pesos > 0 ? Math.fround(total / pesos) : 0
 }

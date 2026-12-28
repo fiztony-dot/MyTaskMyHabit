@@ -7,6 +7,7 @@ import SidebarHabitos from '../components/habitos/SidebarHabitos'
 import Resumen from '../components/habitos/Resumen'
 import Lista from '../components/habitos/Lista'
 import Detalle from '../components/habitos/Detalle'
+import Calculo from '../components/habitos/Calculo'
 import { PESTANAS, RANGOS, habitoDeDireccion, leerPestana, leerRango, urlHabito, urlPanel } from '../lib/habitos/enlaces'
 import { DIAS_DESCARGA, fichas as crearFichas, kpis as crearKpis, primerDiaDe, resumenCategorias, textoRango } from '../lib/habitos/panel'
 import { useHabitos } from '../hooks/useHabitos'
@@ -88,6 +89,7 @@ export default function Habitos() {
   }, [location.key, tipoNavegacion])
 
   const ficha = panel?.lista.find((f) => f.d === elegido)
+  const [calculo, setCalculo] = useState(null)
 
   return (
     <AppLayout
@@ -128,12 +130,12 @@ export default function Habitos() {
           )}
 
           {panel && pestana === 'resumen' && (
-            <Resumen rango={rango} kpis={panel.kpis} lista={panel.lista} categorias={panel.grupos} onHabito={verHabito}
+            <Resumen rango={rango} kpis={panel.kpis} lista={panel.lista} categorias={panel.grupos} onHabito={verHabito} onCalculo={setCalculo}
               onCategoria={(c) => ir({ pestana: 'habitos', categoria: c })} />
           )}
           {panel && pestana === 'habitos' && (
             <Lista rango={rango} categorias={panel.grupos} categoria={categoria} total={panel.lista.length} hoy={hoy} primero={panel.primero}
-              onFiltro={(c) => ir({ categoria: c }, { replace: true })} onHabito={verHabito} />
+              onFiltro={(c) => ir({ categoria: c }, { replace: true })} onHabito={verHabito} onCalculo={setCalculo} />
           )}
           {panel && pestana === 'habito' && ficha && (
             <>
@@ -142,10 +144,14 @@ export default function Habitos() {
                 fichas={porCategorias.map((f) => panel.lista.find((x) => x.id === f.id))} ficha={ficha} hoy={hoy}
                 volver={location.state?.de === 'habitos' ? 'Hábitos' : 'Resumen'}
                 onVolver={() => ir({ pestana: location.state?.de === 'habitos' ? 'habitos' : 'resumen', categoria: null })}
-                onElegir={(habito) => ir({ habito }, { replace: true, state: location.state })} />
+                onElegir={(habito) => ir({ habito }, { replace: true, state: location.state })} onCalculo={setCalculo} />
             </>
           )}
         </div>
+        {calculo && panel && (
+          <Calculo que={calculo} datos={habitos} categorias={definiciones.categorias} rangoTexto={textoRango(rango, desde, hoy)} hoy={hoy}
+            onCerrar={() => setCalculo(null)} />
+        )}
       </main>
     </AppLayout>
   )

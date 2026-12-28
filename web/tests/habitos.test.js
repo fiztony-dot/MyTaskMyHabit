@@ -500,6 +500,7 @@ test('aviso de extremos parciales', () => {
 // Enlaces a la pestaña de un hábito (H6d)
 import * as u from '../src/lib/habitos/enlaces.js'
 import * as pn from '../src/lib/habitos/panel.js'
+import * as det from '../src/lib/habitos/detalleCalculo.js'
 
 test('la dirección de un hábito conserva el rango', () => {
   assert.equal(u.urlHabito(7, '90d'), '/habitos?pestana=habito&habito=7&rango=90d')
@@ -953,4 +954,54 @@ test('por día: el recuento de un diario usa los días cerrados del %', () => {
   const d = ctx(habito(), ['2026-09-02', '2026-09-03', '2026-09-12'].map((f) => hecho(f)), '2026-09-12',
     { pausas: [{ fecha_inicio: '2026-09-05', fecha_fin: '2026-09-07' }] })
   assert.equal(pn.recuentoDias(d, '2026-09-01'), '2 de 9 días hechos (sin contar hoy)')
+})
+
+// ── H13: «Cómo se calcula» ──────────────────────────────────────────────────
+
+test('el detalle reproduce el % de cada hábito, categoría y el general en los cuatro rangos', () => {
+  const hoy = '2026-12-28'
+  const dias = f.rango('2026-03-02', '2026-12-27')
+  const base = { fecha_inicio: '2026-03-02', categoria_id: 1, archivado: false, orden: 0 }
+  const definiciones = {
+    categorias: [{ id: 1, nombre: 'Uno' }, { id: 2, nombre: 'Dos' }],
+    versiones: [], tareas: [],
+    habitos: [
+      habito({ ...base, id: 1, frecuencia: 'MENSUAL', objetivo_porcentaje_dias: 60, tipo_medicion: 'PROPORCIONAL_SIN_TOPE', dificultad: 5 }),
+      habito({ ...base, id: 2, frecuencia: 'MENSUAL', veces_por_dia: 12, tipo_medicion: 'PROPORCIONAL' }),
+      habito({ ...base, id: 3, frecuencia: 'SEMANAL', veces_por_dia: 3, categoria_id: 2 }),
+      habito({ ...base, id: 4, frecuencia: 'MENSUAL', tipo_objetivo: 'LIMITE_MAXIMO', limite_maximo: 9, categoria_id: 2 }),
+      habito({ ...base, id: 5, pausado: true, fecha_inicio_pausa: '2026-10-01', categoria_id: 2 }),
+      habito({ ...base, id: 6, fecha_inicio: hoy }),
+    ],
+    pausas: [{ habito_id: 5, fecha_inicio: '2026-10-01', fecha_fin: null }],
+  }
+  const registros = definiciones.habitos.flatMap((h) => dias.filter((_, i) => (i * 7 + h.id) % 11 < (i % 60 < 30 ? 9 : 3))
+    .map((fecha) => ({ habito_id: h.id, fecha, completado: true, valor_progreso: 1, valor_decimal: 1 })))
+  for (const rango of ['30d', '90d', '12m', 'todo']) {
+    const desde = c.inicioRango(rango, hoy, definiciones.habitos)
+    const datos = c.analizar(definiciones, registros, desde, hoy)
+    const lista = pn.fichas(datos, definiciones.categorias, rango, hoy)
+    for (const d of datos) {
+      const x = det.calculoHabito(d, datos, hoy)
+      const ficha = lista.find((y) => y.id === d.habito.id)
+      assert.equal(pn.tanto(ficha.pct), x.pct == null ? '—' : `${x.pct} %`, `${rango} h${d.habito.id}`)
+      if (x.n === 0) continue
+      // Con lo que se ve (periodos y suma) se llega a la cifra
+      const suma = x.filas.reduce((t, y) => t + y.vale, 0)
+      assert.ok(Math.abs(suma - x.suma) < 1e-9)
+      assert.ok(Math.abs(Math.min(suma / x.n * 100, 100) - x.pct) <= 0.5 + 1e-4)
+      if (x.binario) assert.equal(x.cumplidos, suma)
+      if (x.grupos) assert.equal(x.grupos.reduce((t, g) => t + g.filas.length, 0), x.n)
+    }
+    const global = det.calculoPonderado(datos, hoy)
+    assert.equal(pn.tanto(pn.kpis(datos, lista, hoy, rango).general), `${global.pct} %`, rango)
+    assert.equal(global.filas.reduce((t, y) => t + y.producto, 0), global.suma)
+    assert.ok(Math.abs(global.media - global.pct) <= 0.5 + 1e-4)
+    assert.deepEqual(global.fuera.map((y) => y.id), [6])
+    assert.ok(global.filas.find((y) => y.id === 5).peso < global.filas.find((y) => y.id === 5).base)
+    for (const k of pn.resumenCategorias(datos, lista, definiciones.categorias, desde, hoy)) {
+      const x = det.calculoPonderado(datos.filter((d) => d.habito.categoria_id === k.id), hoy)
+      assert.equal(pn.tanto(k.pct), `${x.pct} %`, `${rango} categoría ${k.id}`)
+    }
+  }
 })
