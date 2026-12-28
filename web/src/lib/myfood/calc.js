@@ -59,7 +59,10 @@ export function diaEnCurso(datos, ahora = new Date()) {
 
 // ---- datos --------------------------------------------------------------------------------
 export function preparar(crudo) {
-  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase]) => ({ nombre, clave, ml, clase }));
+  // los envíos de antes de 1.18 no traen grupo, procesado ni omega 3: se quedan sin clasificar, nunca en cero
+  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha]) => ({
+    nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
+  }));
   const apuntes = crudo.apuntes.map((a) => ({
     fecha: a[0], comida: a[1], alimento: alimentos[a[2]], cantidad: a[3],
     n: Object.fromEntries(CAMPOS.map((c, i) => [c, a[4 + i]])),
@@ -217,4 +220,257 @@ export function tendencia(pesos) {
   const pendiente = suma(x.map((v, i) => (v - mx) * (pesos[i][1] - my)), (v) => v) / suma(x, (v) => (v - mx) ** 2);
   const origen = my - pendiente * mx;
   return { porSemana: pendiente * 7, inicio: origen, fin: origen + pendiente * largo };
+}
+
+// ---- análisis: pirámide, lo que hay que limitar y lo que hay que asegurar --------------------
+// Las mismas cuentas y los mismos textos que domain/Balance.kt; pruebas/calc.test.mjs los compara.
+
+export const GRUPOS = [['HOR', 'Hortalizas'], ['FRU', 'Fruta'], ['CER', 'Cereales'], ['LEG', 'Legumbres'], ['PES', 'Pescado'], ['CAR', 'Carne'],
+  ['HUE', 'Huevos'], ['LAC', 'Lácteos'], ['SEC', 'Frutos secos'], ['ACE', 'Aceite de oliva'], ['DUL', 'Dulces y procesados'],
+  ['PAT', 'Patata y tubérculos'], ['OTR', 'Otros alimentos']];
+
+const sinTildes = (t) => t.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
+
+/** Gramos (o ml) de una ración: el punto medio de los tamaños del informe de la AESAN de 2022. */
+export function gramosRacion(grupo, nombre, kcal100) {
+  const n = sinTildes(nombre);
+  const k = kcal100 ?? 0;
+  if (grupo === 'HOR') return 175;
+  if (grupo === 'FRU') return k >= 180 ? 30 : 160;
+  if (grupo === 'CER') return /\b(pan|panes|biscotes?|tostadas?|colines|picos)\b/.test(n) ? 50 : k > 0 && k < 220 ? 180 : /cereales|muesli|avena|harina/.test(n) ? 50 : 70;
+  if (grupo === 'LEG') return k >= 250 ? 55 : 150;
+  if (grupo === 'PES') return 137.5;
+  if (grupo === 'CAR') return 112.5;
+  if (grupo === 'HUE') return 58;
+  if (grupo === 'LAC') {
+    if (/yogur|yoghourt|kefir|cuajada/.test(n)) return 125;
+    if (/^leche\b|batido/.test(n)) return 225;
+    if (/queso|requeson|mozzarella|parmesano|emmental|gouda|edam|cheddar|brie|camembert|feta|manchego/.test(n)) {
+      return /fresco|batido|requeson|mozzarella|burgos|cottage|ricotta/.test(n) ? 105 : 50;
+    }
+    return 125;
+  }
+  if (grupo === 'SEC') return 25;
+  if (grupo === 'ACE') return 10;
+  if (grupo === 'DUL') return /refresco|cola|zumo|nectar|bebida|batido/.test(n) ? 200 : 40;
+  if (grupo === 'PAT') return 175;
+  return 100;
+}
+
+const medias = (v) => Math.round(v * 2) / 2;
+const numero = (v) => (Math.round(v * 10) / 10).toLocaleString('es-ES', { maximumFractionDigits: 1, useGrouping: 'always' });
+const enteros = (v) => Math.round(v).toLocaleString('es-ES', { useGrouping: 'always' });
+const g = (v) => `${Math.abs(v) < 9.95 ? numero(v) : enteros(v)} g`;
+const mg = (v) => `${enteros(v * 1000)} mg`;
+const raciones = (v) => `${numero(v)} ${v === 1 ? 'ración' : 'raciones'}`;
+const faltanN = (v) => `${v === 1 ? 'falta' : 'faltan'} ${numero(v)}`;
+const diasTexto = (n) => `${n} ${n === 1 ? 'día anotado' : 'días anotados'}`;
+
+/** «en diciembre», «del 21 al 27 de diciembre», «en 2026». */
+export function enPeriodo(periodo, desde, hasta, hoy) {
+  const anio = hasta.slice(0, 4) === hoy.slice(0, 4) ? '' : ` de ${hasta.slice(0, 4)}`;
+  if (periodo === 'anio') return `en ${desde.slice(0, 4)}`;
+  if (periodo === 'mes') return `en ${MESES[+desde.slice(5, 7) - 1]}${anio}`;
+  if (periodo === 'trimestre') return `de ${MESES[+desde.slice(5, 7) - 1]} a ${MESES[+hasta.slice(5, 7) - 1]}${anio}`;
+  const t = textoFechas(desde, hasta, hoy);
+  return t[0].toLowerCase() + t.slice(1);
+}
+
+export const DIAS_COMPARAR = 7;
+export const COBERTURA = 0.8;
+export const KCAL_REFERENCIA = 2000;
+
+const porAlimento = (apuntes, valor) => {
+  const m = new Map();
+  for (const a of apuntes) {
+    const v = valor(a);
+    if (v === null) continue;
+    const x = m.get(a.alimento.clave) ?? { nombre: a.alimento.nombre, v: 0 };
+    x.v += v;
+    x.nombre = a.alimento.nombre;
+    m.set(a.alimento.clave, x);
+  }
+  return [...m.values()].sort((a, b) => b.v - a.v || (sinTildes(a.nombre) < sinTildes(b.nombre) ? -1 : 1));
+};
+const nombresDe = (apuntes) => [...new Map(apuntes.map((a) => [a.alimento.clave, a.alimento.nombre])).values()].sort((a, b) => (sinTildes(a) < sinTildes(b) ? -1 : 1));
+
+const racionesDe = (a) => a.cantidad / gramosRacion(a.alimento.grupo, a.alimento.nombre, a.n.kcal === null || !(a.cantidad > 0) ? null : (a.n.kcal * 100) / a.cantidad);
+
+const NIVELES = [
+  { id: 'DUL', nombre: 'Dulces y procesados', grupos: ['DUL'], nota: 'La AESAN no fija una cantidad: mejor cuanto menos.' },
+  { id: 'CAR', nombre: 'Carne', grupos: ['CAR'], max: 3, nota: 'AESAN: como mucho 3 raciones por semana, mejor de ave o conejo y poca carne procesada. Una ración: 100-125 g.' },
+  { id: 'PES', nombre: 'Pescado', grupos: ['PES'], min: 3, nota: 'AESAN: al menos 3 raciones por semana. Una ración: 125-150 g.' },
+  { id: 'LEG', nombre: 'Legumbres', grupos: ['LEG'], min: 4, nota: 'AESAN: al menos 4 raciones por semana. Una ración: 50-60 g en seco, unos 150 g cocidas.' },
+  { id: 'SEC', nombre: 'Aceite de oliva y frutos secos', grupos: ['SEC', 'ACE'], mide: ['SEC'], min: 3, nota: 'AESAN: al menos 3 raciones de frutos secos por semana (20-30 g) y aceite de oliva a diario (10 ml). El nivel se mide con los frutos secos.' },
+  { id: 'LAC', nombre: 'Lácteos', grupos: ['LAC'], maxDia: 3, nota: 'AESAN: como mucho 3 raciones al día. Una ración: 200-250 ml de leche, 125 g de yogur, 40-60 g de queso curado.' },
+  { id: 'CER', nombre: 'Cereales', grupos: ['CER'], dia: [3, 6], nota: 'AESAN: de 3 a 6 raciones al día. Una ración: 40-60 g de pan o 60-80 g de pasta o arroz en seco.' },
+  { id: 'FV', nombre: 'Fruta y verdura', grupos: ['HOR', 'FRU'], nota: 'AESAN: al menos 3 raciones de hortalizas (150-200 g) y de 2 a 3 de fruta (120-200 g) al día.' },
+];
+
+function nivel(def, apuntes, dias) {
+  const suyos = apuntes.filter((a) => def.grupos.includes(a.alimento.grupo));
+  const total = (grupos) => suma(suyos.filter((a) => grupos.includes(a.alimento.grupo)), racionesDe);
+  const detalle = def.grupos.flatMap((grupo) => porAlimento(suyos.filter((a) => a.alimento.grupo === grupo), racionesDe)
+    .map((x) => ({ grupo, nombre: x.nombre, texto: medias(x.v) === 0 ? 'menos de media ración' : raciones(medias(x.v)), estimado: suyos.some((a) => a.alimento.nombre === x.nombre && a.alimento.estimado) })));
+  const diario = def.id === 'FV' || def.id === 'CER' || def.id === 'LAC';
+  const hay = total(def.mide ?? def.grupos);
+  const base = { id: def.id, nombre: def.nombre, nota: def.nota, detalle };
+  if (dias < DIAS_COMPARAR) return { ...base, estado: 'neutro', fraccion: 0, texto: `${raciones(medias(hay))} ${medias(hay) === 1 ? 'tomada' : 'tomadas'}` };
+  if (def.id === 'DUL') {
+    const v = medias(hay);
+    return { ...base, estado: hay > 0 ? 'demas' : 'vacio', fraccion: hay > 0 ? 1 : 0, texto: hay > 0 ? `${v === 0 ? 'Menos de media ración' : raciones(v)}: mejor menos` : 'Ninguno: mejor así' };
+  }
+  const n = medias(diario ? hay / dias : hay);
+  const dicho = `${raciones(n)}${diario ? ' al día' : ''}`;
+  if (def.id === 'FV') {
+    const hor = medias(total(['HOR']) / dias);
+    const fru = medias(total(['FRU']) / dias);
+    const sinV = Math.max(0, 3 - hor);
+    const sinF = Math.max(0, 2 - fru);
+    const texto = sinV + sinF === 0 ? 'objetivo cumplido' : sinF === 0 ? `${faltanN(sinV)} de verdura` : sinV === 0 ? `${faltanN(sinF)} de fruta` : faltanN(sinV + sinF);
+    return {
+      ...base, estado: sinV + sinF === 0 ? 'cumplido' : 'falta', fraccion: (Math.min(hor, 3) + Math.min(fru, 2)) / 5, texto: `${dicho}: ${texto}`,
+      partes: [`Verdura: ${raciones(hor)} al día, al menos 3${sinV ? `: ${faltanN(sinV)}` : ''}`, `Fruta: ${raciones(fru)} al día, de 2 a 3${sinF ? `: ${faltanN(sinF)}` : ''}`],
+    };
+  }
+  if (def.dia) {
+    const [min, max] = def.dia;
+    if (n < min) return { ...base, estado: 'falta', fraccion: n / min, texto: `${dicho}: ${faltanN(min - n)}` };
+    if (n > max) return { ...base, estado: 'demas', fraccion: 1, texto: `${dicho}: ${numero(n - max)} más del máximo` };
+    return { ...base, estado: 'cumplido', fraccion: 1, texto: `${dicho}: objetivo cumplido` };
+  }
+  const limite = def.maxDia ?? (def.max ? medias((def.max * dias) / 7) : null);
+  if (limite !== null) {
+    if (n > limite) return { ...base, estado: 'demas', fraccion: 1, texto: `${dicho}: ${numero(n - limite)} más del máximo` };
+    return { ...base, estado: 'cumplido', fraccion: 1, texto: `${dicho}: dentro del máximo${diario ? '' : ` de ${numero(limite)}`}`, limite };
+  }
+  const minimo = medias((def.min * dias) / 7);
+  if (n < minimo) return { ...base, estado: 'falta', fraccion: n / minimo, texto: `${dicho}: ${faltanN(minimo - n)}`, limite: minimo };
+  return { ...base, estado: 'cumplido', fraccion: 1, texto: `${dicho}: objetivo cumplido`, limite: minimo };
+}
+
+const AVISO_HOY = 'Incluye hoy, en curso.';
+
+function huevos(apuntes, dias) {
+  const n = medias(suma(apuntes.filter((a) => a.alimento.grupo === 'HUE'), racionesDe));
+  const dicho = `Huevos: ${numero(n)}`;
+  if (dias < DIAS_COMPARAR) return `${dicho} ${n === 1 ? 'tomado' : 'tomados'}.`;
+  const max = medias((4 * dias) / 7);
+  return `${dicho}. Máximo recomendado en ${dias} días: ${numero(max)}. ${n > max ? `${numero(n - max)} más del máximo.` : 'Dentro del máximo.'}`;
+}
+
+function ultraprocesados(apuntes) {
+  const kcal = (l) => suma(l, (a) => a.n.kcal ?? 0);
+  const total = kcal(apuntes);
+  if (total <= 0) return { frases: ['No hay calorías anotadas con las que calcularlo.'], principales: [] };
+  const ultra = apuntes.filter((a) => a.alimento.nova === 4);
+  const sin = apuntes.filter((a) => a.alimento.nova === null);
+  const pct = Math.round((kcal(ultra) * 100) / total);
+  const pctSin = Math.round((kcal(sin) * 100) / total);
+  const frases = pctSin > 20
+    ? [`El ${pctSin} % de tus calorías no está clasificado, así que este dato es incompleto.`, `Al menos el ${pct} % de tus calorías viene de ultraprocesados.`]
+    : [`El ${pct} % de tus calorías viene de ultraprocesados.`, ...(pctSin > 0 ? [`Sin clasificar: el ${pctSin} % de las calorías.`] : [])];
+  return {
+    frases,
+    principales: porAlimento(ultra, (a) => a.n.kcal).slice(0, 5).map((x) => ({ nombre: x.nombre, texto: `${enteros(x.v)} kcal · ${Math.round((x.v * 100) / total)} %` })),
+    sinClasificar: nombresDe(sin),
+  };
+}
+
+const sinDatoTexto = (n) => (n === 1 ? 'A 1 alimento le falta este dato: puede ser más.' : `A ${n} alimentos les falta este dato: puede ser más.`);
+
+/** La base de una tarjeta: lo sumado, qué alimentos pesan más y cuáles no tienen el dato. */
+function medir(apuntes, valor, formato) {
+  const conocidos = apuntes.filter((a) => valor(a) !== null);
+  const total = suma(conocidos, valor);
+  const kcal = suma(apuntes, (a) => a.n.kcal ?? 0);
+  const cobertura = kcal > 0 ? suma(conocidos, (a) => a.n.kcal ?? 0) / kcal : apuntes.length ? conocidos.length / apuntes.length : 0;
+  return {
+    total, hay: conocidos.length > 0, suficiente: conocidos.length > 0 && cobertura >= COBERTURA - 1e-9,
+    sinDato: nombresDe(apuntes.filter((a) => valor(a) === null)),
+    principales: porAlimento(conocidos, valor).filter((x) => x.v > 0).slice(0, 5)
+      .map((x) => ({ nombre: x.nombre, texto: `${formato(x.v)}${total > 0 ? ` · ${Math.round((x.v * 100) / total)} %` : ''}` })),
+  };
+}
+
+const porDias = (r, valor, limiteDe) => [...r.porDia.keys()].sort().map((d) => ({ fecha: d, valor: suma(r.porDia.get(d), (a) => valor(a) ?? 0), limite: limiteDe(d) }));
+
+/** Un nutriente que se limita. [exigir] pide datos suficientes para compararlo. */
+function limitar(r, id, nombre, valor, limiteDe, exigir) {
+  const m = medir(r.apuntes, valor, g);
+  const limite = suma([...r.porDia.keys()], limiteDe);
+  const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, limiteDe), avisos: [], fraccion: null };
+  if (!m.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene este dato.', diasTexto(r.dias)] };
+  if (exigir && !m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con el límite.', `Registrado: ${g(m.total)}.`, diasTexto(r.dias)] };
+  const encima = m.total > limite;
+  const comparado = encima ? `${g(m.total - limite)} por encima de tu límite de ${g(limite)}` : `Te quedan ${g(limite - m.total)} de tu límite de ${g(limite)}`;
+  return {
+    ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? m.total / limite : null,
+    lineas: [`${g(m.total)} en total`, comparado, diasTexto(r.dias)], avisos: m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : [],
+  };
+}
+
+function azucares(r, limiteDe) {
+  const valor = (a) => a.n.anadidos;
+  const todos = medir(r.apuntes, (a) => a.n.azucares, g);
+  const anad = medir(r.apuntes, valor, g);
+  const limite = suma([...r.porDia.keys()], limiteDe);
+  const base = { id: 'azucares', nombre: 'Azúcares', principales: anad.principales, sinDato: todos.sinDato, porDia: porDias(r, valor, limiteDe), avisos: [], fraccion: null };
+  if (!todos.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene el dato de azúcares.', diasTexto(r.dias)] };
+  const propios = suma(r.apuntes.filter((a) => a.alimento.clase === PROPIO), (a) => a.n.azucares ?? 0);
+  const dudosos = todos.total - propios - anad.total;
+  const encima = anad.total > limite;
+  const comparado = encima ? `${g(anad.total - limite)} por encima de tu límite de ${g(limite)}` : `te quedan ${g(limite - anad.total)} de tu límite de ${g(limite)}`;
+  const lineas = [`${g(todos.total)} en total`, `${g(propios)} de fruta, leche y otros alimentos: sin límite`,
+    ...(dudosos >= 0.5 ? [`${g(dudosos)} sin clasificar: no se sabe si son añadidos`] : []), `${g(anad.total)} añadidos: ${comparado}`, diasTexto(r.dias)];
+  return { ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? anad.total / limite : null, lineas, avisos: todos.sinDato.length ? [sinDatoTexto(todos.sinDato.length)] : [] };
+}
+
+/** Un nutriente que se asegura. Los totales de omega 3 son «al menos», porque faltan datos. */
+function asegurar(r, id, nombre, valor, minimoDe, formato, alMenos, palabra) {
+  const m = medir(r.apuntes, valor, formato);
+  const minimo = suma([...r.porDia.keys()], minimoDe);
+  const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, minimoDe), avisos: [], fraccion: null };
+  const dicho = `${alMenos ? 'Al menos ' : ''}${formato(m.total)}`;
+  if (!m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con la referencia.', m.hay ? `Registrado: ${formato(m.total)}.` : 'No hay nada registrado con este dato.', diasTexto(r.dias)] };
+  const falta = m.total < minimo;
+  return {
+    ...base, estado: falta ? 'falta' : 'bien', fraccion: minimo > 0 ? m.total / minimo : null,
+    lineas: [dicho, falta ? `Te faltan ${formato(minimo - m.total)} de ${palabra} de ${formato(minimo)}` : `Objetivo cumplido: ${palabra} de ${formato(minimo)}`, diasTexto(r.dias)],
+    avisos: m.sinDato.length ? [m.sinDato.length === 1 ? '1 alimento sin este dato.' : `${m.sinDato.length} alimentos sin este dato.`] : [],
+  };
+}
+
+/** Todo lo de Análisis, con lo de hoy dentro. [r] es el resumen del periodo. */
+export function balance(resumenDelPeriodo, periodo) {
+  const r = resumenDelPeriodo.conHoy();
+  const dias = r.dias;
+  const kcalMeta = (d) => (r.meta(d).kcal > 0 ? r.meta(d).kcal : KCAL_REFERENCIA);
+  const propio = (campo, si) => (d) => (r.meta(d)[campo] > 0 ? r.meta(d)[campo] : si(d));
+  const omegaPescado = (a) => (a.alimento.epa === null && a.alimento.dha === null ? null : (((a.alimento.epa ?? 0) + (a.alimento.dha ?? 0)) * a.cantidad) / 100);
+  const omegaVegetal = (a) => (a.alimento.ala === null ? null : (a.alimento.ala * a.cantidad) / 100);
+  const avisos = [];
+  if (resumenDelPeriodo.enCurso && r.porDia.has(r.hoy)) avisos.push(AVISO_HOY);
+  if ([...r.porDia.keys()].some((d) => !(r.meta(d).kcal > 0))) avisos.push(`Los días sin objetivo de calorías se comparan con ${enteros(KCAL_REFERENCIA)} kcal.`);
+  const cuando = enPeriodo(periodo, r.desde, r.hasta, r.hoy);
+  const sinGrupo = r.apuntes.filter((a) => !a.alimento.grupo);
+  return {
+    dias, cuando, avisos,
+    subtitulo: `Comparada con lo que recomienda la AESAN. ${diasTexto(dias)}.`,
+    espera: dias < DIAS_COMPARAR ? `La comparación empieza con ${DIAS_COMPARAR} días anotados.` : null,
+    niveles: NIVELES.map((def) => nivel(def, r.apuntes, dias)),
+    huevos: huevos(r.apuntes, dias),
+    sinClasificar: nombresDe(sinGrupo),
+    ultra: ultraprocesados(r.apuntes),
+    limitar: [
+      azucares(r, (d) => (kcalMeta(d) * 0.1) / 4),
+      limitar(r, 'saturadas', 'Grasas saturadas', (a) => a.n.saturadas, propio('saturadas', (d) => (kcalMeta(d) * 0.1) / 9), false),
+      limitar(r, 'sal', 'Sal', (a) => a.n.sal, propio('sal', () => 5), true),
+    ],
+    asegurar: [
+      asegurar(r, 'fibra', 'Fibra', (a) => a.n.fibra, propio('fibra', () => 25), g, false, 'tu mínimo'),
+      asegurar(r, 'omega_pescado', 'Omega 3 de pescado (EPA y DHA)', omegaPescado, () => 0.25, mg, true, 'la referencia'),
+      asegurar(r, 'omega_vegetal', 'Omega 3 vegetal (ALA)', omegaVegetal, (d) => (kcalMeta(d) * 0.005) / 9, g, true, 'la referencia'),
+    ],
+  };
 }

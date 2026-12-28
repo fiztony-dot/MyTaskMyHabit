@@ -23,7 +23,7 @@ let hoy = '';
 let vista = null;
 const SIN_DIAS = 'Las medias empiezan mañana, cuando termine el primer día.';
 
-export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, nutriente: 'kcal', buscar: '', alimento: null });
+export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, nivel: null, nutriente: 'kcal', buscar: '', alimento: null });
 
 export function tituloPeriodo(periodo, t) {
   const [a, b] = C.rango(periodo, t);
@@ -95,7 +95,6 @@ function graficaCalorias(r) {
 function soloHoy(r, p) {
   const h = r.deHoy;
   const aviso = tarjeta('', `<p class="aviso-caja">${SIN_DIAS}</p>`);
-  if (p === 'analisis') return aviso + (h.dias ? `<div class="dos-iguales">${tarjetaSaturadas(h)}${tarjetaAzucares(h)}</div>` : tarjeta('', nota('Hoy aún no hay nada anotado.')));
   const porDia = vista.periodo === 'semana' || vista.periodo === 'mes';
   return `${aviso}<h2 class="sub">Hoy, en curso</h2>${detalleDia(hoy)}${porDia ? tarjeta('', `<h2>Calorías por día</h2>${graficaCalorias(r)}`) : ''}${pesoTarjeta(r)}`;
 }
@@ -277,76 +276,102 @@ function alimentosPantalla(r) {
 }
 
 // ---- Análisis -----------------------------------------------------------------------------
-function analisisPantalla(r) {
-  const referencias = nota('Referencias de la OMS. La etiqueta no separa los azúcares libres: es una estimación según el tipo de alimento. Las grasas trans no se pueden calcular, porque no figuran en las etiquetas. Es orientativo, no un consejo médico.');
-  if (!r.dias) return (r.enCurso ? soloHoy(r, 'analisis') : tarjeta('', nota('No hay nada anotado en este periodo.'))) + referencias;
-  const pocos = r.dias < 3 ? `<p class="aviso-caja"><b>Hay pocos datos: ${r.dias} ${r.dias === 1 ? 'día anotado' : 'días anotados'}. Con menos de 3, tómalo con cautela.</b></p>` : '';
-  return `${pocos}<div class="dos-iguales">${tarjetaSaturadas(r)}${tarjetaAzucares(r)}</div>${referencias}`;
+const ALTO = 100;
+
+/** La porción [i] de la pirámide: conserva siempre su forma y se llena de izquierda a derecha. */
+function porcion(i, total, estado, fraccion) {
+  const ancho = (k) => 6 + (94 * k) / total;
+  const [a, b] = [ancho(i), ancho(i + 1)];
+  const puntos = `${50 - a / 2},0 ${50 + a / 2},0 ${50 + b / 2},${ALTO} ${50 - b / 2},${ALTO}`;
+  const corte = 50 - b / 2 + Math.max(0, Math.min(1, fraccion)) * b;
+  const x = (izq, w) => Math.max(izq, Math.min(corte, izq + w));
+  const lleno = estado === 'falta' && fraccion > 0
+    ? `<polygon class="lleno" points="${50 - a / 2},0 ${x(50 - a / 2, a)},0 ${x(50 - b / 2, b)},${ALTO} ${50 - b / 2},${ALTO}"/>` : '';
+  return `<span class="forma"><svg viewBox="0 0 100 ${ALTO}" preserveAspectRatio="none" aria-hidden="true"><polygon class="${estado}" points="${puntos}"/>${lleno}</svg></span>`;
 }
 
-const cabecera = (titulo, v) => `<div class="fila entre"><h2>${titulo}</h2>${v ? `<span class="pildora ${v.porEncima ? 'encima' : 'bien'}">${v.porEncima ? 'Por encima' : 'Dentro'}</span>` : ''}</div>`;
-const superados = (v) => ` Lo superaste ${v.diasEncima} de ${v.dias} ${v.dias === 1 ? 'día' : 'días'}.`;
-const nombres = (l) => l.map((n) => n[0].toLowerCase() + n.slice(1)).join(' y ');
-const propuesta = (v) => {
-  const c = v.cambio;
-  if (!c) return '';
-  return `<p class="aviso-caja">${esc(c.basta
-    ? `Con la mitad de ${nombres(c.nombres)} te quedarías en ${gramos(c.media)} g al día.`
-    : `Ni con la mitad de ${nombres(c.nombres)} bajarías del máximo: te quedarías en ${gramos(c.media)} g al día ${gramos(c.maximo) === gramos(v.maximo)
-      ? `(máximo ${gramos(c.maximo)} g).` : `(al comer menos calorías, el máximo bajaría a ${gramos(c.maximo)} g).`}`)}</p>`;
+const deLaPiramide = (cuando) => cuando.replace(/^en /, 'de ').replace(/^el /, 'del ');
+const lista = (l) => `<ul class="aportan">${l.map((x) => `<li><span>${esc(x.nombre)}</span><b>${x.texto}</b></li>`).join('')}</ul>`;
+const desplegable = (titulo, cuerpoHtml) => `<details><summary>${titulo}</summary>${cuerpoHtml}</details>`;
+const cuantos = (n, uno, varios) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
+
+function detalleNivel(n) {
+  const grupos = [...new Set(n.detalle.map((x) => x.grupo))];
+  return `<div class="detalle-nivel" id="detalle-nivel"><h3>${n.nombre}</h3><p>${n.texto}</p>
+    ${(n.partes ?? []).map((t) => `<p>${t}</p>`).join('')}
+    ${n.detalle.length ? grupos.map((g) => `${grupos.length > 1 ? `<h4>${C.GRUPOS.find(([c]) => c === g)[1]}</h4>` : ''}
+      ${lista(n.detalle.filter((x) => x.grupo === g).map((x) => ({ nombre: `${x.nombre}${x.estimado ? ' (estimación)' : ''}`, texto: x.texto })))}`).join('') : nota('No hay alimentos de este grupo en el periodo.')}
+    <p class="nota">${n.nota}</p></div>`;
+}
+
+function piramide(b) {
+  if (!b.niveles.some((n) => n.id === vista.nivel)) vista.nivel = null;
+  const elegido = b.niveles.find((n) => n.id === vista.nivel);
+  return tarjeta('piramide', `<h2 class="titulo">Tu pirámide ${deLaPiramide(b.cuando)}</h2><p class="nota">${b.subtitulo}</p>
+    ${b.espera ? `<p class="aviso-caja">${b.espera}</p>` : ''}
+    <div class="niveles">${b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-nivel="${n.id}" aria-expanded="${n.id === vista.nivel}">
+      ${porcion(i, b.niveles.length, n.estado, n.fraccion)}<span class="texto"><b>${n.nombre}</b><span>${n.texto}</span></span></button>`).join('')}</div>
+    ${b.espera ? '' : '<p class="leyenda"><span><i class="verde"></i>Cumplido</span><span><i class="falta"></i>Falta</span><span><i class="demas"></i>De más</span></p>'}
+    <p>${b.huevos}</p>
+    ${elegido ? detalleNivel(elegido) : nota('Toca un nivel para ver los alimentos contados y la recomendación.')}
+    ${b.sinClasificar.length ? desplegable(`${cuantos(b.sinClasificar.length, 'alimento sin clasificar: no cuenta', 'alimentos sin clasificar: no cuentan')} en la pirámide`,
+      `<ul>${b.sinClasificar.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${nota('El grupo se cambia en el móvil, en la ficha del alimento.')}`) : ''}`);
+}
+
+function tarjetaUltra(u) {
+  return tarjeta('ultra', `<h2>Ultraprocesados</h2>${u.frases.map((f, i) => `<p${i === 0 ? ' class="destacado"' : ''}>${f}</p>`).join('')}
+    ${u.principales.length ? `<h3>Los que más aportan</h3>${lista(u.principales)}` : ''}
+    ${u.sinClasificar?.length ? desplegable(cuantos(u.sinClasificar.length, 'alimento sin clasificar', 'alimentos sin clasificar'), `<ul>${u.sinClasificar.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`) : ''}`);
+}
+
+/** El detalle por días (media al día en las barras de una semana o de un mes). */
+function porDias(r, t, unidad) {
+  const l = tramos(r.conHoy(), vista.periodo);
+  const valores = new Map(t.porDia.map((d) => [d.fecha, d]));
+  const barras = l.map((x) => {
+    const dias = [...valores.keys()].filter((d) => d >= x.t && (vista.periodo === 'semana' || vista.periodo === 'mes' ? d === x.t : d < C.mover(vista.periodo === 'anio' ? 'mes' : 'semana', x.t, 1)));
+    const v = media(dias.map((d) => valores.get(d).valor));
+    const limite = media(dias.map((d) => valores.get(d).limite));
+    const pasa = v !== null && t.minimo !== true && v > limite;
+    return {
+      partes: v === null ? [] : [[v, pasa ? 'fuera' : 'dentro']], marca: limite, etiqueta: x.etiqueta, signo: pasa ? '▲' : '', enCurso: x.t === r.hoy,
+      titulo: `${x.titulo}: ${v === null ? 'sin anotar' : `${unidad(v)}, ${t.minimo ? 'mínimo' : 'límite'} ${unidad(limite)}`}`,
+    };
+  });
+  const porTramo = vista.periodo === 'anio' || vista.periodo === 'trimestre';
+  return desplegable('Ver por días', `${grafica(barras, `${t.nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}La línea marca ${t.minimo ? 'el mínimo' : 'el límite'} de cada día.</p>`);
+}
+
+const decir = (v) => `${gramos(v)} g`;
+const barraLimite = (t) => (t.fraccion === null ? '' : `<div class="medida ${t.estado}" role="img" aria-label="${Math.round(t.fraccion * 100)} %"><span style="width:${Math.min(100, t.fraccion * 100)}%"></span></div>`);
+const estadoTexto = { bien: ['bien', 'Dentro'], encima: ['encima', 'Por encima'], falta: ['encima', 'Falta'], sin: ['', 'Sin comparar'] };
+
+function cuerpoTarjeta(r, t, minimo) {
+  const unidad = t.id === 'omega_pescado' ? (v) => `${entero(v * 1000)} mg` : decir;
+  return `${t.lineas.map((l, i) => `<p${i === 0 ? ' class="destacado"' : ''}>${l}</p>`).join('')}${barraLimite(t)}
+    ${t.avisos.map((a) => `<p class="nota">${a}</p>`).join('')}
+    ${t.principales.length ? `<h3>${t.id === 'azucares' ? 'De dónde vienen los añadidos' : 'Lo que más aporta'}</h3>${lista(t.principales)}` : ''}
+    ${t.sinDato.length ? desplegable(cuantos(t.sinDato.length, 'alimento sin este dato', 'alimentos sin este dato'), `<ul>${t.sinDato.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`) : ''}
+    ${t.porDia.length > 1 ? porDias(r, { ...t, minimo }, unidad) : ''}`;
+}
+
+const pildora = (estado, minimo) => {
+  const [clase, texto] = estadoTexto[estado];
+  return clase ? `<span class="pildora ${clase}">${minimo && estado === 'bien' ? 'Cumplido' : texto}</span>` : `<span class="gris">${texto}</span>`;
 };
-const partes = (l) => l.map((a) => `<div class="aporte"><span>${esc(a.nombre)}</span>${relleno(a.pct / 100, 'fuera')}<b>${a.pct} %</b></div>`).join('');
 
-function barrasDiarias(r, valores, descripcion) {
-  if (r.desde === r.hasta) return '';
-  const lista = tramos(r, vista.periodo);
-  return grafica(lista.map((t) => {
-    const l = t.dias.map((d) => valores(t.origen, d));
-    const media_ = (i) => media(l.map((x) => x.partes[i][0])) ?? 0;
-    const maximo = media(l.map((x) => x.maximo).filter((v) => v > 0));
-    const p = l.length ? l[0].partes.map((x, i) => [media_(i), x[1]]) : [];
-    const total = p.reduce((s, x) => s + x[0], 0);
-    const encima = !t.enCurso && l.length && maximo && media(l.map((x) => x.vigilado)) > maximo;
-    if (p.length === 1) p[0][1] = encima ? 'fuera' : 'dentro';
-    return { partes: p, marca: maximo, etiqueta: t.etiqueta, signo: encima ? '▲' : '', enCurso: t.enCurso,
-      titulo: `${t.titulo}${t.enCurso ? ', en curso' : ''}: ${l.length ? `${gramos(total)} g${maximo ? `, máximo ${gramos(maximo)} g${encima ? ', por encima' : ''}` : ''}` : 'sin anotar'}` };
-  }), descripcion) + (lista.some((t) => t.enCurso) ? `<p class="leyenda">${leyendaHoy(lista)}</p>` : '');
-}
-
-function tarjetaSaturadas(r) {
-  const v = C.saturadas(r);
-  if (!v) return tarjeta('', `${cabecera('Grasas saturadas', null)}${nota('Ningún alimento de este periodo tiene el dato de saturadas.')}${faltan(r, 'saturadas', 'saturadas')}`);
-  const propio = r.objetivo('saturadas') > 0;
-  return tarjeta('', `${cabecera('Grasas saturadas', v)}
-    <p><b class="grande">${gramos(v.media)}</b> g al día, ${v.pctKcal} % de tus calorías</p>
-    <p class="gris">${propio ? `Tu máximo: ${gramos(v.maximo)} g.` : `Máximo recomendado: ${gramos(v.maximo)} g (10 %).`}${superados(v)}</p>
-    ${barrasDiarias(r, (origen, d) => { const x = (origen === r ? v : C.saturadas(origen)).porDia.get(d); return { partes: [[x.valor, 'dentro']], vigilado: x.valor, maximo: x.maximo }; }, 'Grasas saturadas por día')}
-    <h2>De dónde vienen</h2>${partes(v.principales)}${propuesta(v)}${faltan(r, 'saturadas', 'saturadas')}`);
-}
-
-function tarjetaAzucares(r) {
-  const v = C.libres(r);
-  if (!r.apuntes.some((a) => a.n.azucares !== null)) return tarjeta('', `${cabecera('Azúcares', v)}${nota('Ningún alimento de este periodo tiene el dato de azúcares.')}`);
-  const clases = C.porClase(r);
-  const total = clases[0] + clases[1] + clases[2];
-  const nombresClase = ['propios del alimento', 'probables libres', 'sin clasificar'];
-  const grafico = barrasDiarias(r, (origen, d) => {
-    const l = origen.porDia.get(d);
-    const de = (c) => l.filter((a) => a.alimento.clase === c).reduce((s, a) => s + (a.n.azucares ?? 0), 0);
-    return { partes: [[de(1), 'libre'], [de(0), 'propio'], [de(2), 'sinclase']], vigilado: de(1), maximo: (origen === r ? v : C.libres(origen))?.porDia.get(d).maximo };
-  }, 'Azúcares por día');
-  const dudosos = new Map();
-  for (const a of r.apuntes) if (a.alimento.clase === C.SIN && (a.n.azucares ?? 0) >= 0.5) dudosos.set(a.alimento.clave, [a.alimento.nombre, (dudosos.get(a.alimento.clave)?.[1] ?? 0) + a.n.azucares]);
-  const meta = r.objetivo('azucares');
-  return tarjeta('', `${cabecera('Azúcares', v)}
-    <p><b class="grande">${gramos(total)}</b> g al día${v ? `, <span class="gris">máximo de libres: ${gramos(v.maximo)} g</span>` : ''}</p>
-    ${v ? `<p class="gris">Máximo de libres: 10 % de las calorías (${v.pctKcal} % en este periodo).${superados(v)} La línea marca ese máximo.</p>` : ''}
-    ${grafico}
-    <p class="leyenda">${[1, 0, 2].filter((c) => clases[c] > 0 || c !== 2).map((c) => `<span><i class="${['propio', 'libre', 'sinclase'][c]}"></i>${gramos(clases[c])} g ${nombresClase[c]}</span>`).join('')}</p>
-    ${v?.principales.length ? `<h2>De dónde vienen los libres</h2>${partes(v.principales)}` : ''}${v ? propuesta(v) : ''}
-    ${dudosos.size ? `<p class="gris">Sin clasificar: ${[...dudosos.values()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, t]) => `${esc(n)} (${gramos(t / r.dias)} g al día)`).join(', ')}. Se cambia en el móvil.</p>` : ''}
-    ${meta > 0 ? `<p>Tu máximo de azúcares totales: ${gramos(meta)} g. ${total > meta ? 'Por encima' : 'Dentro'} (${gramos(total)} g).</p>` : ''}
-    ${faltan(r, 'azucares', 'azúcares')}`);
+function analisisPantalla(r) {
+  const b = C.balance(r, vista.periodo);
+  if (!b.dias) return tarjeta('', nota('No hay nada anotado en este periodo.'));
+  const una = (t, minimo, extra = '') => tarjeta('limite', `<div class="fila entre"><h2>${t.nombre} ${b.cuando}</h2>${pildora(t.estado, minimo)}</div>${cuerpoTarjeta(r, t, minimo)}${extra}`);
+  const [fibra, pescado, vegetal] = b.asegurar;
+  const omega = tarjeta('limite', `<h2>Omega 3 ${b.cuando}</h2>
+    ${[[pescado, 'De pescado (EPA y DHA)'], [vegetal, 'Vegetal (ALA)']].map(([t, n]) => `<div class="fila entre"><h3>${n}</h3>${pildora(t.estado, true)}</div>${cuerpoTarjeta(r, t, true)}`).join('')}`);
+  return `${b.avisos.map((a) => `<p class="nota">${a}</p>`).join('')}
+    <h2 class="bloque">Cómo comes</h2><div class="dos-columnas">${piramide(b)}${tarjetaUltra(b.ultra)}</div>
+    <h2 class="bloque">A limitar</h2><div class="tres-tarjetas">${b.limitar.map((t) => una(t, false, t.id === 'azucares' ? desplegable('Qué son los azúcares añadidos', nota(EXPLICA_ANADIDOS)) : '')).join('')}</div>
+    <h2 class="bloque">A asegurar</h2><div class="dos-iguales">${una(fibra, true)}${omega}</div>
+    ${nota('Referencias: raciones de la AESAN (2022); azúcares añadidos, saturadas y sal, de la OMS. Es orientativo, no un consejo médico.')}`;
 }
 
 // ---- marco --------------------------------------------------------------------------------
@@ -400,10 +425,11 @@ export function pulsar(v, d, pestana) {
   else if (d.mover) v.ancla = C.moverHasta(pestana === 'diario' ? periodoDiario(v) : v.periodo, v.ancla, +d.mover, hoy);
   else if (d.dia) v.dia = d.dia;
   else if (d.nutriente) v.nutriente = d.nutriente;
+  else if (d.nivel) v.nivel = v.nivel === d.nivel ? null : d.nivel;
   else if (d.alimento !== undefined) v.alimento = d.alimento;
   else if (d.ir) { v.dia = d.ir; v.ancla = d.ir; return 'diario'; }
   else return null;
-  return d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
+  return d.nivel ? `[data-nivel="${d.nivel}"]` : d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
 }
 
 export function filtrar(raiz, buscar) {

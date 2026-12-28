@@ -107,5 +107,5 @@ test('desviaciones: hasta tres, de mayor a menor, y alimentos con hoy como en Al
 test('todo dentro, se dice', () => {
   const d = C.preparar({ hoy: HOY, generado: HOY, metaKg: null, pesos: [], comidas: [], objetivos: objetivos('2026-01-01', 2000),
     alimentos: [['A', 'a', false, 2]], apuntes: [['2026-12-01', 0, 0, 100, 2000, 70, 5, 230, 10, 30, 120, 3]] })
-  assert.match(pinta(d), /Todo está dentro: calorías, proteínas, hidratos, grasas, grasas saturadas y azúcares libres\./)
+  assert.match(pinta(d), /Todo está dentro: calorías, proteínas, hidratos, grasas, azúcares añadidos, grasas saturadas, sal y fibra\./)
 })

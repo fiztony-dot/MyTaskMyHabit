@@ -151,8 +151,9 @@ function aportan(r, elegido) {
     <button class="mf-enlace" data-ver="alimentos">Ver la lista completa</button></section>`
 }
 
-/** Las medias que se salen (±10 %, o por encima del máximo), de la que más a la que menos. */
-export function desviaciones(r) {
+/** Lo que se sale: calorías y macros por su media (±10 %) y, del periodo entero, los límites y la fibra
+ * con las mismas cuentas que Análisis. De lo que más a lo que menos. */
+export function desviaciones(r, periodo = 'mes') {
   const l = []
   const miradas = []
   for (const [nombre, campo, unidad] of [['Calorías', 'kcal', 'kcal'], ...MACROS.map(([n, c]) => [n, c, 'g'])]) {
@@ -164,20 +165,23 @@ export function desviaciones(r) {
     const d = (v - m) / m
     l.push({ nombre, cuanto: Math.abs(d), texto: `${entero(v)} ${unidad} al día, objetivo ${entero(m)}: ${entero(Math.abs(v - m))} ${unidad} ${d > 0 ? 'de más' : 'de menos'}` })
   }
-  for (const [nombre, v] of [['Grasas saturadas', C.saturadas(r)], ['Azúcares libres', C.libres(r)]]) {
-    if (!v) continue
+  const b = C.balance(r, periodo)
+  for (const t of [...b.limitar, b.asegurar[0]]) {
+    if (t.estado === 'sin') continue
+    const nombre = t.id === 'azucares' ? 'Azúcares añadidos' : t.nombre
     miradas.push(nombre.toLowerCase())
-    if (v.porEncima) l.push({ nombre, cuanto: (v.media - v.maximo) / v.maximo, texto: `${gramos(v.media)} g al día, máximo ${gramos(v.maximo)} g` })
+    if (t.estado === 'bien') continue
+    l.push({ nombre, cuanto: Math.abs(t.fraccion - 1), texto: `En total: ${t.lineas.find((x) => /por encima|faltan/i.test(x))}` })
   }
   return { miradas, lista: l.sort((a, b) => b.cuanto - a.cuanto).slice(0, 3) }
 }
 
-function desvios(r) {
-  const { miradas, lista } = desviaciones(r)
+function desvios(r, periodo) {
+  const { miradas, lista } = desviaciones(r, periodo)
   const cuerpo = lista.length
     ? lista.map((x) => `<button class="mf-fila-enlace" data-ver="analisis"><span class="crece"><b>${x.nombre}</b><small class="gris">${x.texto}</small></span><span class="gris pct">${entero(x.cuanto * 100)} %</span></button>`).join('')
     : `<p>${miradas.length ? `Todo está dentro: ${miradas.join(', ').replace(/, ([^,]+)$/, ' y $1')}.` : 'Sin datos.'}</p>`
-  return `<section class="tarjeta"><div class="fila entre"><h2>En qué te desvías</h2><span class="gris">media diaria</span></div>${cuerpo}</section>`
+  return `<section class="tarjeta"><div class="fila entre"><h2>En qué te desvías</h2></div>${cuerpo}</section>`
 }
 
 // ---- la pantalla --------------------------------------------------------------------------
@@ -198,7 +202,7 @@ export function resumenHtml(datos, vista, hoy) {
   const previo = C.resumen(datos, x, y, hoy)
   const referencia = { semana: 'la semana anterior', mes: `en ${fmt(x, { month: 'long' })}`, trimestre: 'en los 3 meses anteriores', anio: 'el año anterior' }[periodo]
   const actual = a <= hoy && hoy <= b
-  const final = r.dias ? `<div class="mf-res-final">${aportan(r, vista.nutriente)}${desvios(r)}</div>`
+  const final = r.dias ? `<div class="mf-res-final">${aportan(r, vista.nutriente)}${desvios(r, periodo)}</div>`
     : `<p class="tarjeta mf-res-vacio">${actual ? 'Lo que más aporta y en qué te desvías aparecerán cuando termine el primer día.' : 'No anotaste nada en este periodo.'}</p>`
   return `<div class="periodo">
       <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, ancla)}</h2>
