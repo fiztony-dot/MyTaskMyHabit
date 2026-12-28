@@ -297,3 +297,23 @@
 .mf-raiz .cabecera-desglose { margin: 4px 0; font-weight: 700; }
 .mf-raiz .muchas summary { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--rd-ambar) 14%, transparent); color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); font-size: 13px; font-weight: 600; cursor: pointer; }
 .mf-raiz ul.alimentos li button.con-barra small { white-space: normal; text-align: left; }
+.mf-raiz .mf-preguntado { margin: 0; padding: 12px 16px; border-radius: var(--rd-radio-l); background: var(--rd-hundido); font-weight: 500; }
+.mf-v2 > p, .mf-hallazgo p { margin: 0; max-width: 62ch; }
+.mf-hallazgo h3 { margin: 0 0 2px; font-size: 16px; }
+.mf-tarjeta-cambios { border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-l); background: var(--rd-superficie-suave); padding: 16px 18px; max-width: 560px; }
+.mf-tarjeta-cambios h3 { margin: 0 0 10px; font-size: 16px; }
+.mf-tarjeta-cambios ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mf-tarjeta-cambios li { display: flex; gap: 12px; align-items: center; }
+.mf-tarjeta-cambios li small { display: block; color: var(--gris); font-size: var(--rd-texto-s); }
+.mf-signo { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--dentro-suave); font-weight: 700; }
+.mf-tarjeta-cambios table { width: 100%; margin-top: 12px; border-top: 1px solid var(--rd-linea); border-collapse: collapse; }
+.mf-tarjeta-cambios caption { text-align: left; padding-top: 10px; caption-side: top; }
+.mf-tarjeta-cambios th, .mf-tarjeta-cambios td { padding: 5px 0; text-align: right; font-weight: 400; }
+.mf-tarjeta-cambios thead th { font-size: var(--rd-texto-s); color: var(--gris); }
+.mf-tarjeta-cambios tbody th { text-align: left; }
+.mf-tarjeta-cambios .punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--borde); }
+.mf-tarjeta-cambios .punto.p-proteinas { background: var(--proteinas); }
+.mf-tarjeta-cambios .punto.p-hidratos { background: var(--hidratos); }
+.mf-tarjeta-cambios .punto.p-grasas { background: var(--grasas); }
+.mf-raiz .mf-otra { align-self: flex-start; }
+.mf-raiz .mf-borrar { align-self: flex-start; font-size: var(--rd-texto-s); }

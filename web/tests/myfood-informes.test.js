@@ -21,7 +21,7 @@ test('el botón nombra el periodo', () => {
   assert.equal(textoBoton({ periodo: 'trimestre', ancla: HOY }, HOY), 'Analizar de octubre a diciembre')
   assert.equal(textoBoton({ periodo: 'mes', ancla: '2025-03-05' }, HOY), 'Analizar marzo de 2025')
   assert.equal(textoBoton({ periodo: 'anio', ancla: HOY }, HOY), 'Analizar 2026')
-  assert.equal(textoBoton({ periodo: 'semana', ancla: HOY }, HOY), 'Analizar del 28 de diciembre de 2026 al 3 de enero de 2027')
+  assert.equal(textoBoton({ periodo: 'semana', ancla: HOY }, HOY), 'Analizar esta semana')
 })
 
 test('fechas personalizadas que no valen', () => {
@@ -34,7 +34,7 @@ test('fechas personalizadas que no valen', () => {
 
 test('los días anotados, con hoy aparte', () => {
   const datos = C.preparar({ alimentos: [['A', 'a', false, 2]], apuntes: ['2026-12-01', '2026-12-01', '2026-12-05', HOY].map((f) => [f, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1]) })
-  assert.equal(anotado(datos, '2026-12-01', '2026-12-31', HOY).texto, '2 días anotados y hoy en curso')
+  assert.equal(anotado(datos, '2026-12-01', '2026-12-31', HOY).texto, '2 días y hoy, en curso')
   assert.equal(anotado(datos, HOY, HOY, HOY).texto, 'Solo hoy, en curso')
   assert.deepEqual(anotado(datos, '2026-11-01', '2026-11-30', HOY), { dias: 0, hoy: false, hay: false, texto: 'Nada anotado' })
 })

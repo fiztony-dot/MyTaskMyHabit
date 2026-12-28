@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { borrarInforme, getInforme, getInformes, getPrevia, mensajeDe, pedirInforme } from '../../api/myfood'
 import * as C from '../../lib/myfood/calc.js'
 import { fechaDatos, tituloPeriodo } from '../../lib/myfood/vistas.js'
@@ -42,8 +42,63 @@ function Datos({ datos, onDia, onAlimento }) {
   )
 }
 
-function Informe({ informe, onBorrar, onDia, onAlimento }) {
+const AVISO = 'Cifras aproximadas calculadas por MyFood. La IA puede equivocarse. No es un consejo médico.'
+const PUNTOS = { proteinas: 'proteinas', hidratos: 'hidratos', grasas: 'grasas' }
+
+/** La respuesta: titular, explicación, hallazgos y, si se piden, los cambios con su antes y después. */
+function Respuesta({ informe, r, onBorrar, onOtra }) {
+  const c = r.tarjeta
+  return (
+    <article className="tarjeta mf-informe mf-v2" aria-live="polite">
+      {informe.tipo === 'pregunta'
+        ? <p className="mf-preguntado">{informe.pregunta}</p>
+        : <p className="mf-preguntado">{tituloDe(informe)} · {mayuscula(informe.nombre)}</p>}
+      <p className="nota">{r.entendido || r.base}</p>
+      {r.avisos?.map((a) => <p key={a} className="aviso-caja">{a}</p>)}
+      <h2 className="mf-conclusion">{r.titular}</h2>
+      {r.explicacion && <p>{r.explicacion}</p>}
+      {r.hallazgos.map((h) => (
+        <section key={h.titulo} className="mf-hallazgo">
+          <h3>{h.titulo}</h3>
+          <p>{h.texto}</p>
+        </section>
+      ))}
+      {c && (
+        <section className="mf-tarjeta-cambios">
+          <h3>{c.titulo}</h3>
+          <ul>
+            {c.pasos.map((p) => (
+              <li key={p.titulo}>
+                <span className="mf-signo" aria-hidden="true">{p.signo}</span>
+                <div><b>{p.titulo}</b><small>{p.detalle}</small></div>
+              </li>
+            ))}
+          </ul>
+          <table>
+            <caption className="nota">{c.encabezado}</caption>
+            <thead><tr><td /><th scope="col">Antes</th><th scope="col">Con los cambios</th></tr></thead>
+            <tbody>
+              {c.tabla.map((f) => (
+                <tr key={f.id}>
+                  <th scope="row"><i className={PUNTOS[f.id] ? `punto p-${f.id}` : 'punto'} />{f.nombre}</th>
+                  <td>{f.antes}</td>
+                  <td><b>{f.despues}</b></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      <button className="mf-boton mf-otra" onClick={onOtra}>Preguntar otra cosa</button>
+      <p className="nota">{AVISO}</p>
+      <button className="mf-enlace mf-borrar" onClick={() => onBorrar(informe.id)}>Borrar este informe</button>
+    </article>
+  )
+}
+
+function Informe({ informe, onBorrar, onDia, onAlimento, onOtra, onReintentar }) {
   const { resultado: r, estado } = informe
+  if (r?.v === 2) return <Respuesta informe={informe} r={r} onBorrar={onBorrar} onOtra={onOtra} />
   return (
     <article className="tarjeta mf-informe" aria-live="polite">
       <div className="fila entre">
@@ -51,7 +106,12 @@ function Informe({ informe, onBorrar, onDia, onAlimento }) {
         <button className="mf-enlace" onClick={() => onBorrar(informe.id)}>Borrar</button>
       </div>
       {estado === 'pendiente' && <p role="status">Analizando… Puede tardar un minuto. Puedes salir: el informe quedará en «Anteriores».</p>}
-      {estado === 'error' && <p className="aviso-caja" role="alert">{informe.error}</p>}
+      {estado === 'error' && (
+        <>
+          <p className="aviso-caja" role="alert">{informe.error}</p>
+          <button className="mf-boton principal" onClick={() => onReintentar(informe)}>Reintentar</button>
+        </>
+      )}
       {r && (
         <>
           {r.base && <p className="mf-base">{r.base}</p>}
@@ -172,12 +232,12 @@ export default function Informes({ datos, hoy, vista, onDia, onAlimento }) {
     return () => { vivo = false; clearTimeout(reloj) }
   }, [id, cargarLista])
 
-  const analizar = async (forzar = false) => {
+  const analizar = async (forzar = false, otra = null) => {
     setFallo(null)
     setExiste(null)
     setEnviando(true)
     try {
-      const r = await pedirInforme({ ...peticion(), forzar })
+      const r = await pedirInforme({ ...(otra ?? peticion()), forzar })
       if (r.existe) setExiste(r)
       else { ver(r.id); await cargarLista() }
     } catch (e) {
@@ -185,6 +245,14 @@ export default function Informes({ datos, hoy, vista, onDia, onAlimento }) {
     } finally {
       setEnviando(false)
     }
+  }
+  // el mismo informe que falló, con sus fechas y su pregunta
+  const reintentar = (i) => analizar(true, { tipo: i.tipo, periodo: i.periodo, ancla: i.desde, desde: i.desde, hasta: i.hasta, pregunta: i.pregunta ?? '' })
+  const escribir = useRef(null)
+  const otraPregunta = () => {
+    setPregunta('')
+    escribir.current?.focus()
+    escribir.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
   const verEnvio = async () => {
     setFallo(null)
@@ -220,9 +288,9 @@ export default function Informes({ datos, hoy, vista, onDia, onAlimento }) {
             ))}
             <label className="mf-pregunta">
               <b>O pregunta algo</b>
-              <textarea rows={2} maxLength={300} value={pregunta} placeholder="¿Por qué no llego a las proteínas?" onChange={(e) => setPregunta(e.target.value)} />
+              <textarea ref={escribir} rows={2} maxLength={300} value={pregunta} placeholder="¿Por qué no llego a las proteínas?" onChange={(e) => setPregunta(e.target.value)} />
             </label>
-            <button className="mf-boton principal" disabled={enviando || !!mal || nada} onClick={() => analizar()}>{enviando ? 'Pidiendo…' : mal ? 'Analizar' : textoBoton(eleccion, hoy)}</button>
+            <button className="mf-boton principal" disabled={enviando || !!mal || nada} onClick={() => analizar()}>{enviando ? 'Pidiendo…' : pregunta.trim() ? 'Preguntar' : mal ? 'Analizar' : textoBoton(eleccion, hoy)}</button>
             {nada && <p className="nota">No anotaste nada en este periodo.</p>}
             {fallo && <p className="aviso-caja" role="alert">{fallo}</p>}
             {existe && (
@@ -258,7 +326,7 @@ export default function Informes({ datos, hoy, vista, onDia, onAlimento }) {
         </div>
 
         {informe
-          ? <Informe informe={informe} onBorrar={borrar} onDia={onDia} onAlimento={onAlimento} />
+          ? <Informe informe={informe} onBorrar={borrar} onDia={onDia} onAlimento={onAlimento} onOtra={otraPregunta} onReintentar={reintentar} />
           : <article className="tarjeta"><p className="nota">Elige qué quieres saber y pulsa el botón. Los informes solo se hacen cuando los pides.</p></article>}
       </div>
 

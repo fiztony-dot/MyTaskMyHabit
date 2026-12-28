@@ -25,6 +25,7 @@ export const textoFechas = C.textoFechas
 export function textoBoton(e, hoy) {
   const [a, b] = fechasDe(e)
   const otro = a.slice(0, 4) === hoy.slice(0, 4) ? '' : ` de ${a.slice(0, 4)}`
+  if (e.periodo === 'semana' && a <= hoy && hoy <= b) return 'Analizar esta semana'
   if (e.periodo === 'mes') return `Analizar ${mes(a)}${otro}`
   if (e.periodo === 'anio') return `Analizar ${a.slice(0, 4)}`
   if (e.periodo === 'trimestre' && a.slice(0, 4) === b.slice(0, 4)) return `Analizar de ${mes(a)} a ${mes(b)}${otro}`
@@ -42,8 +43,7 @@ export function anotado(datos, desde, hasta, hoy) {
     else if (a.fecha === hoy) deHoy = true
   }
   const n = dias.size
-  const texto = !n ? (deHoy ? 'Solo hoy, en curso' : 'Nada anotado')
-    : `${n === 1 ? '1 día anotado' : `${n} días anotados`}${deHoy ? ' y hoy en curso' : ''}`
+  const texto = !n && !deHoy ? 'Nada anotado' : C.diasTexto(n + (deHoy ? 1 : 0), deHoy)
   return { dias: n, hoy: deHoy, hay: n > 0 || deHoy, texto }
 }
 
