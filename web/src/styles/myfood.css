@@ -186,3 +186,6 @@
 @media (max-width: 900px) {
   .mf-informes { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* el ámbar de algunas paletas es muy claro: como texto se oscurece con la tinta */
+.mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 55%, var(--rd-tinta)); }

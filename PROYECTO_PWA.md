@@ -998,3 +998,22 @@ ALTER TABLE migration_log    DISABLE ROW LEVEL SECURITY;
 - **Regla: ningún color fijo fuera de `tokens-rediseno.css`** en `web/src/`. La comprueba `web/tests/paletas.test.js`, sin excepciones dentro de `src/` (`index.html` y el manifest quedan fuera).
 - **Modo oscuro:** interruptor aparte, con juego propio de colores que no cambia con la paleta. Ya no hay modo automático: sin preferencia guardada, claro.
 - La elección se guarda en `localStorage` (`mtmh_paleta`, `mtmh_theme`) y un script de `index.html` la aplica antes del primer pintado. Sin almacenamiento: Papel y claro.
+
+## Módulo MyFood (MF1 y MF2, diciembre 2026)
+
+Sección `/myfood` de la PWA con Resumen, Diario, Alimentos, Análisis e Informes. Solo la ve su dueño.
+
+- **Datos:** siguen en el Worker y la base D1 del proyecto MyFood; no se copian a Supabase. El Worker de la PWA
+  (`task-worker/src/myfood.js`) valida el JWT, comprueba que el usuario es `MYFOOD_USUARIO_ID` (vacío = nadie) y
+  los pide por el service binding `MYFOOD` (`myfood-web`, entrada `Interno`). Sin direcciones nuevas.
+  `Cache-Control: private, no-store`; el service worker no guarda `/api/myfood`.
+- `auth/login` y `auth/me` añaden `myfood: true` para el dueño: solo sirve para mostrar la sección.
+- Si MyFood no responde (error, 5xx o 60 s), 502 «MyFood no responde» y solo falla esa sección.
+- **Cuentas y pantallas:** un solo origen, el proyecto MyFood. `web/scripts/sync-myfood.mjs` copia `calc.js`,
+  `vistas.js` y los datos de paridad; `web/tests/myfood.test.js` falla si la copia se queda atrás.
+- **Aspecto:** `web/src/styles/myfood.css`, solo con variables de `tokens-rediseno.css`.
+- **Informes:** `web/src/components/myfood/Informes.jsx`. La lógica, los límites y la validación están en el
+  Worker de MyFood (ver su `FUNCIONALIDAD.md`).
+- **Orden de despliegue:** primero `myfood/worker`, después `task-worker` (el binding necesita la entrada `Interno`),
+  por último la PWA (Pages se publica con `git push`).
+- La web antigua (`myfood.myafiappdomain.com`) sigue activa hasta que se retire a mano.

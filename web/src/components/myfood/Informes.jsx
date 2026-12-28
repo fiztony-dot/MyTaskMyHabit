@@ -50,7 +50,7 @@ function Informe({ informe, onBorrar, onDia, onAlimento }) {
   return (
     <article className="tarjeta mf-informe" aria-live="polite">
       <div className="fila entre">
-        <p className="nota">{tituloDe(informe)}. {informe.nombre}, {informe.dias} días anotados. Creado el {creado(informe.creado)}</p>
+        <p className="nota">{tituloDe(informe)}. {informe.nombre[0].toUpperCase() + informe.nombre.slice(1)}, {informe.dias} días anotados. Creado el {creado(informe.creado)}</p>
         <button className="mf-enlace" onClick={() => onBorrar(informe.id)}>Borrar</button>
       </div>
       {estado === 'pendiente' && <p role="status">Analizando… Puede tardar un minuto. Puedes salir: el informe quedará en «Anteriores».</p>}
@@ -215,12 +215,12 @@ export default function Informes({ vista, hoy, onVista, onDia, onAlimento }) {
                 <li key={i.id}>
                   <button aria-current={i.id === id ? 'true' : undefined} onClick={() => ver(i.id)}>
                     <b>{tituloDe(i)}</b>
-                    <small>{i.nombre}, creado el {creado(i.creado)}{i.estado === 'pendiente' ? ' · analizando…' : i.estado === 'error' ? ' · no se pudo hacer' : ''}</small>
+                    <small>{i.nombre[0].toUpperCase() + i.nombre.slice(1)}, creado el {creado(i.creado)}{i.estado === 'pendiente' ? ' · analizando…' : i.estado === 'error' ? ' · no se pudo hacer' : ''}</small>
                   </button>
                 </li>
               ))}
             </ul>
-            {lista && <p className="nota">Gasto estimado este mes: {dolares(lista.mes.coste)} ({lista.mes.pedidos} pedidos). Hoy: {lista.hoy.usados} de {lista.hoy.maximo}.</p>}
+            {lista && <p className="nota">Gasto estimado este mes: {dolares(lista.mes.coste)} ({lista.mes.pedidos} {lista.mes.pedidos === 1 ? 'pedido' : 'pedidos'}). Hoy: {lista.hoy.usados} de {lista.hoy.maximo}.</p>}
           </section>
         </div>
 
