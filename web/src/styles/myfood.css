@@ -239,7 +239,7 @@
 }
 
 /* el ámbar de algunas paletas es muy claro: como texto se oscurece con la tinta */
-.mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 55%, var(--rd-tinta)); }
+.mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); }
 
 /* alimentos por nutriente */
 .mf-raiz .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -261,7 +261,7 @@
 .mf-raiz .nivel .forma { position: relative; }
 .mf-raiz .nivel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mf-raiz .nivel .texto { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 2px 0; }
-.mf-raiz .nivel.demas .texto span { color: color-mix(in srgb, var(--ambar) 55%, var(--texto)); }
+.mf-raiz .nivel.demas .texto span { color: color-mix(in srgb, var(--ambar) 45%, var(--texto)); }
 .mf-raiz .nivel[aria-expanded='true'] .texto b { text-decoration: underline; text-underline-offset: 3px; }
 .mf-raiz .nivel polygon.cumplido, .mf-raiz .nivel polygon.lleno { fill: var(--verde); }
 .mf-raiz .nivel polygon.falta { fill: color-mix(in srgb, var(--verde) 24%, var(--tarjeta)); }

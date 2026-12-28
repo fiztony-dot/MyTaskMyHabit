@@ -264,7 +264,13 @@ const g = (v) => `${Math.abs(v) < 9.95 ? numero(v) : enteros(v)} g`;
 const mg = (v) => `${enteros(v * 1000)} mg`;
 const raciones = (v) => `${numero(v)} ${v === 1 ? 'ración' : 'raciones'}`;
 const faltanN = (v) => `${v === 1 ? 'falta' : 'faltan'} ${numero(v)}`;
-const diasTexto = (n) => `${n} ${n === 1 ? 'día anotado' : 'días anotados'}`;
+/** La misma cuenta en toda la pantalla: los días terminados y, aparte, hoy si tiene algo. */
+export function diasTexto(total, conHoy) {
+  const n = conHoy ? total - 1 : total;
+  if (conHoy) return n === 0 ? 'Solo hoy, en curso' : `${n} ${n === 1 ? 'día' : 'días'} y hoy, en curso`;
+  return `${n} ${n === 1 ? 'día anotado' : 'días anotados'}`;
+}
+const cuentaDias = (r) => diasTexto(r.dias, r.enCurso && r.porDia.has(r.hoy));
 
 /** «en diciembre», «del 21 al 27 de diciembre», «en 2026». */
 export function enPeriodo(periodo, desde, hasta, hoy) {
@@ -336,12 +342,12 @@ function nivel(def, apuntes, dias) {
   if (def.dia) {
     const [min, max] = def.dia;
     if (n < min) return { ...base, estado: 'falta', fraccion: n / min, texto: `${dicho}: ${faltanN(min - n)}` };
-    if (n > max) return { ...base, estado: 'demas', fraccion: 1, texto: `${dicho}: ${numero(n - max)} más del máximo` };
+    if (n > max) return { ...base, estado: 'demas', fraccion: 1, texto: `${dicho}: ${numero(n - max)} de más` };
     return { ...base, estado: 'cumplido', fraccion: 1, texto: `${dicho}: objetivo cumplido` };
   }
   const limite = def.maxDia ?? (def.max ? medias((def.max * dias) / 7) : null);
   if (limite !== null) {
-    if (n > limite) return { ...base, estado: 'demas', fraccion: 1, texto: `${dicho}: ${numero(n - limite)} más del máximo` };
+    if (n > limite) return { ...base, estado: 'demas', fraccion: 1, texto: `${dicho}: ${numero(n - limite)} de más` };
     return { ...base, estado: 'cumplido', fraccion: 1, texto: `${dicho}: dentro del máximo${diario ? '' : ` de ${numero(limite)}`}`, limite };
   }
   const minimo = medias((def.min * dias) / 7);
@@ -349,14 +355,13 @@ function nivel(def, apuntes, dias) {
   return { ...base, estado: 'cumplido', fraccion: 1, texto: `${dicho}: objetivo cumplido`, limite: minimo };
 }
 
-const AVISO_HOY = 'Incluye hoy, en curso.';
 
 function huevos(apuntes, dias) {
   const n = medias(suma(apuntes.filter((a) => a.alimento.grupo === 'HUE'), racionesDe));
   const dicho = `Huevos: ${numero(n)}`;
   if (dias < DIAS_COMPARAR) return `${dicho} ${n === 1 ? 'tomado' : 'tomados'}.`;
   const max = medias((4 * dias) / 7);
-  return `${dicho}. Máximo recomendado en ${dias} días: ${numero(max)}. ${n > max ? `${numero(n - max)} más del máximo.` : 'Dentro del máximo.'}`;
+  return `${dicho}. Máximo recomendado en ese tiempo: ${numero(max)}. ${n > max ? `${numero(n - max)} de más.` : 'Dentro del máximo.'}`;
 }
 
 function ultraprocesados(apuntes) {
@@ -400,13 +405,13 @@ function limitar(r, id, nombre, valor, limiteDe, exigir) {
   const m = medir(r.apuntes, valor, g);
   const limite = suma([...r.porDia.keys()], limiteDe);
   const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, limiteDe), avisos: [], fraccion: null };
-  if (!m.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene este dato.', diasTexto(r.dias)] };
-  if (exigir && !m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con el límite.', `Registrado: ${g(m.total)}.`, diasTexto(r.dias)] };
+  if (!m.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene este dato.', cuentaDias(r)] };
+  if (exigir && !m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con el límite.', `Registrado: ${g(m.total)}.`, cuentaDias(r)] };
   const encima = m.total > limite;
   const comparado = encima ? `${g(m.total - limite)} por encima de tu límite de ${g(limite)}` : `Te quedan ${g(limite - m.total)} de tu límite de ${g(limite)}`;
   return {
     ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? m.total / limite : null,
-    lineas: [`${g(m.total)} en total`, comparado, diasTexto(r.dias)], avisos: m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : [],
+    lineas: [`${g(m.total)} en total`, comparado, cuentaDias(r)], avisos: m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : [],
   };
 }
 
@@ -416,13 +421,13 @@ function azucares(r, limiteDe) {
   const anad = medir(r.apuntes, valor, g);
   const limite = suma([...r.porDia.keys()], limiteDe);
   const base = { id: 'azucares', nombre: 'Azúcares', principales: anad.principales, sinDato: todos.sinDato, porDia: porDias(r, valor, limiteDe), avisos: [], fraccion: null };
-  if (!todos.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene el dato de azúcares.', diasTexto(r.dias)] };
+  if (!todos.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene el dato de azúcares.', cuentaDias(r)] };
   const propios = suma(r.apuntes.filter((a) => a.alimento.clase === PROPIO), (a) => a.n.azucares ?? 0);
   const dudosos = todos.total - propios - anad.total;
   const encima = anad.total > limite;
   const comparado = encima ? `${g(anad.total - limite)} por encima de tu límite de ${g(limite)}` : `te quedan ${g(limite - anad.total)} de tu límite de ${g(limite)}`;
   const lineas = [`${g(todos.total)} en total`, `${g(propios)} de fruta, leche y otros alimentos: sin límite`,
-    ...(dudosos >= 0.5 ? [`${g(dudosos)} sin clasificar: no se sabe si son añadidos`] : []), `${g(anad.total)} añadidos: ${comparado}`, diasTexto(r.dias)];
+    ...(dudosos >= 0.5 ? [`${g(dudosos)} sin clasificar: no se sabe si son añadidos`] : []), `${g(anad.total)} añadidos: ${comparado}`, cuentaDias(r)];
   return { ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? anad.total / limite : null, lineas, avisos: todos.sinDato.length ? [sinDatoTexto(todos.sinDato.length)] : [] };
 }
 
@@ -432,11 +437,11 @@ function asegurar(r, id, nombre, valor, minimoDe, formato, alMenos, palabra) {
   const minimo = suma([...r.porDia.keys()], minimoDe);
   const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, minimoDe), avisos: [], fraccion: null };
   const dicho = `${alMenos ? 'Al menos ' : ''}${formato(m.total)}`;
-  if (!m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con la referencia.', m.hay ? `Registrado: ${formato(m.total)}.` : 'No hay nada registrado con este dato.', diasTexto(r.dias)] };
+  if (!m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con la referencia.', m.hay ? `Registrado: ${formato(m.total)}.` : 'No hay nada registrado con este dato.', cuentaDias(r)] };
   const falta = m.total < minimo;
   return {
     ...base, estado: falta ? 'falta' : 'bien', fraccion: minimo > 0 ? m.total / minimo : null,
-    lineas: [dicho, falta ? `Te faltan ${formato(minimo - m.total)} de ${palabra} de ${formato(minimo)}` : `Objetivo cumplido: ${palabra} de ${formato(minimo)}`, diasTexto(r.dias)],
+    lineas: [dicho, falta ? `Te faltan ${formato(minimo - m.total)} de ${palabra} de ${formato(minimo)}` : `Objetivo cumplido: ${palabra} de ${formato(minimo)}`, cuentaDias(r)],
     avisos: m.sinDato.length ? [m.sinDato.length === 1 ? '1 alimento sin este dato.' : `${m.sinDato.length} alimentos sin este dato.`] : [],
   };
 }
@@ -450,13 +455,12 @@ export function balance(resumenDelPeriodo, periodo) {
   const omegaPescado = (a) => (a.alimento.epa === null && a.alimento.dha === null ? null : (((a.alimento.epa ?? 0) + (a.alimento.dha ?? 0)) * a.cantidad) / 100);
   const omegaVegetal = (a) => (a.alimento.ala === null ? null : (a.alimento.ala * a.cantidad) / 100);
   const avisos = [];
-  if (resumenDelPeriodo.enCurso && r.porDia.has(r.hoy)) avisos.push(AVISO_HOY);
   if ([...r.porDia.keys()].some((d) => !(r.meta(d).kcal > 0))) avisos.push(`Los días sin objetivo de calorías se comparan con ${enteros(KCAL_REFERENCIA)} kcal.`);
   const cuando = enPeriodo(periodo, r.desde, r.hasta, r.hoy);
   const sinGrupo = r.apuntes.filter((a) => !a.alimento.grupo);
   return {
     dias, cuando, avisos,
-    subtitulo: `Comparada con lo que recomienda la AESAN. ${diasTexto(dias)}.`,
+    subtitulo: `Comparada con lo que recomienda la AESAN. ${cuentaDias(r)}.`,
     espera: dias < DIAS_COMPARAR ? `La comparación empieza con ${DIAS_COMPARAR} días anotados.` : null,
     niveles: NIVELES.map((def) => nivel(def, r.apuntes, dias)),
     huevos: huevos(r.apuntes, dias),
