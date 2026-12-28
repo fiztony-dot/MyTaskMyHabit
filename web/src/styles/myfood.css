@@ -281,3 +281,19 @@
 .mf-raiz .medida.encima span, .mf-raiz .medida.falta span { background: var(--ambar); }
 .mf-raiz .tres-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; align-items: start; }
 .mf-raiz .limite .pildora { white-space: nowrap; align-self: flex-start; }
+.mf-raiz ul.alimentos li button.con-barra { flex-direction: column; align-items: stretch; gap: 4px; }
+.mf-raiz .con-barra .linea { display: flex; gap: 10px; align-items: baseline; }
+.mf-raiz .desglose.de-proteinas, .mf-raiz .leyenda.de-proteinas { --macro: var(--proteinas); }
+.mf-raiz .desglose.de-hidratos, .mf-raiz .leyenda.de-hidratos { --macro: var(--hidratos); }
+.mf-raiz .desglose.de-grasas, .mf-raiz .leyenda.de-grasas { --macro: var(--grasas); }
+.mf-raiz .partes { display: flex; height: 8px; overflow: hidden; border-radius: 4px; background: var(--pista); }
+.mf-raiz .partes i { height: 100%; }
+.mf-raiz .partes .p-fuerte, .mf-raiz .leyenda .p-fuerte::before { background: color-mix(in srgb, var(--macro) 65%, black); }
+.mf-raiz .partes .p-suave, .mf-raiz .leyenda .p-suave::before { background: color-mix(in srgb, var(--macro) 55%, white); }
+.mf-raiz .desglose.de-proteinas .partes .p-suave { background: var(--macro); }
+.mf-raiz .partes .p-neutro { background: var(--borde); }
+.mf-raiz .leyenda summary span { margin-right: 14px; }
+.mf-raiz .leyenda summary span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.mf-raiz .cabecera-desglose { margin: 4px 0; font-weight: 700; }
+.mf-raiz .muchas summary { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--rd-ambar) 14%, transparent); color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); font-size: 13px; font-weight: 600; cursor: pointer; }
+.mf-raiz ul.alimentos li button.con-barra small { white-space: normal; text-align: left; }

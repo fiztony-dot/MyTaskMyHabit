@@ -236,12 +236,24 @@ export function sinElDato(r, campo) {
 export const botonesNutriente = (lista, elegido) => `<div class="chips" role="group" aria-label="Nutriente">${lista.map(([c, n]) =>
   `<button data-nutriente="${c}" aria-pressed="${c === elegido}">${n}</button>`).join('')}</div>`;
 
+/** Los macros se ven con su barra partida y sus gramos; el resto de nutrientes, en la lista de siempre. */
+function filasDesglose(d) {
+  const maximo = d.filas[0].gramos;
+  const parte = (valor, clase) => (valor > 0 ? `<i class="${clase}" style="width:${((valor * 100) / maximo).toFixed(1)}%"></i>` : '');
+  return d.filas.map((f) => `<li data-clave="${esc(f.clave)}"><button data-alimento="${esc(f.clave)}" aria-pressed="${f.clave === vista.alimento}" class="con-barra">
+      <span class="linea"><span class="crece">${esc(f.nombre)}</span><b>${f.cifra}</b></span>
+      <span class="partes">${parte(f.fuerte, 'p-fuerte')}${parte(f.suave, 'p-suave')}${parte(f.neutro, 'p-neutro')}</span>
+      <small class="gris">${f.detalle ? `${f.detalle} · ` : ''}${veces(f.veces)}</small></button>
+    ${f.muchas ? `<details class="muchas"><summary>muchas saturadas</summary><p class="nota">${f.muchas}</p></details>` : ''}</li>`).join('');
+}
+
 function alimentosPantalla(r) {
   const campo = vista.nutriente;
   const nombre = C.NUTRIENTES.find(([c]) => c === campo)[1];
   const filas = r.aportaciones(campo);
   const sin = sinElDato(r, campo);
   const total = r.total(campo).valor;
+  const d = ['proteinas', 'hidratos', 'grasas'].includes(campo) ? C.desglose(r, campo) : null;
   if (![...filas, ...sin].some((f) => f.clave === vista.alimento)) vista.alimento = filas[0]?.clave ?? sin[0]?.clave ?? null;
   const fila = (clave, texto, cifras) => `<li data-clave="${esc(clave)}"><button data-alimento="${esc(clave)}" aria-pressed="${clave === vista.alimento}">
       <span class="crece">${esc(texto)}</span>${cifras}</button></li>`;
@@ -249,7 +261,10 @@ function alimentosPantalla(r) {
     ${r.enCurso && r.porDia.has(r.hoy) ? nota('Incluye hoy, en curso.') : ''}
     ${campo === 'anadidos' ? `<details class="explica"><summary>Qué son los azúcares añadidos</summary><p class="nota">${EXPLICA_ANADIDOS}</p></details>` : ''}
     <input type="search" id="buscar" placeholder="Buscar alimento" aria-label="Buscar alimento" value="${esc(vista.buscar)}">
-    <ul class="alimentos">${filas.map((f) => fila(f.clave, f.nombre, `<b>${cantidadDe(campo, f.valor)}</b><span class="pct">${f.pct} %</span><small class="gris">${veces(f.apuntes.length)}</small>`)).join('')}</ul>
+    ${d ? `<p class="cabecera-desglose">${d.cabecera}</p>` : ''}
+    ${d?.leyenda.length ? `<details class="explica leyenda de-${campo}"><summary><span class="p-fuerte">${d.leyenda[0]}</span><span class="p-suave">${d.leyenda[1]}</span></summary>
+      <p class="nota">${d.explica ?? EXPLICA_ANADIDOS}</p></details>` : ''}
+    <ul class="alimentos${d ? ` desglose de-${campo}` : ''}">${d ? filasDesglose(d) : filas.map((f) => fila(f.clave, f.nombre, `<b>${cantidadDe(campo, f.valor)}</b><span class="pct">${f.pct} %</span><small class="gris">${veces(f.apuntes.length)}</small>`)).join('')}</ul>
     ${filas.length ? '' : nota(r.apuntes.length ? `Ningún alimento aporta ${nombre.toLowerCase()} en este periodo.` : 'No hay nada anotado en este periodo.')}
     ${sin.length ? `<details class="sin-dato"><summary>${sin.length === 1 ? '1 alimento sin este dato' : `${sin.length} alimentos sin este dato`}</summary>
       <ul class="alimentos">${sin.map((f) => fila(f.clave, f.nombre, `<small class="gris">${medida(f.apuntes)} · ${veces(f.apuntes.length)}</small>`)).join('')}</ul></details>` : ''}`);

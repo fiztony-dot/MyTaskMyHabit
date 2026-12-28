@@ -209,6 +209,69 @@ export const libres = (r) => vigilar(r, 4, () => null, (a) => (a.alimento.clase 
 export const porClase = (r) =>
   [PROPIO, LIBRE, SIN].map((c) => (r.dias === 0 ? 0 : suma(r.apuntes.filter((a) => a.alimento.clase === c), (a) => a.n.azucares ?? 0) / r.dias));
 
+export const EXPLICA_GRASAS = 'Las insaturadas se calculan restando las saturadas al total de grasas. Pueden incluir una pequeña parte de trans, que las etiquetas no indican.';
+
+/** «De dónde vienen» un macro. Las mismas cuentas y textos que `Desgloses.de` en la app. */
+export function desglose(r, campo) {
+  const gramos = (v) => `${v < 9.95 ? numero(v) : enteros(v)} g`;
+  const grasas = campo === 'grasas';
+  const partido = grasas || campo === 'hidratos';
+  // lo que se limita y lo que no se sabe; en hidratos solo pueden ser dudosos sus azúcares
+  const parte = (a, todo) => {
+    if (grasas) return a.n.saturadas === null ? [0, todo] : [a.n.saturadas, 0];
+    if (!partido) return [0, 0];
+    return a.n.anadidos === null || a.n.anadidos === undefined ? [0, a.n.azucares ?? todo] : [a.n.anadidos, 0];
+  };
+  const total = suma(r.apuntes, (a) => a.n[campo] ?? 0);
+  if (total <= 0) return null;
+  const maximo = grasas ? saturadas(r)?.maximo ?? null : null;
+  const partir = (l) => {
+    const p = { fuerte: 0, suave: 0, neutro: 0 };
+    for (const a of l) {
+      const todo = a.n[campo] ?? 0;
+      const [x, duda] = parte(a, todo);
+      const f = Math.min(Math.max(x, 0), todo);
+      const n = Math.min(Math.max(duda, 0), todo - f);
+      p.fuerte += f;
+      p.neutro += n;
+      p.suave += todo - f - n;
+    }
+    return p;
+  };
+  const [uno, otro, falta] = grasas ? ['saturadas', 'insaturadas', 'saturadas'] : ['de azúcares añadidos', 'propios del alimento', 'añadidos'];
+  const dicho = (p) => (p.fuerte + p.suave === 0 ? `${falta}: sin dato`
+    : `${gramos(p.fuerte)} ${uno}, ${gramos(p.suave)} ${otro}${p.neutro >= 0.05 ? `, ${gramos(p.neutro)} sin dato` : ''}`);
+  const filas = [...agrupar(r.apuntes, (a) => a.alimento.clave).values()].map((l) => {
+    const suyos = suma(l, (a) => a.n[campo] ?? 0);
+    const p = partir(l);
+    const pct = Math.round((suyos * 100) / total);
+    let muchas = null;
+    if (maximo !== null && p.fuerte + p.suave > 0) {
+      const dias = new Set(l.map((a) => a.fecha)).size;
+      const media = suma(l, (a) => a.n.saturadas ?? 0) / dias;
+      if (media >= maximo * 0.2 - 1e-9) {
+        muchas = `Aporta ${gramos(media)}${dias > 1 ? ' cada día que lo tomas' : ''}, el ${Math.round((media * 100) / maximo)} % de tu límite diario de ${gramos(maximo)}.`;
+      }
+    }
+    return {
+      clave: l[0].alimento.clave, nombre: l.at(-1).alimento.nombre, gramos: suyos, pct, veces: l.length,
+      fuerte: partido ? p.fuerte : 0, suave: partido ? p.suave : suyos, neutro: partido ? p.neutro : 0,
+      cifra: `${gramos(suyos)}, ${pct} %`, detalle: partido ? dicho(p) : null, muchas,
+    };
+  }).filter((f) => f.gramos > 0).sort((a, b) => b.gramos - a.gramos);
+  const nombre = grasas ? 'grasas' : partido ? 'hidratos' : 'proteínas';
+  let cabecera = `${gramos(total)} de ${nombre}`;
+  if (partido) {
+    const p = partir(r.apuntes);
+    cabecera += (p.fuerte + p.suave === 0 ? ', ' : ': ') + dicho(p);
+  }
+  return {
+    cabecera, filas,
+    leyenda: grasas ? ['Saturadas (a limitar)', 'Insaturadas (recomendables)'] : partido ? ['Azúcares añadidos (a limitar)', 'Propios del alimento'] : [],
+    explica: grasas ? EXPLICA_GRASAS : null,
+  };
+}
+
 /** Recta de la tendencia del peso, o null con pocos datos (menos de 3 registros o de 7 días). */
 export function tendencia(pesos) {
   if (pesos.length < 3) return null;
