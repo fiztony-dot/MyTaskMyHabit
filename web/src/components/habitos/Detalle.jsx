@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { formatear } from '../../lib/habitos/fechas'
 import { historialDeHabito } from '../../lib/habitos/porHabito'
 import {
@@ -11,6 +11,8 @@ import DetalleDatos from './DetalleDatos'
 import { MesAMesMaximo } from './Maximo'
 
 const CELDA = { '30d': 26, '90d': 18, '12m': 11, todo: 11 }
+const ANCHO_AJUSTE = 1600 // por encima, el mapa de calor queda como estaba
+const ANCHO_ROTULO = 24
 
 const rotulo = (unidad, c) => (unidad === 'mes' ? etiquetaPeriodo(unidad, c) : formatear(c))
 
@@ -93,10 +95,31 @@ function RejillaDias({ celdas, lado }) {
 
 function Calor({ x, rango, nombre, color }) {
   const { celdas, semanas, meses } = x.calor
-  const lado = CELDA[rango]
   const caja = useRef(null)
+  const [ancho, setAncho] = useState(0)
+  const [izq, setIzq] = useState(0)
+  useLayoutEffect(() => {
+    const medir = new ResizeObserver(() => setAncho(caja.current?.clientWidth ?? 0))
+    medir.observe(caja.current)
+    return () => medir.disconnect()
+  }, [])
+  // En ventanas estrechas, «Todo» encoge las celdas (nunca por debajo de 9 px) si así cabe sin desplazamiento
+  const ajusta = rango === 'todo' && ancho > 0 && window.innerWidth <= ANCHO_AJUSTE
+  const justo = Math.floor(ancho / semanas) - 2
+  const lado = ajusta && justo >= 9 ? Math.min(CELDA[rango], justo) : CELDA[rango]
+  const paso = lado + 2
   // Si no cabe, se ve primero lo más reciente
-  useEffect(() => { if (caja.current) caja.current.scrollLeft = caja.current.scrollWidth }, [rango, nombre])
+  useLayoutEffect(() => {
+    if (!caja.current) return
+    caja.current.scrollLeft = caja.current.scrollWidth
+    setIzq(caja.current.scrollLeft)
+  }, [rango, nombre, lado, ancho])
+  // Al desplazar, el primer rótulo que se ve queda pegado al borde y entero
+  let primero = Math.max(meses.findLastIndex((m) => m.semana * paso <= izq), 0)
+  if (meses[primero + 1] && meses[primero + 1].semana * paso - izq < ANCHO_ROTULO) primero += 1
+  // El último no se sale de la rejilla (sumaría desplazamiento)
+  const tope = ajusta ? semanas * paso - ANCHO_ROTULO : Infinity
+  const rotulos = meses.slice(primero).map((m, i) => ({ ...m, x: Math.min(i ? m.semana * paso : Math.max(m.semana * paso, izq), tope) }))
   const unidad = x.unidad === 'mes' ? 'mes' : 'semana'
   const [vista, setVista] = useState(vistaCalor)
   const porDia = vista === 'dia'
@@ -115,10 +138,10 @@ function Calor({ x, rango, nombre, color }) {
           {[['dia', 'Por día'], ['semana', `Por ${unidad}`]].map(([v, t]) => <button key={v} aria-pressed={vista === v} onClick={() => elegir(v)}>{t}</button>)}
         </div>
       </div>
-      <div className="hb-calor" ref={caja} tabIndex={porDia ? -1 : 0} role={porDia ? 'group' : 'img'}
+      <div className="hb-calor" ref={caja} onScroll={(e) => setIzq(e.currentTarget.scrollLeft)} tabIndex={porDia ? -1 : 0} role={porDia ? 'group' : 'img'}
         aria-label={`Mapa de calor de ${nombre}: ${resumen}`}>
-        <div className="hb-calor-meses" style={{ width: `${semanas * (lado + 2)}px` }}>
-          {meses.map((m) => <span key={m.semana} style={{ left: `${m.semana * (lado + 2)}px` }}>{m.texto}</span>)}
+        <div className="hb-calor-meses" style={{ width: `${semanas * paso}px` }}>
+          {rotulos.map((m) => <span key={m.semana} style={{ left: `${m.x}px` }}>{m.texto}</span>)}
         </div>
         {porDia ? <RejillaDias key={`${rango}-${nombre}`} celdas={celdas} lado={lado} /> : (
           <div className="hb-calor-rejilla" style={{ '--lado': `${lado}px` }}>
@@ -204,7 +227,7 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
                 <th scope="row">Cumplimiento</th>
                 <td>{tanto(v.actual)}</td>
                 <td>{tanto(v.anterior)}</td>
-                <td className={`hb-var--${sentido(v.puntos) || 'igual'}`}>{v.puntos == null ? '—' : `${signo(v.puntos)} pts`}</td>
+                <td className={`hb-var--${sentido(v.puntos) || 'igual'}`}>{v.puntos == null ? '—' : `${signo(v.puntos)}\u00a0pts`}</td>
               </tr>
             </tbody>
           </table>

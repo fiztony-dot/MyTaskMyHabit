@@ -2,7 +2,7 @@ import { COMPARA, flecha, sentido, signo, tanto } from '../../lib/habitos/panel'
 import { BotonCalculo } from './Calculo'
 
 export const Variacion = ({ puntos, pausado }) => (
-  <span className={`hb-var hb-var--${sentido(puntos) || 'igual'}`}>{pausado ? 'En pausa' : puntos == null ? '—' : `${flecha(puntos)} pts`}</span>
+  <span className={`hb-var hb-var--${sentido(puntos) || 'igual'}`}>{pausado ? 'En pausa' : puntos == null ? '—' : `${flecha(puntos)}\u00a0pts`}</span>
 )
 
 function Kpi({ etiqueta, valor, nota, tono, children }) {
@@ -20,11 +20,14 @@ function Cambios({ titulo, tono, lista, frase, onHabito }) {
   return (
     <div className="hb-caja">
       <h3><span className={`hb-var--${tono}`}>{titulo}</span> <small>· {frase}</small></h3>
-      {lista.length === 0 ? <p className="hb-nota">Ninguno</p> : lista.map((f) => (
-        <button key={f.id} className="hb-cambio" onClick={() => onHabito(f.id)}>
-          <span className="hb-corta">{f.nombre}</span><strong className={`hb-var--${tono}`}>{signo(f.variacion.puntos)} pts</strong>
-        </button>
-      ))}
+      {/* Alto fijo: el bloque no cambia de tamaño con el rango; si hay más filas, se desplaza dentro */}
+      <div className="hb-cambios-lista">
+        {lista.length === 0 ? <p className="hb-nota">Ninguno</p> : lista.map((f) => (
+          <button key={f.id} className="hb-cambio" title={f.nombre} onClick={() => onHabito(f.id)}>
+            <span className="hb-corta">{f.nombre}</span><strong className={`hb-var--${tono}`}>{signo(f.variacion.puntos)}{'\u00a0'}pts</strong>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -32,7 +35,7 @@ function Cambios({ titulo, tono, lista, frase, onHabito }) {
 export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCategoria, onCalculo }) {
   const c = COMPARA[rango]
   const { cambio } = kpis
-  const puntos = cambio.puntos == null ? '—' : `${flecha(cambio.puntos)} pts`
+  const puntos = cambio.puntos == null ? '—' : `${flecha(cambio.puntos).replace(' ', '\u00a0')}\u00a0pts`
   return (
     <>
       <div className="hb-kpis">
@@ -85,7 +88,7 @@ export default function Resumen({ rango, kpis, lista, categorias, onHabito, onCa
           <p className="hb-caja hb-franja">
             {(rango === '12m' || rango === 'todo') && <><b>En el rango</b> {tanto(kpis.general)} · </>}
             <b>{c.tramo}</b> {tanto(cambio.actual)} frente a {tanto(cambio.anterior)} en {c.anterior}{' '}
-            <b className={`hb-var--${sentido(cambio.puntos) || 'igual'}`}>({cambio.puntos == null ? '—' : `${signo(cambio.puntos)} pts`})</b> · cumplimiento global ponderado
+            <b className={`hb-var--${sentido(cambio.puntos) || 'igual'}`}>({cambio.puntos == null ? '—' : `${signo(cambio.puntos)}\u00a0pts`})</b> · cumplimiento global ponderado
           </p>
         </div>
       </div>

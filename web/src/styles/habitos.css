@@ -68,7 +68,13 @@
 .hb-categoria-b { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
 .hb-categoria-b > i { flex: 1; border-radius: 2px 2px 0 0; background: var(--c); }
 .hb-categoria-b > i.hb-rayado { height: 10px; }
-.hb-raiz .hb-cambio { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; text-align: left; font-size: var(--rd-texto-s); }
+.hb-raiz .hb-cambio { display: flex; justify-content: space-between; gap: 8px; width: 100%; height: 22px; padding: 2px 0; border: 0; background: none; text-align: left; font-size: var(--rd-texto-s); }
+.hb-cambio > .hb-corta { flex: 1; }
+.hb-cambio > strong { flex: none; white-space: nowrap; }
+.hb-raiz .hb-cambio:focus-visible { outline-offset: -2px; }
+.hb-raiz .hb-cambios h3 { min-height: 44px; }
+.hb-cambios-lista { height: 132px; overflow-y: auto; }
+.hb-franja b, .hb-comparativa td { white-space: nowrap; }
 .hb-franja { font-size: var(--rd-texto-s); }
 
 /* Hábitos */
