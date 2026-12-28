@@ -125,8 +125,11 @@ fun PantallaDetalleCalculoHabito(
                                     com.example.mistareasapp.data.habits.FrecuenciaHabito.SEMANAL  -> "Semanal"
                                     com.example.mistareasapp.data.habits.FrecuenciaHabito.MENSUAL  -> "Mensual"
                                 }
-                                val tipoLabel = if (h.tipoObjetivo == com.example.mistareasapp.data.habits.TipoObjetivoHabito.CUANTITATIVO)
-                                    "Cuantitativo" else "Frecuencia"
+                                val tipoLabel = when (h.tipoObjetivo) {
+                                    TipoObjetivoHabito.CUANTITATIVO  -> "Cuantitativo"
+                                    TipoObjetivoHabito.LIMITE_MAXIMO -> "Límite máximo"
+                                    TipoObjetivoHabito.FRECUENCIA    -> "Frecuencia"
+                                }
                                 Text("$frecLabel · $tipoLabel", fontSize = 11.sp, color = cardSub)
                             }
                         }
@@ -183,7 +186,7 @@ fun PantallaDetalleCalculoHabito(
                                         color = MaterialTheme.colorScheme.onSurface)
                                     val periodosFormato = if (d.periodosCompletados % 1f == 0f)
                                         d.periodosCompletados.toInt().toString() else "%.1f".format(d.periodosCompletados)
-                                    Text("$periodosFormato de ${d.periodosTotal} ${d.unidadPeriodo} > 50%", fontSize = 10.sp,
+                                    Text("Suma de fracciones: $periodosFormato de ${d.periodosTotal} ${d.unidadPeriodo}", fontSize = 10.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -269,6 +272,11 @@ fun PantallaDetalleCalculoHabito(
                                     FrecuenciaHabito.MENSUAL -> "Mensual"
                                 }
                                 val objetivoTexto = when {
+                                    v.tipoObjetivo == TipoObjetivoHabito.LIMITE_MAXIMO -> {
+                                        val limite = v.limiteMaximo ?: habito?.limiteMaximo ?: 0.0
+                                        val cifra = java.math.BigDecimal.valueOf(limite).stripTrailingZeros().toPlainString().replace('.', ',')
+                                        "Límite $cifra ${v.unidad ?: "uds"}"
+                                    }
                                     v.tipoObjetivo == TipoObjetivoHabito.CUANTITATIVO && v.objetivoValor != null ->
                                         "${v.objetivoValor} ${v.unidad ?: "uds"}"
                                     v.objetivoPorcentajeDias != null ->
@@ -345,6 +353,13 @@ fun PantallaDetalleCalculoHabito(
                             "${"%.1f".format(contribucionPp)} pp",
                             highlight = true
                         )
+                        if (dato.habito.pausado) {
+                            Text(
+                                "En pausa: el peso y la contribución de arriba no descuentan la pausa. " +
+                                    "En el % general pesa cada vez menos y deja de contar a los 180 días de pausa.",
+                                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

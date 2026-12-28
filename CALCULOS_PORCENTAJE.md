@@ -67,7 +67,8 @@ momento, pero su **peso decae linealmente** hasta llegar a 0 a los 180 días:
   (StateFlow calculado a partir de `datosCalculos`), que incluye los
   pausados con su peso decreciente.
 - Todas las pantallas que muestran pesos (% de cumplimiento, Desglose,
-  Auditoría) usan `dato.pesoEfectivo` — no recalculan el peso localmente.
+  Auditoría) usan `dato.pesoEfectivo`. **Excepción pendiente:** el detalle por
+  hábito (`PantallaDetalleCalculoHabito`) recalcula el peso sin descontar la pausa.
 
 ## 2. Cálculo por tipo de hábito (un periodo individual)
 
@@ -138,7 +139,7 @@ en el cálculo de "meses completados en el año".
   (mismo valor que en Vista Hoy y en la pantalla de % general).
 - **Barra general de Vista Hoy**: usa `porcentajeGeneralConPausados`
   (StateFlow del ViewModel calculado a partir de `datosCalculos`), que
-  incluye los hábitos pausados con su % y peso congelados.
+  incluye los hábitos pausados con su % congelado y su peso decreciente.
 
 ## 5. Vista Mensual (`PantallaVistaMensualHabito.kt`, `obtenerPieMensual`)
 
@@ -170,8 +171,11 @@ pausas) — por tanto tampoco incluye el periodo en curso.
 La lista proviene de `datosCalculos` (StateFlow del ViewModel), que incluye
 **tanto hábitos activos como pausados** que tengan al menos un periodo
 histórico cerrado. Los hábitos pausados aparecen en la lista con la etiqueta
-"Pausado" y contribuyen al % general con su valor y peso congelados en el
-momento de la pausa (ver §1 — "Hábitos pausados").
+"Pausado" y contribuyen al % general con su % congelado y un peso que baja hasta
+0 a los 180 días de pausa (ver §1 — "Hábitos pausados").
+
+En el detalle de un hábito proporcional o de límite, «Suma de fracciones: X de Y»
+es la suma de cuánto se cumplió cada periodo (no cuántos periodos pasan del 50 %).
 
 Los hábitos sin ningún periodo histórico completado (ver §1) se excluyen de
 la lista y del cálculo: no tendría sentido mostrarles un 0% cuando en

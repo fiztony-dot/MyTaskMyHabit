@@ -71,7 +71,7 @@ fun PantallaCalculosHabitos(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            "Es la media ponderada de todos los hábitos, incluidos los pausados. Un hábito pausado congela su % histórico en el momento de la pausa y sigue contribuyendo con ese valor. Pausar un hábito no altera el % general.",
+                            "Es la media ponderada de los hábitos con algún periodo terminado, incluidos los pausados. Un hábito en pausa conserva su %, pero pesa cada vez menos en el % general y deja de contar a los 180 días de pausa.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

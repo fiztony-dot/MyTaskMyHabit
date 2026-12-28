@@ -974,7 +974,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
      * Desglose de cumplimiento por periodo.
      * @param completados para BINARIO = periodos al 100%; para PROPORCIONAL = media % (0-100)
      * @param total para BINARIO = periodos totales; para PROPORCIONAL = 100
-     * @param periodosCompletados cuántos periodos se completaron: para BINARIO = completados; para PROPORCIONAL = cuántos > 50%
+     * @param periodosCompletados cuántos periodos se completaron: para BINARIO = completados; para PROPORCIONAL = suma de las fracciones cumplidas de cada periodo
      * @param periodosTotal total de periodos activos evaluados
      */
     data class DesgloseData(
@@ -1304,7 +1304,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
             append("Completados (cumplieron el objetivo al 100% o más): ${desglose.periodosAl100} de ${desglose.periodosTotal} $labelPeriodo.\n")
             append("(Este es un conteo binario: un periodo cuenta como 1 si llegó al 100%, 0 en caso contrario. Es el mismo criterio que se usa para calcular la racha.)\n")
             if (!esBinarioHist) {
-                append("Suma de cumplimiento mensual (equivalente): ${"%.2f".format(desglose.periodosCompletados)} de ${desglose.periodosTotal} $labelPeriodo.\n")
+                append("Suma de fracciones (cumplimiento de cada periodo): ${"%.2f".format(desglose.periodosCompletados)} de ${desglose.periodosTotal} $labelPeriodo.\n")
                 append("(Esta suma no cuenta periodos enteros: es la suma de cuánto se cumplió cada periodo respecto a su objetivo, por eso puede tener decimales.)\n")
             }
             append("Media de cumplimiento por periodo: ${desglose.completados}%.\n")

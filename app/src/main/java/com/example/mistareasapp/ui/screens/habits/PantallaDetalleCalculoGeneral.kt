@@ -65,7 +65,8 @@ fun PantallaDetalleCalculoGeneral(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             "% general = Σ(% hábito × peso) ÷ Σpeso\n" +
-                            "donde peso = min(días_efectivos, 180) × dificultad",
+                            "donde peso = min(días_efectivos, 180) × dificultad\n" +
+                            "En pausa, el peso baja poco a poco hasta 0 a los 180 días.",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
