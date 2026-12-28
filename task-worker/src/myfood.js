@@ -12,6 +12,9 @@ export const esDueno = (env, usuarioId) =>
 // ruta de la PWA → métodos admitidos
 const RUTAS = [
   [/^datos$/, ['GET']],
+  [/^informes$/, ['GET', 'POST']],
+  [/^informes\/previa$/, ['POST']],
+  [/^informes\/\d{1,9}$/, ['GET', 'DELETE']],
 ]
 
 const sinCache = (cuerpo, status, tipo = 'application/json; charset=utf-8') =>

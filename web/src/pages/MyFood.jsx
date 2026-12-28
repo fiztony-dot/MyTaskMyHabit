@@ -5,6 +5,7 @@ import Rail from '../components/layout/Rail'
 import CabeceraModulo from '../components/layout/CabeceraModulo'
 import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
 import { getDatos, mensajeDe } from '../api/myfood'
+import Informes from '../components/myfood/Informes'
 import * as C from '../lib/myfood/calc.js'
 import { PESTANAS, avisosDatos, cuerpo, fechaDatos, filtrar, nuevaVista, pulsar } from '../lib/myfood/vistas.js'
 import { useAuth } from '../hooks/useAuth'
@@ -17,6 +18,7 @@ import '../styles/myfood.css'
 
 // Lo último que llegó, para no volver a pedirlo al cambiar de pestaña. Solo en memoria: nada en el navegador
 let cargado = null
+const SECCIONES = [...PESTANAS, ['informes', 'Informes']]
 
 function useDatos() {
   const [estado, setEstado] = useState(() => cargado ?? { datos: null, fallo: null, cargando: true })
@@ -71,8 +73,9 @@ function Seccion() {
 
   const contenido = useRef(null)
   const foco = useRef(null)
-  const pestana = PESTANAS.some(([k]) => k === sub) ? sub : 'resumen'
-  const html = datos ? cuerpo(datos, vista.current, hoy, pestana) : ''
+  const pestana = SECCIONES.some(([k]) => k === sub) ? sub : 'resumen'
+  const enInformes = pestana === 'informes'
+  const html = datos && !enInformes ? cuerpo(datos, vista.current, hoy, pestana) : ''
   useLayoutEffect(() => {
     if (!contenido.current) return
     if (pestana === 'alimentos') filtrar(contenido.current, vista.current.buscar)
@@ -98,6 +101,13 @@ function Seccion() {
   }
 
   const avisos = avisosDatos(datos, hoy)
+  // los datos de un informe llevan a su día en el Diario o a su alimento
+  const cambiar = (cambios) => { Object.assign(vista.current, cambios); repintar() }
+  const irADia = (d) => { Object.assign(vista.current, { dia: d, ancla: d }); ir('diario') }
+  const irAAlimento = (clave, dias) => {
+    Object.assign(vista.current, { alimento: clave, buscar: '', ...(dias?.length ? { ancla: dias.at(-1) } : {}) })
+    ir('alimentos')
+  }
 
   return (
     <AppLayout
@@ -111,7 +121,7 @@ function Seccion() {
         <div className="mf-hoja">
           <CabeceraModulo modulo="myfood">
             <nav className="mf-pestanas" aria-label="MyFood">
-              {PESTANAS.map(([clave, texto]) => (
+              {SECCIONES.map(([clave, texto]) => (
                 <button key={clave} aria-current={clave === pestana ? 'page' : undefined} onClick={() => ir(clave)}>{texto}</button>
               ))}
             </nav>
@@ -133,7 +143,8 @@ function Seccion() {
           {!cargando && !fallo && !datos && (
             <section className="tarjeta"><p className="nota">Todavía no ha llegado ningún envío. En el móvil: Ajustes → Enviar a la web.</p></section>
           )}
-          {datos && <div className="mf-contenido" ref={contenido} onClick={pulsado} onInput={escrito} dangerouslySetInnerHTML={{ __html: html }} />}
+          {datos && enInformes && <Informes vista={vista.current} hoy={hoy} onVista={cambiar} onDia={irADia} onAlimento={irAAlimento} />}
+          {datos && !enInformes && <div key="datos" className="mf-contenido" ref={contenido} onClick={pulsado} onInput={escrito} dangerouslySetInnerHTML={{ __html: html }} />}
         </div>
       </main>
     </AppLayout>

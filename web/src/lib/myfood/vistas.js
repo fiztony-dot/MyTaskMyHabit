@@ -25,7 +25,7 @@ const SIN_DIAS = 'Las medias empiezan mañana, cuando termine el primer día.';
 
 export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, orden: ['kcal', -1], buscar: '', alimento: null });
 
-function tituloPeriodo(periodo, t) {
+export function tituloPeriodo(periodo, t) {
   const [a, b] = C.rango(periodo, t);
   const anio = b.slice(0, 4) === hoy.slice(0, 4) ? '' : ` ${b.slice(0, 4)}`;
   if (periodo === 'semana') return (a.slice(5, 7) === b.slice(5, 7) ? `${+a.slice(8)}–${corta(b)}` : `${corta(a)} – ${corta(b)}`) + anio;

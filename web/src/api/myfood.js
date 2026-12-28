@@ -1,7 +1,16 @@
 import client from './client'
 
+const de = (promesa) => promesa.then((r) => r.data)
+const espera = { timeout: 70000 }
+
 /** El último envío del móvil (null si no hay ninguno). */
-export const getDatos = () => client.get('/api/myfood/datos', { timeout: 60000 }).then((r) => r.data)
+export const getDatos = () => de(client.get('/api/myfood/datos', espera))
+
+export const getInformes = () => de(client.get('/api/myfood/informes', espera))
+export const getInforme = (id) => de(client.get(`/api/myfood/informes/${id}`, espera))
+export const getPrevia = (peticion) => de(client.post('/api/myfood/informes/previa', peticion, espera))
+export const pedirInforme = (peticion) => de(client.post('/api/myfood/informes', peticion, espera))
+export const borrarInforme = (id) => de(client.delete(`/api/myfood/informes/${id}`, espera))
 
 /** Qué decir cuando falla: solo afecta a esta sección. */
 export function mensajeDe(error) {
