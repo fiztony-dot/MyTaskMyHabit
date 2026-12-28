@@ -1,7 +1,7 @@
 // La pestaña Resumen de la PWA: «cómo voy en este periodo». Es propia de la PWA (la web de MyFood tiene la suya),
 // pero todas las cuentas salen de calc.js: aquí solo se elige qué enseñar.
 import * as C from './calc.js'
-import { fechaDatos, tituloPeriodo } from './vistas.js'
+import { botonesNutriente, cantidadDe, fechaDatos, tituloPeriodo } from './vistas.js'
 
 const PERIODOS = [['semana', 'Semana'], ['mes', 'Mes'], ['trimestre', '3 meses'], ['anio', 'Año']]
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -138,11 +138,17 @@ function macros(r) {
   }).join('')}</section>`
 }
 
-function aportan(r) {
+const APORTAN = C.NUTRIENTES.slice(0, 4) // calorías, proteínas, hidratos y grasas
+
+function aportan(r, elegido) {
+  const campo = APORTAN.some(([c]) => c === elegido) ? elegido : 'kcal'
   // con lo de hoy, como en Alimentos
-  const top = r.conHoy().aportaciones('kcal').slice(0, 5)
-  return `<section class="tarjeta"><div class="fila entre"><h2>Lo que más aporta</h2><span class="gris">calorías del periodo</span></div>
-    ${top.map((a) => `<button class="mf-fila-enlace" data-ver-alimento="${esc(a.clave)}"><span class="crece">${esc(a.nombre)}</span><b>${entero(a.valor)} kcal</b><span class="gris pct">${a.pct} %</span></button>`).join('') || '<p class="nota">Sin datos.</p>'}</section>`
+  const con = r.conHoy()
+  const top = con.aportaciones(campo).slice(0, 5)
+  return `<section class="tarjeta"><div class="fila entre"><h2>Lo que más aporta</h2><span class="gris">total del periodo${con.porDia.has(r.hoy) && r.enCurso ? ', incluye hoy' : ''}</span></div>
+    ${botonesNutriente(APORTAN, campo)}
+    ${top.map((a) => `<button class="mf-fila-enlace" data-ver-alimento="${esc(a.clave)}"><span class="crece">${esc(a.nombre)}</span><b>${cantidadDe(campo, a.valor)}</b><span class="gris pct">${a.pct} %</span></button>`).join('') || '<p class="nota">Sin datos.</p>'}
+    <button class="mf-enlace" data-ver="alimentos">Ver la lista completa</button></section>`
 }
 
 /** Las medias que se salen (±10 %, o por encima del máximo), de la que más a la que menos. */
@@ -192,7 +198,7 @@ export function resumenHtml(datos, vista, hoy) {
   const previo = C.resumen(datos, x, y, hoy)
   const referencia = { semana: 'la semana anterior', mes: `en ${fmt(x, { month: 'long' })}`, trimestre: 'en los 3 meses anteriores', anio: 'el año anterior' }[periodo]
   const actual = a <= hoy && hoy <= b
-  const final = r.dias ? `<div class="mf-res-final">${aportan(r)}${desvios(r)}</div>`
+  const final = r.dias ? `<div class="mf-res-final">${aportan(r, vista.nutriente)}${desvios(r)}</div>`
     : `<p class="tarjeta mf-res-vacio">${actual ? 'Lo que más aporta y en qué te desvías aparecerán cuando termine el primer día.' : 'No anotaste nada en este periodo.'}</p>`
   return `<div class="periodo">
       <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, ancla)}</h2>

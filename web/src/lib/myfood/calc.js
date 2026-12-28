@@ -64,8 +64,24 @@ export function preparar(crudo) {
     fecha: a[0], comida: a[1], alimento: alimentos[a[2]], cantidad: a[3],
     n: Object.fromEntries(CAMPOS.map((c, i) => [c, a[4 + i]])),
   }));
+  for (const a of apuntes) a.n.anadidos = anadidos(a.alimento.clase, a.n.azucares);
   return { ...crudo, apuntes };
 }
+
+/**
+ * Los azúcares añadidos de un apunte (incluye miel, siropes y zumos): es una estimación por el tipo de
+ * alimento. Lo propio del alimento no suma; sin clasificar y con azúcar no se sabe (salvo que casi no tenga).
+ * Igual que Azucares.anadidos en la app.
+ */
+export function anadidos(clase, azucares) {
+  if (clase === PROPIO) return 0;
+  if (azucares === null) return null;
+  return clase === LIBRE || azucares < 0.5 ? azucares : null;
+}
+
+/** Lo que se puede elegir para ordenar los alimentos; los mismos que «Ver por» en la app. */
+export const NUTRIENTES = [['kcal', 'Calorías'], ['proteinas', 'Proteínas'], ['hidratos', 'Hidratos'], ['grasas', 'Grasas'],
+  ['saturadas', 'Saturadas'], ['anadidos', 'Azúcares añadidos'], ['fibra', 'Fibra'], ['sal', 'Sal']];
 
 export function metaDe(datos, dia) {
   const semana = diaSemana(dia);

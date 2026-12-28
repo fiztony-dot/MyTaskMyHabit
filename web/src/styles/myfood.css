@@ -240,3 +240,16 @@
 
 /* el ámbar de algunas paletas es muy claro: como texto se oscurece con la tinta */
 .mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 55%, var(--rd-tinta)); }
+
+/* alimentos por nutriente */
+.mf-raiz .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mf-raiz .chips button { min-height: 36px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--borde); background: none; color: var(--texto); font: inherit; cursor: pointer; }
+.mf-raiz .chips button[aria-pressed='true'] { border-color: var(--texto); background: var(--suave); font-weight: 600; }
+.mf-raiz ul.alimentos { list-style: none; margin: 0; padding: 0; }
+.mf-raiz ul.alimentos li button { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 9px 6px; border: 0; border-top: 1px solid var(--borde); background: none; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.mf-raiz ul.alimentos li button[aria-pressed='true'] { box-shadow: inset 3px 0 0 var(--enlace); }
+.mf-raiz ul.alimentos .crece { flex: 1; min-width: 0; }
+.mf-raiz ul.alimentos b, .mf-raiz ul.alimentos .pct, .mf-raiz ul.alimentos small { white-space: nowrap; }
+.mf-raiz ul.alimentos .pct { min-width: 3.4em; text-align: right; }
+.mf-raiz ul.alimentos small { min-width: 4.8em; text-align: right; }
+.mf-raiz details summary { cursor: pointer; padding: 6px 0; }

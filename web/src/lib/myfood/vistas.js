@@ -23,7 +23,7 @@ let hoy = '';
 let vista = null;
 const SIN_DIAS = 'Las medias empiezan mañana, cuando termine el primer día.';
 
-export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, orden: ['kcal', -1], buscar: '', alimento: null });
+export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, nutriente: 'kcal', buscar: '', alimento: null });
 
 export function tituloPeriodo(periodo, t) {
   const [a, b] = C.rango(periodo, t);
@@ -221,53 +221,59 @@ function detalleDia(d) {
 }
 
 // ---- Alimentos ----------------------------------------------------------------------------
-const COLUMNAS = [['nombre', 'Alimento'], ['veces', 'Veces'], ['kcal', 'kcal'], ['proteinas', 'Proteínas'], ['hidratos', 'Hidratos'], ['azucares', 'Azúcares'],
-  ['fibra', 'Fibra'], ['grasas', 'Grasas'], ['saturadas', 'Saturadas'], ['sal', 'Sal']];
+export const EXPLICA_ANADIDOS = 'Incluye los azúcares de miel, siropes y zumos. Es una estimación por el tipo de alimento: la etiqueta solo da los azúcares totales.';
 
-function filasAlimentos(r) {
-  const grupos = new Map();
-  for (const a of r.apuntes) { if (!grupos.has(a.alimento.clave)) grupos.set(a.alimento.clave, []); grupos.get(a.alimento.clave).push(a); }
-  return [...grupos.entries()].map(([clave, l]) => {
-    const f = { clave, nombre: l.at(-1).alimento.nombre, veces: l.length, apuntes: l, faltan: {},
-      cantidad: l.reduce((s, a) => s + a.cantidad, 0), ml: l.every((a) => a.alimento.ml) };
-    for (const c of C.CAMPOS) {
-      const v = l.map((a) => a.n[c]).filter((x) => x !== null);
-      f[c] = v.length ? v.reduce((s, x) => s + x, 0) : null;
-      f.faltan[c] = v.length < l.length;
-    }
-    return f;
-  });
+export const cantidadDe = (campo, v) => (v === null ? '–' : campo === 'kcal' ? `${entero(v)} kcal` : `${gramos(v)} g`);
+const veces = (n) => (n === 1 ? '1 vez' : `${n} veces`);
+const medida = (l) => `${entero(l.reduce((s, a) => s + a.cantidad, 0))} ${l.every((a) => a.alimento.ml) ? 'ml' : 'g'}`;
+
+/** Los alimentos a los que les falta el dato en algún apunte, con cuánto se tomó de cada uno. */
+export function sinElDato(r, campo) {
+  const m = new Map();
+  for (const a of r.apuntes) if (a.n[campo] === null) m.set(a.alimento.clave, [...(m.get(a.alimento.clave) ?? []), a]);
+  return [...m.entries()].map(([clave, l]) => ({ clave, nombre: l.at(-1).alimento.nombre, apuntes: l }));
 }
 
-const celda = (f, c) => (f[c] === null ? '<span title="Sin dato">–</span>' : `${c === 'kcal' ? entero(f[c]) : `${gramos(f[c])} g`}${f.faltan[c] ? '<span title="Falta el dato en algún apunte: puede ser más">*</span>' : ''}`);
+export const botonesNutriente = (lista, elegido) => `<div class="chips" role="group" aria-label="Nutriente">${lista.map(([c, n]) =>
+  `<button data-nutriente="${c}" aria-pressed="${c === elegido}">${n}</button>`).join('')}</div>`;
 
 function alimentosPantalla(r) {
-  const [campo, sentido] = vista.orden;
-  const todas = filasAlimentos(r);
-  const filas = todas.sort((a, b) => (campo === 'nombre' ? a.clave.localeCompare(b.clave, 'es') : (a[campo] ?? -1) - (b[campo] ?? -1)) * sentido);
-  if (!filas.some((f) => f.clave === vista.alimento)) vista.alimento = filas[0]?.clave ?? null;
-  const tabla = tarjeta('tabla', `<input type="search" id="buscar" placeholder="Buscar alimento" aria-label="Buscar alimento" value="${esc(vista.buscar)}">
-    <div class="desplaza"><table class="alimentos"><thead><tr>${COLUMNAS.map(([c, n]) => `<th scope="col" aria-sort="${c === campo ? (sentido < 0 ? 'descending' : 'ascending') : 'none'}">
-      <button data-orden="${c}">${n}${c === campo ? (sentido < 0 ? ' ↓' : ' ↑') : ''}</button></th>`).join('')}</tr></thead>
-    <tbody>${filas.map((f) => `<tr data-clave="${esc(f.clave)}" class="${f.clave === vista.alimento ? 'elegido' : ''}">
-      <th scope="row"><button data-alimento="${esc(f.clave)}">${esc(f.nombre)}</button><small class="gris">${entero(f.cantidad)} ${f.ml ? 'ml' : 'g'}</small></th>
-      <td>${f.veces}</td>${COLUMNAS.slice(2).map(([c]) => `<td class="${c === campo ? 'orden' : ''}">${celda(f, c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    ${filas.length ? nota('– sin dato · * falta en algún apunte, puede ser más') : nota('No hay nada anotado en este periodo.')}`);
-  const f = filas.find((x) => x.clave === vista.alimento);
+  const campo = vista.nutriente;
+  const nombre = C.NUTRIENTES.find(([c]) => c === campo)[1];
+  const filas = r.aportaciones(campo);
+  const sin = sinElDato(r, campo);
+  const total = r.total(campo).valor;
+  if (![...filas, ...sin].some((f) => f.clave === vista.alimento)) vista.alimento = filas[0]?.clave ?? sin[0]?.clave ?? null;
+  const fila = (clave, texto, cifras) => `<li data-clave="${esc(clave)}"><button data-alimento="${esc(clave)}" aria-pressed="${clave === vista.alimento}">
+      <span class="crece">${esc(texto)}</span>${cifras}</button></li>`;
+  const lista = tarjeta('tabla', `<div class="fila entre"><h2>${nombre} del periodo</h2><b>${cantidadDe(campo, total)}</b></div>
+    ${r.enCurso && r.porDia.has(r.hoy) ? nota('Incluye hoy, en curso.') : ''}
+    ${campo === 'anadidos' ? `<details class="explica"><summary>Qué son los azúcares añadidos</summary><p class="nota">${EXPLICA_ANADIDOS}</p></details>` : ''}
+    <input type="search" id="buscar" placeholder="Buscar alimento" aria-label="Buscar alimento" value="${esc(vista.buscar)}">
+    <ul class="alimentos">${filas.map((f) => fila(f.clave, f.nombre, `<b>${cantidadDe(campo, f.valor)}</b><span class="pct">${f.pct} %</span><small class="gris">${veces(f.apuntes.length)}</small>`)).join('')}</ul>
+    ${filas.length ? '' : nota(r.apuntes.length ? `Ningún alimento aporta ${nombre.toLowerCase()} en este periodo.` : 'No hay nada anotado en este periodo.')}
+    ${sin.length ? `<details class="sin-dato"><summary>${sin.length === 1 ? '1 alimento sin este dato' : `${sin.length} alimentos sin este dato`}</summary>
+      <ul class="alimentos">${sin.map((f) => fila(f.clave, f.nombre, `<small class="gris">${medida(f.apuntes)} · ${veces(f.apuntes.length)}</small>`)).join('')}</ul></details>` : ''}`);
+  const apuntes = r.apuntes.filter((a) => a.alimento.clave === vista.alimento);
   let lado = '';
-  if (f) {
-    const dias = [...new Set(f.apuntes.map((a) => a.fecha))].sort().reverse();
-    lado = tarjeta('lado', `<h2 class="titulo">${esc(f.nombre)}</h2><p class="gris">${f.veces === 1 ? '1 vez' : `${f.veces} veces`}, ${entero(f.cantidad)} ${f.ml ? 'ml' : 'g'} en total</p>
+  if (apuntes.length) {
+    const dias = [...new Set(apuntes.map((a) => a.fecha))].sort().reverse();
+    lado = tarjeta('lado', `<h2 class="titulo">${esc(apuntes.at(-1).alimento.nombre)}</h2><p class="gris">${veces(apuntes.length)}, ${medida(apuntes)} en total</p>
+      <h2>Cuándo lo tomaste</h2>
+      <ul class="dias-lista">${dias.map((d) => {
+        const l = apuntes.filter((a) => a.fecha === d).sort((a, b) => a.comida - b.comida);
+        return `<li><a href="#diario" data-ir="${d}">${mayuscula(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }))}</a>
+          <span class="gris">${l.map((a) => `${C.COMIDAS[a.comida].toLowerCase()} (${entero(a.cantidad)} ${a.alimento.ml ? 'ml' : 'g'})`).join(', ')}</span></li>`;
+      }).join('')}</ul>
       <h2>Qué parte del periodo aporta</h2>
-      ${COLUMNAS.slice(2).map(([c, n]) => {
+      ${C.NUTRIENTES.map(([c, n]) => {
         const t = r.total(c).valor;
-        const pct = t > 0 && f[c] !== null ? Math.round((f[c] * 100) / t) : null;
-        return `<div class="aporte"><span>${c === 'kcal' ? 'Calorías' : n}</span>${relleno((pct ?? 0) / 100, 'suave')}<b>${pct === null ? '–' : `${pct} %`}</b></div>`;
-      }).join('')}
-      <h2>Días en que lo tomaste</h2>
-      <ul class="dias-lista">${dias.map((d) => `<li><a href="#diario" data-ir="${d}">${mayuscula(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }))}</a></li>`).join('')}</ul>`);
+        const v = apuntes.map((a) => a.n[c]).filter((x) => x !== null);
+        const pct = t > 0 && v.length ? Math.round((v.reduce((s, x) => s + x, 0) * 100) / t) : null;
+        return `<div class="aporte"><span>${n}</span>${relleno((pct ?? 0) / 100, 'suave')}<b>${pct === null ? '–' : `${pct} %`}</b></div>`;
+      }).join('')}`);
   }
-  return `<div class="tabla-y-lado">${tabla}${lado}</div>`;
+  return `${botonesNutriente(C.NUTRIENTES, campo)}<div class="tabla-y-lado">${lista}${lado}</div>`;
 }
 
 // ---- Análisis -----------------------------------------------------------------------------
@@ -393,15 +399,14 @@ export function pulsar(v, d, pestana) {
   if (d.periodo) v.periodo = d.periodo;
   else if (d.mover) v.ancla = C.moverHasta(pestana === 'diario' ? periodoDiario(v) : v.periodo, v.ancla, +d.mover, hoy);
   else if (d.dia) v.dia = d.dia;
-  else if (d.orden) v.orden = [d.orden, v.orden[0] === d.orden ? -v.orden[1] : d.orden === 'nombre' ? 1 : -1];
+  else if (d.nutriente) v.nutriente = d.nutriente;
   else if (d.alimento !== undefined) v.alimento = d.alimento;
-  else if (d.clave !== undefined) v.alimento = d.clave;
   else if (d.ir) { v.dia = d.ir; v.ancla = d.ir; return 'diario'; }
   else return null;
-  return d.orden ? `[data-orden="${d.orden}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
+  return d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
 }
 
 export function filtrar(raiz, buscar) {
   const t = buscar.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().trim();
-  raiz.querySelectorAll('.alimentos tbody tr').forEach((tr) => { tr.hidden = !tr.dataset.clave.includes(t); });
+  raiz.querySelectorAll('.alimentos li').forEach((li) => { li.hidden = !li.dataset.clave.includes(t); });
 }
