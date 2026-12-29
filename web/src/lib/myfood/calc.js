@@ -57,17 +57,98 @@ export function diaEnCurso(datos, ahora = new Date()) {
   return datos?.hoy > aqui ? datos.hoy : aqui;
 }
 
+// ---- valores imposibles o dudosos ---------------------------------------------------------
+const NOMBRE_CAMPO = { kcal: 'Calorías', grasas: 'Grasas', saturadas: 'Saturadas', hidratos: 'Hidratos', azucares: 'Azúcares', fibra: 'Fibra', proteinas: 'Proteínas', sal: 'Sal' };
+const MASA = ['grasas', 'hidratos', 'fibra', 'proteinas', 'sal'];
+const ALCOHOL = /\b(cerveza|vino|licor|ron|ginebra|vodka|whisky|sidra|cava|champan|vermut|vermouth|orujo|tinto|lager|ipa|sangria|brandy|tequila|anis)\b/;
+const POLIOLES = /sin azucar|\bchicle|caramelo|\blight\b|\bzero\b|edulcorante|polialcohol|eritritol|xilitol|maltitol|stevia/;
+const SOSA = /\b(leche|yogur|yoghourt|kefir|batido|bebida|zumo|nectar|refresco|agua|infusion|cafe|te)\b/;
+const SALADO = /queso|salsa|caldo|sopa|polvo|gazpacho|salmorejo|aceitun|vinagre|crema de|jamon/;
+const cifraCorta = (v) => String(+v.toFixed(Math.abs(v) < 1 ? 3 : 2)).replace('.', ',');
+const sinComa = (v, normal, tope) => [10, 100, 1000].map((d) => v / d).filter((x) => x <= tope)
+  .sort((a, b) => Math.abs(Math.log(a / normal)) - Math.abs(Math.log(b / normal)))[0] ?? null;
+
+/**
+ * Lo que no puede ser (`imposible`) o huele mal en unos valores por 100. `campo` es el que se señala y `campos`
+ * los que dejan de contar para decir que se supera un límite. Igual que `Revisar` en la app.
+ */
+export function revisar(n, nombre, grupo, porMl) {
+  const out = [];
+  const texto = String(nombre).normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
+  const hay = (c) => n[c] !== null && n[c] !== undefined;
+  const poner = (campo, campos, imposible, aviso, probable) => out.push({ campo, campos, imposible, texto: aviso, probable });
+  for (const c of CAMPOS) {
+    if (!hay(c)) continue;
+    const v = n[c];
+    const tope = c === 'kcal' ? 900 : 100;
+    if (v < 0) poner(c, [c], true, `${NOMBRE_CAMPO[c]}: no puede ser negativo.`, -v);
+    else if (v > tope) {
+      const kj = Math.round(v / 4.184);
+      poner(c, [c], true, c === 'kcal' ? 'Más de 900 kcal por 100 es imposible (¿son kJ?).' : `${NOMBRE_CAMPO[c]}: más de 100 g por cada 100 es imposible.`,
+        c === 'kcal' ? (kj <= tope ? kj : null) : sinComa(v, c === 'sal' ? 0.5 : 10, tope));
+    }
+  }
+  const dentro = (campo, tope, aviso) => {
+    // medio gramo de margen: las tablas redondean cada cifra por su lado
+    if (hay(campo) && hay(tope) && n[campo] > n[tope] + 0.5) poner(campo, [campo], true, aviso, n[campo] / 10 <= n[tope] + 0.5 ? n[campo] / 10 : null);
+  };
+  dentro('saturadas', 'grasas', 'Las saturadas superan a las grasas totales.');
+  dentro('azucares', 'hidratos', 'Los azúcares superan a los hidratos.');
+  const masa = MASA.reduce((t, c) => t + (n[c] ?? 0), 0);
+  if (masa > 105 && !out.some((p) => p.imposible && MASA.includes(p.campo))) {
+    const mayor = MASA.reduce((a, b) => ((n[b] ?? 0) > (n[a] ?? 0) ? b : a));
+    poner(mayor, MASA, true, `Grasas, hidratos, fibra, proteínas y sal suman ${cifraCorta(masa)} g por cada 100: es imposible.`, null);
+  }
+  if (['kcal', 'grasas', 'hidratos', 'proteinas'].every(hay) && n.kcal >= 0 && n.kcal <= 900) {
+    const esperado = 9 * n.grasas + 4 * n.hidratos + 4 * n.proteinas + 2 * (n.fibra ?? 0);
+    // el alcohol suma calorías que no salen de los macros; los polialcoholes, hidratos que casi no suman
+    const minimo = POLIOLES.test(texto) ? esperado - 4 * Math.max(0, n.hidratos - (n.azucares ?? 0)) : esperado;
+    const margen = Math.max(20, esperado * 0.25);
+    if ((n.kcal - esperado > margen && !ALCOHOL.test(texto)) || minimo - n.kcal > margen) {
+      poner('kcal', ['kcal'], false, `Las calorías no cuadran con los macros: salen unas ${Math.round(esperado)} kcal.`, Math.round(esperado));
+    }
+  }
+  const pocaSal = !SALADO.test(texto) && (grupo === 'FRU' || SOSA.test(texto) || (porMl && grupo !== 'ACE'));
+  if (hay('sal') && n.sal > 1 && n.sal <= 100 && pocaSal) {
+    const probable = sinComa(n.sal, 0.1, 1);
+    poner('sal', ['sal'], false, `${cifraCorta(n.sal)} g de sal por 100 es mucho para este alimento.${probable === null ? '' : ` ¿Querías decir ${cifraCorta(probable)} g?`}`, probable);
+  }
+  return out;
+}
+
+/** Los campos que no sirven para decir que se supera un límite; con `aceptado` ya di por bueno lo dudoso. */
+export const dudosos = (problemas, aceptado) => new Set(problemas.filter((p) => p.imposible || !aceptado).flatMap((p) => p.campos));
+
+/**
+ * Los campos en que lo anotado de un alimento está mal y su ficha ya no. [apuntes] son los de `preparar`.
+ * Igual que `Revisar.anotadoMal` en la app.
+ */
+export function anotadoMal(ficha, propios, apuntes) {
+  const enFicha = new Set(propios.flatMap((p) => p.campos));
+  return CAMPOS.filter((c, i) => !enFicha.has(c) && ficha.n[i] !== null && apuntes.some((a) => a.revisar?.has(c)
+    && (a.n[c] === null || Math.abs((a.n[c] * 100) / a.cantidad - ficha.n[i]) > 0.01)));
+}
+
+/** El valor de un apunte para juzgar un límite: si está por revisar, no se sabe. */
+const fiable = (campo, valor = (a) => a.n[campo]) => (a) => (a.revisar?.has(campo) ? null : valor(a));
+const porRevisar = (r, campo) => nombresDe(r.apuntes.filter((a) => a.revisar?.has(campo)));
+const avisoRevisar = (nombres) => (nombres.length ? [`Dato por revisar en ${nombres.join(', ')}: no cuenta para este límite.`] : []);
+
 // ---- datos --------------------------------------------------------------------------------
 export function preparar(crudo) {
   // los envíos de antes de 1.18 no traen grupo, procesado ni omega 3: se quedan sin clasificar, nunca en cero
-  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha], indice) => ({
-    indice, nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
+  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha, aceptado], indice) => ({
+    indice, aceptado: !!aceptado, nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
   }));
   const apuntes = crudo.apuntes.map((a) => ({
     fecha: a[0], comida: a[1], alimento: alimentos[a[2]], cantidad: a[3],
     n: Object.fromEntries(CAMPOS.map((c, i) => [c, a[4 + i]])),
   }));
-  for (const a of apuntes) a.n.anadidos = anadidos(a.alimento.clase, a.n.azucares);
+  for (const a of apuntes) {
+    a.n.anadidos = anadidos(a.alimento.clase, a.n.azucares);
+    const por100 = Object.fromEntries(CAMPOS.map((c) => [c, a.n[c] === null || !a.cantidad ? null : Math.round((a.n[c] * 1e5) / a.cantidad) / 1000]));
+    a.revisar = dudosos(revisar(por100, a.alimento.nombre, a.alimento.grupo, a.alimento.ml), a.alimento.aceptado);
+  }
   return { ...crudo, apuntes };
 }
 
@@ -235,8 +316,8 @@ function vigilar(r, kcalPorGramo, propio, valor) {
   };
 }
 
-export const saturadas = (r) => vigilar(r, 9, (m) => m.saturadas, (a) => a.n.saturadas);
-export const libres = (r) => vigilar(r, 4, () => null, (a) => (a.alimento.clase === LIBRE ? a.n.azucares : 0));
+export const saturadas = (r) => vigilar(r, 9, (m) => m.saturadas, fiable('saturadas'));
+export const libres = (r) => vigilar(r, 4, () => null, fiable('azucares', (a) => (a.alimento.clase === LIBRE ? a.n.azucares : 0)));
 export const porClase = (r) =>
   [PROPIO, LIBRE, SIN].map((c) => (r.dias === 0 ? 0 : suma(r.apuntes.filter((a) => a.alimento.clase === c), (a) => a.n.azucares ?? 0) / r.dias));
 
@@ -495,34 +576,38 @@ function medir(apuntes, valor, formato) {
 const porDias = (r, valor, limiteDe) => [...r.porDia.keys()].sort().map((d) => ({ fecha: d, valor: suma(r.porDia.get(d), (a) => valor(a) ?? 0), limite: limiteDe(d) }));
 
 /** Un nutriente que se limita. [exigir] pide datos suficientes para compararlo. */
-function limitar(r, id, nombre, valor, limiteDe, exigir) {
-  const m = medir(r.apuntes, valor, g);
+function limitar(r, id, nombre, valorDe, limiteDe, exigir, campo = id) {
+  const dudas = porRevisar(r, campo);
+  const valor = fiable(campo, valorDe);
+  const m = medir(r.apuntes.filter((a) => !a.revisar?.has(campo)), valor, g);
   const limite = suma([...r.porDia.keys()], limiteDe);
-  const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, limiteDe), avisos: [], fraccion: null };
-  if (!m.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene este dato.', cuentaDias(r)] };
+  const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, limiteDe), avisos: avisoRevisar(dudas), fraccion: null };
+  if (!m.hay) return { ...base, estado: 'sin', lineas: [dudas.length ? 'Dato por revisar.' : 'Ningún alimento tiene este dato.', cuentaDias(r)] };
   if (exigir && !m.suficiente) return { ...base, estado: 'sin', lineas: ['Datos insuficientes para compararlo con el límite.', `Registrado: ${g(m.total)}.`, cuentaDias(r)] };
   const encima = m.total > limite;
   const comparado = encima ? `${g(m.total - limite)} por encima de tu límite de ${g(limite)}` : `Te quedan ${g(limite - m.total)} de tu límite de ${g(limite)}`;
   return {
     ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? m.total / limite : null,
-    lineas: [`${g(m.total)} en total`, comparado, cuentaDias(r)], avisos: m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : [],
+    lineas: [`${g(m.total)} en total`, comparado, cuentaDias(r)], avisos: [...(m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : []), ...avisoRevisar(dudas)],
   };
 }
 
 function azucares(r, limiteDe) {
-  const valor = (a) => a.n.anadidos;
-  const todos = medir(r.apuntes, (a) => a.n.azucares, g);
-  const anad = medir(r.apuntes, valor, g);
+  const dudas = porRevisar(r, 'azucares');
+  const valor = fiable('azucares', (a) => a.n.anadidos);
+  const fiables = r.apuntes.filter((a) => !a.revisar?.has('azucares'));
+  const todos = medir(fiables, (a) => a.n.azucares, g);
+  const anad = medir(fiables, valor, g);
   const limite = suma([...r.porDia.keys()], limiteDe);
-  const base = { id: 'azucares', nombre: 'Azúcares', principales: anad.principales, sinDato: todos.sinDato, porDia: porDias(r, valor, limiteDe), avisos: [], fraccion: null };
+  const base = { id: 'azucares', nombre: 'Azúcares', principales: anad.principales, sinDato: todos.sinDato, porDia: porDias(r, valor, limiteDe), avisos: avisoRevisar(dudas), fraccion: null };
   if (!todos.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene el dato de azúcares.', cuentaDias(r)] };
-  const propios = suma(r.apuntes.filter((a) => a.alimento.clase === PROPIO), (a) => a.n.azucares ?? 0);
+  const propios = suma(fiables.filter((a) => a.alimento.clase === PROPIO), (a) => a.n.azucares ?? 0);
   const dudosos = todos.total - propios - anad.total;
   const encima = anad.total > limite;
   const comparado = encima ? `${g(anad.total - limite)} por encima de tu límite de ${g(limite)}` : `te quedan ${g(limite - anad.total)} de tu límite de ${g(limite)}`;
   const lineas = [`${g(todos.total)} en total`, `${g(propios)} de fruta, leche y otros alimentos: sin límite`,
     ...(dudosos >= 0.5 ? [`${g(dudosos)} sin clasificar: no se sabe si son añadidos`] : []), `${g(anad.total)} añadidos: ${comparado}`, cuentaDias(r)];
-  return { ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? anad.total / limite : null, lineas, avisos: todos.sinDato.length ? [sinDatoTexto(todos.sinDato.length)] : [] };
+  return { ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? anad.total / limite : null, lineas, avisos: [...(todos.sinDato.length ? [sinDatoTexto(todos.sinDato.length)] : []), ...avisoRevisar(dudas)] };
 }
 
 /** Un nutriente que se asegura. Los totales de omega 3 son «al menos», porque faltan datos. */

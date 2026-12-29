@@ -48,7 +48,12 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
   const poner = (k) => (e) => setX({ ...x, [k]: e.target.value })
   const { cambios, mal } = cambiosDe(ficha, x)
   const unidad = x.porMl ? 'ml' : 'g'
-  const listo = Object.keys(cambios).length > 0 && !mal.length && x.nombre.trim() && !guardando
+  // cómo quedaría la ficha, con las mismas reglas que la app
+  const queda = Object.fromEntries(C.CAMPOS.map((k) => [k, numero(x[k]) ?? null]))
+  const problemas = C.revisar(queda, x.nombre, x.grupo || null, x.porMl)
+  const imposibles = problemas.filter((p) => p.imposible)
+  const tocaValores = C.CAMPOS.some((k) => k in cambios)
+  const listo = Object.keys(cambios).length > 0 && !mal.length && x.nombre.trim() && !guardando && !(tocaValores && imposibles.length)
 
   const guardar = async (e) => {
     e.preventDefault()
@@ -65,7 +70,7 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
     }
   }
   const campo = (k, etiqueta, extra = {}) => (
-    <label key={k}>{etiqueta}<input value={x[k]} onChange={poner(k)} aria-invalid={mal.includes(k) || undefined} {...extra} /></label>
+    <label key={k}>{etiqueta}<input value={x[k]} onChange={poner(k)} aria-invalid={mal.includes(k) || problemas.some((p) => p.campo === k) || undefined} {...extra} /></label>
   )
 
   return (
@@ -96,6 +101,20 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
           </select>
         </label>
         {mal.length > 0 && <p className="aviso-caja" role="alert">Escribe solo números, con coma o punto: {mal.map((k) => NOMBRES[k]).join(', ')}.</p>}
+        {problemas.length > 0 && (
+          <ul className="aviso-caja mf-problemas" role="alert">
+            {problemas.map((p) => (
+              <li key={p.texto}>
+                {p.texto}
+                {p.probable !== null && (
+                  <button type="button" className="mf-enlace" onClick={() => setX({ ...x, [p.campo]: escrito(p.probable) })}>
+                    Poner {escrito(p.probable)} en {NOMBRES[p.campo]}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {ficha.apuntes > 0 && (
           <label className="mf-casilla">
             <input type="checkbox" checked={anotado} onChange={(e) => setAnotado(e.target.checked)} />

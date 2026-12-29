@@ -238,6 +238,20 @@ const fichasDe = (apuntes) => (datos.editable ? (datos.fichas ?? []).filter((f) 
 const botonesEditar = (fichas) => fichas.map((f) => `<button class="mf-boton" data-editar="${esc(f.ref)}">Editar${fichas.length > 1 ? ` «${esc(f.nombre)}»` : ''}</button>${
   datos.pendientes?.has(f.ref) ? '<span class="mf-pendiente">Pendiente de llegar al móvil</span>' : ''}`).join(' ');
 
+/** Los de mi lista con un valor imposible o dudoso que no he dado por bueno. */
+const fichasPorRevisar = () => (datos.fichas ?? []).map((f) => {
+  const problemas = C.revisar(Object.fromEntries(C.CAMPOS.map((c, i) => [c, f.n[i]])), f.nombre, f.grupo, f.porMl).filter((p) => p.imposible || !f.ok);
+  return { f, problemas, mal: C.anotadoMal(f, problemas, datos.apuntes.filter((a) => f.en.includes(a.alimento.indice))) };
+}).filter((x) => x.problemas.length || x.mal.length);
+const dichoMal = (f, mal) => (mal.length ? [`Lo anotado tiene un valor raro; la ficha dice ${mal.map((c) => `${c} ${decimal(f.n[C.CAMPOS.indexOf(c)], 2)}`).join(', ')} por 100.`] : []);
+function avisoPorRevisar() {
+  const l = fichasPorRevisar();
+  if (!l.length) return '';
+  return `<details class="por-revisar"><summary>${l.length === 1 ? '1 alimento por revisar' : `${l.length} alimentos por revisar`}</summary>
+    <ul>${l.map(({ f, problemas, mal }) => `<li><span><b>${esc(f.nombre)}</b><br>${[...problemas.map((p) => p.texto), ...dichoMal(f, mal)].map(esc).join('<br>')}</span><span>${
+    datos.editable ? `${mal.length && !datos.pendientes?.has(f.ref) ? `<button class="mf-boton" data-anotado="${esc(f.ref)}" data-campos="${mal.join(' ')}">Corregir lo anotado</button> ` : ''}${botonesEditar([f]).replace(/ «[^»]*»/, '')}` : '<small class="gris">Corrígelo en el móvil</small>'}</span></li>`).join('')}</ul></details>`;
+}
+
 /** Los alimentos a los que les falta el dato en algún apunte, con cuánto se tomó de cada uno. */
 export function sinElDato(r, campo) {
   const m = new Map();
@@ -300,7 +314,7 @@ function alimentosPantalla(r) {
         return `<div class="aporte"><span>${n}</span>${relleno((pct ?? 0) / 100, 'suave')}<b>${pct === null ? '–' : `${pct} %`}</b></div>`;
       }).join('')}`);
   }
-  return `${botonesNutriente(C.NUTRIENTES, campo)}<div class="tabla-y-lado">${lista}${lado}</div>`;
+  return `${avisoPorRevisar()}${botonesNutriente(C.NUTRIENTES, campo)}<div class="tabla-y-lado">${lista}${lado}</div>`;
 }
 
 // ---- Análisis -----------------------------------------------------------------------------

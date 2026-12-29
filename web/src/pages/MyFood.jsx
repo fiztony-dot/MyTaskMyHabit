@@ -4,7 +4,7 @@ import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import CabeceraModulo from '../components/layout/CabeceraModulo'
 import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
-import { getCorrecciones, getDatos, mensajeDe } from '../api/myfood'
+import { corregir, getCorrecciones, getDatos, mensajeDe } from '../api/myfood'
 import { Editar, Pendientes } from '../components/myfood/Correcciones'
 import Informes from '../components/myfood/Informes'
 import * as C from '../lib/myfood/calc.js'
@@ -112,7 +112,12 @@ function Seccion() {
     if (!b) return
     if (b.tagName === 'A') e.preventDefault()
     // lo propio del Resumen: una semana o un mes abren su periodo; un alimento o una desviación, su pestaña
-    const { abre, t, verAlimento, ver, editar } = b.dataset
+    const { abre, t, verAlimento, ver, editar, anotado, campos } = b.dataset
+    if (anotado) {
+      const ficha = datos.fichas.find((f) => f.ref === anotado)
+      const cambios = Object.fromEntries(campos.split(' ').map((c) => [c, ficha.n[C.CAMPOS.indexOf(c)]]))
+      return corregir({ ficha: anotado, cambios, apuntes: true }).then(corregido, (err) => window.alert(mensajeDe(err)))
+    }
     if (editar) return setEditando(editar)
     if (abre) { Object.assign(vista.current, { periodo: abre, ancla: t }); return repintar() }
     if (verAlimento !== undefined) { Object.assign(vista.current, { alimento: verAlimento, buscar: '' }); return ir('alimentos') }
