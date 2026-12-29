@@ -23,9 +23,10 @@ const Habitos = diferido(() => import('./pages/Habitos'))
 const Ejercicio = diferido(() => import('./pages/Ejercicio'))
 const MyFood = diferido(() => import('./pages/MyFood'))
 const Inicio = diferido(() => import('./pages/Inicio'))
+const MyMoments = diferido(() => import('./pages/MyMoments'))
 
 // La página de cada módulo del registro
-const PAGINAS = { inicio: Inicio, tareas: Tareas, viajes: MyTravel, habitos: Habitos, ejercicio: Ejercicio, myfood: MyFood }
+const PAGINAS = { inicio: Inicio, tareas: Tareas, viajes: MyTravel, habitos: Habitos, ejercicio: Ejercicio, myfood: MyFood, moments: MyMoments }
 
 // key: sin ella React reutiliza el aislamiento (y su fallo) al cambiar de módulo
 const enModulo = (clave, Pagina) => (

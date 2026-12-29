@@ -1,3 +1,4 @@
+import { CLAVE_SESION } from '../moments/clave'
 import { createContext, useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { login as apiLogin, getMe } from '../api/auth'
@@ -19,6 +20,7 @@ export function AuthProvider({ children }) {
     desuscribirAlLogout().catch(() => {})  // fire-and-forget: nunca bloquea el logout
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
+    localStorage.removeItem(CLAVE_SESION)  // la sesión de MyMoments cae con la de la PWA
     setToken(null)
     setUser(null)
     navigate('/login', { replace: true })

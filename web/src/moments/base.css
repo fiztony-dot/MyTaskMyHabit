@@ -1,0 +1,1337 @@
+/* Traído de la web de OurMoments (styles/app.css): colgado de .mm-raiz y con tokens. Lo propio, en moments.css */
+/* ---------- Layout genérico ---------- */
+
+.mm-raiz .page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+
+.mm-raiz .page-centered {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.mm-raiz .card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 32px 28px;
+  width: 100%;
+}
+
+.mm-raiz .supertitle {
+  font-family: var(--font-display);
+  color: var(--rd-acento-texto);
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+
+.mm-raiz .page-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--color-text);
+}
+
+.mm-raiz .muted-message {
+  color: var(--color-muted);
+  text-align: center;
+  padding: 48px 20px;
+}
+
+/* ---------- Botones ---------- */
+
+.mm-raiz .btn-primary {
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--color-accent);
+  color: var(--rd-sobre-acento);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.mm-raiz .btn-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mm-raiz .btn-secondary {
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
+}
+
+.mm-raiz .btn-text {
+  margin-top: 20px;
+  background: none;
+  border: none;
+  color: var(--color-muted);
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+.mm-raiz .btn-icon {
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.mm-raiz .btn-icon:disabled {
+  opacity: 0.5;
+}
+
+.mm-raiz .btn-icon-active {
+  color: var(--rd-acento-texto);
+  border-color: var(--color-accent);
+}
+
+/* ---------- Login ---------- */
+
+.mm-raiz .login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.mm-raiz .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.mm-raiz .field input {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.mm-raiz .field input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.mm-raiz .login-error {
+  color: var(--color-error);
+  font-size: 13px;
+  margin: 0;
+}
+
+/* ---------- Colecciones ---------- */
+
+.mm-raiz .collection-list {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mm-raiz .collection-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.mm-raiz .collection-name {
+  display: block;
+  font-size: 15px;
+}
+
+.mm-raiz .collection-role {
+  display: block;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.mm-raiz .check {
+  color: var(--rd-acento-texto);
+  font-size: 18px;
+}
+
+.mm-raiz .spinner-small {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Header ---------- */
+
+.mm-raiz .collection-badge {
+  color: var(--color-muted);
+  font-size: 12px;
+  margin: 0 0 2px;
+}
+
+.mm-raiz .header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- Años ---------- */
+
+.mm-raiz .year-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 20px 12px;
+}
+
+.mm-raiz .year-chip {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.mm-raiz .year-chip-selected {
+  color: var(--rd-acento-texto);
+  border-color: var(--color-accent);
+}
+
+/* ---------- Galería ---------- */
+
+.mm-raiz .date-group {
+  padding: 0 20px;
+  margin-bottom: 20px;
+}
+
+.mm-raiz .date-heading {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0 0 8px;
+}
+
+/* Mejora: cabecera de país pulsable (Sitios) para expandir/contraer su grupo. Fila con el
+   nombre a la izquierda y un chevron a la derecha, igual patrón visual que date-heading pero
+   como <button> en vez de <h2> a secas. */
+.mm-raiz .country-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0 0 8px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.mm-raiz .country-heading-chevron {
+  display: inline-flex;
+  color: var(--color-muted);
+  transition: transform 0.25s ease;
+  flex-shrink: 0;
+}
+
+.mm-raiz .country-heading-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+/* Contenido colapsable de un país — grid-template-rows 0fr/1fr es el truco estándar para
+   animar una altura desconocida de antemano con CSS puro (max-height necesitaría un valor
+   fijo, y "auto" no es animable). overflow: hidden en el propio contenedor recorta el
+   contenido mientras la fila crece/decrece; el grid interior de una sola celda evita que el
+   contenido reflownee de forma rara a medias de la animación. */
+.mm-raiz .country-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows 0.25s ease;
+}
+
+.mm-raiz .country-body.expanded {
+  grid-template-rows: 1fr;
+}
+
+.mm-raiz .country-body > div {
+  min-height: 0;
+}
+
+.mm-raiz .photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 3px;
+}
+
+.mm-raiz .photo-tile {
+  position: relative;
+  aspect-ratio: 1;
+  border: none;
+  padding: 0;
+  background: var(--color-surface);
+  overflow: hidden;
+  border-radius: 4px;
+  /* Un botón dentro de una cuadrícula, sin esto, deja que Safari en iOS dude entre "es un
+     scroll vertical" o "es el principio de un gesto de zoom/pan libre" durante el primer
+     instante del toque — esa duda se percibe como un pequeño desplazamiento lateral antes
+     de asentarse en el scroll recto. pan-y le dice explícitamente que solo hay scroll
+     vertical que considerar. */
+  touch-action: pan-y;
+}
+
+.mm-raiz .photo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mm-raiz .photo-tile-video,
+.mm-raiz .photo-tile-star {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--color-brillo);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-sombra) 80%, transparent);
+  font-size: 13px;
+}
+
+.mm-raiz .photo-tile-star {
+  color: var(--rd-acento-texto);
+}
+
+/* Corrección: lugar bajo la miniatura, solo cuando el llamante pasa showPlace (por ahora
+   solo PersonaDetailPage.jsx) y la foto ya trae placeName del backend — sin geocodificar
+   nada en el cliente, a diferencia de Android (que sí re-geocodifica con el Geocoder del
+   dispositivo). */
+.mm-raiz .photo-tile-place {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  color: var(--color-brillo);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-sombra) 80%, transparent);
+  font-size: 10px;
+  background: color-mix(in srgb, var(--color-sombra) 55%, transparent);
+  padding: 3px 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Corrección: botón expandir/contraer todos los países en Sitios. */
+.mm-raiz .sitios-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 20px 12px;
+}
+
+.mm-raiz .persona-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px 12px;
+}
+
+.mm-raiz .persona-toolbar-count {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.mm-raiz .persona-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mm-raiz .load-more {
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* ---------- Visor ---------- */
+
+.mm-raiz .viewer {
+  position: fixed;
+  inset: 0;
+  background: var(--color-sombra);
+  z-index: 50;
+}
+
+.mm-raiz .viewer-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  color: var(--color-text);
+  font-size: 13px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-sombra) 70%, transparent), transparent);
+  z-index: 2;
+  transition: opacity 0.3s ease;
+}
+
+.mm-raiz .viewer-date {
+  flex: 1;
+}
+
+.mm-raiz .viewer-counter {
+  color: var(--color-muted);
+}
+
+.mm-raiz .viewer-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mm-raiz .viewer-media {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* En modo fullscreen real del navegador (doble-clic), la imagen llena toda la pantalla */
+.mm-raiz .viewer:fullscreen .viewer-media,
+.mm-raiz .viewer:-webkit-full-screen .viewer-media {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+
+.mm-raiz .viewer-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mm-raiz .viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: color-mix(in srgb, var(--color-sombra) 40%, transparent);
+  border: none;
+  color: var(--color-brillo);
+  font-size: 28px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.mm-raiz .viewer-nav-prev {
+  left: 12px;
+}
+
+.mm-raiz .viewer-nav-next {
+  right: 12px;
+}
+
+.mm-raiz .viewer-toast {
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--color-sombra) 85%, transparent);
+  color: var(--color-text);
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  max-width: 80vw;
+  text-align: center;
+}
+
+.mm-raiz .viewer-toolbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, color-mix(in srgb, var(--color-sombra) 70%, transparent), transparent);
+  z-index: 2;
+  transition: opacity 0.3s ease;
+}
+
+/* ---------- Nav bar inferior ---------- */
+
+/* ---------- Álbumes ---------- */
+
+.mm-raiz .album-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 0 20px;
+}
+
+.mm-raiz .album-card {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  background: var(--color-surface);
+  touch-action: pan-y;
+}
+
+.mm-raiz .album-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mm-raiz .album-card-placeholder {
+  width: 100%;
+  height: 100%;
+  background: var(--color-surface);
+}
+
+.mm-raiz .album-card-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 10px;
+  text-align: left;
+  background: linear-gradient(to top, color-mix(in srgb, var(--color-sombra) 92%, transparent), transparent 55%);
+}
+
+.mm-raiz .album-card-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.mm-raiz .album-card-meta {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .album-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ---------- Búsqueda ---------- */
+
+.mm-raiz .search-form {
+  display: flex;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+
+.mm-raiz .search-form input {
+  flex: 1;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.mm-raiz .search-form input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+/* ---------- Slideshow de destacadas (bienvenida) ---------- */
+
+.mm-raiz .welcome-slideshow {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--color-sombra);
+  overflow: hidden;
+}
+
+.mm-raiz .welcome-slideshow-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: welcomeFade 3.8s ease-in-out;
+}
+
+@keyframes welcomeFade {
+  0% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.mm-raiz .welcome-slideshow-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-sombra) 60%, transparent) 0%, transparent 30%, color-mix(in srgb, var(--color-sombra) 75%, transparent) 100%);
+}
+
+.mm-raiz .welcome-slideshow-content {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.mm-raiz .welcome-slideshow-content .supertitle {
+  color: var(--rd-acento-texto);
+}
+
+.mm-raiz .welcome-slideshow-content .page-title {
+  color: var(--color-text);
+}
+
+.mm-raiz .welcome-slideshow-skip {
+  position: absolute;
+  right: 20px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .photo-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 4px;
+  }
+}
+
+/* ---------- Tal día como hoy (Iteración W3) ---------- */
+
+.mm-raiz .memories-section {
+  margin-bottom: 24px;
+}
+
+.mm-raiz .memories-scroll {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 0 20px 4px;
+}
+
+.mm-raiz .memory-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 150px;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  background: var(--color-surface);
+  /* Tira horizontal — al contrario que .photo-tile/.album-card, aquí el gesto válido es
+     pan-x, no pan-y. */
+  touch-action: pan-x;
+}
+
+.mm-raiz .memory-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mm-raiz .memory-card-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 10px;
+  text-align: left;
+  background: linear-gradient(to top, color-mix(in srgb, var(--color-sombra) 92%, transparent), transparent 55%);
+}
+
+.mm-raiz .memory-card-label {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.mm-raiz .memory-card-meta {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* ---------- Mapa (Iteración W4) ---------- */
+
+.mm-raiz .map-page {
+  /* position: fixed con insets explícitos, igual que .viewer — un alto basado en
+     porcentaje/dvh a través de .app-shell (que solo tiene min-height, no un alto fijo del
+     que heredar) puede resolver a 0 según el motor de layout, y Leaflet necesita un
+     contenedor con tamaño real ya en el primer render o lanza un TypeError interno al
+     intentar proyectar coordenadas sobre una vista sin centro. bottom: 64px reserva el
+     mismo hueco que el nav-bar inferior ya usa en .app-shell. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 64px;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  padding-bottom: 0;
+}
+
+.mm-raiz .map-container {
+  flex: 1;
+  min-height: 0;
+}
+
+.mm-raiz .map-marker-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  border: 2px solid var(--rd-sobre-acento);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 50%, transparent);
+}
+
+.mm-raiz .marker-cluster-small,
+.mm-raiz .marker-cluster-medium,
+.mm-raiz .marker-cluster-large {
+  background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+.mm-raiz .marker-cluster-small div,
+.mm-raiz .marker-cluster-medium div,
+.mm-raiz .marker-cluster-large div {
+  background-color: var(--color-accent);
+  color: var(--rd-sobre-acento);
+  font-weight: 600;
+}
+
+/* ---------- Notificaciones (Iteración W4) ---------- */
+
+/* ---------- Personas (Iteración W5) ---------- */
+
+.mm-raiz .section-heading {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--color-text);
+  margin: 4px 0 12px;
+  padding: 0 20px;
+}
+
+.mm-raiz .pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 20px;
+  margin-bottom: 24px;
+}
+
+.mm-raiz .pending-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+/* Corrección: la tarjeta de grupo pendiente pasa de fila-con-formulario-inline a un simple
+   botón que abre la pantalla de revisión (PersonGroupReviewPage) — normaliza el <button>
+   nativo para que se vea igual que el <div> que sustituye. */
+.mm-raiz .pending-card-clickable {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mm-raiz .pending-title {
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.mm-raiz .pending-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--color-background);
+  /* Fix: en Chrome Android, un elemento con background-image + border-radius a veces
+     queda con la mitad sin pintar hasta un repintado forzado (bug de composición GPU real,
+     reportado en la cuadrícula de Personas — en escritorio los mismos datos se veían bien).
+     Forzar su propia capa de composición evita el problema. */
+  transform: translateZ(0);
+}
+
+.mm-raiz .pending-thumb-placeholder {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+}
+
+.mm-raiz .pending-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mm-raiz .pending-count {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* ---------- Revisión de grupo pendiente (corrección) ---------- */
+
+.mm-raiz .review-hint {
+  padding: 0 20px 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.mm-raiz .photo-tile-select {
+  cursor: pointer;
+}
+
+.mm-raiz .photo-tile-select.deselected img {
+  opacity: 0.35;
+}
+
+.mm-raiz .photo-tile-checkmark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--color-sombra) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brillo) 80%, transparent);
+  color: var(--color-brillo);
+}
+
+.mm-raiz .photo-tile-checkmark.checked {
+  background: var(--color-accent);
+  color: var(--rd-sobre-acento);
+  border-color: var(--color-accent);
+}
+
+/* Iteración W6: icono "Usar como portada" en la galería de una persona — esquina opuesta a
+   la estrella de destacada para no solaparse, mismo tamaño que el checkmark de selección. */
+.mm-raiz .photo-tile-cover-btn {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--color-sombra) 45%, transparent);
+  cursor: pointer;
+}
+
+.mm-raiz .review-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border);
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+}
+
+.mm-raiz .review-name-input {
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.mm-raiz .review-name-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.mm-raiz .review-actions-row {
+  display: flex;
+  gap: 10px;
+}
+
+.mm-raiz .review-actions-row .btn-secondary,
+.mm-raiz .review-actions-row .btn-primary {
+  flex: 1;
+  width: auto;
+}
+
+.mm-raiz .person-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  /* Fix: mismo bug de composición GPU en Chrome Android que .pending-thumb — ver comentario
+     ahí. Aquí es el elemento con overflow: hidden (.person-card-avatar) el que recorta la
+     forma, pero es este el que pinta el background-image y necesita su propia capa. */
+  transform: translateZ(0);
+}
+
+.mm-raiz .person-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--color-background);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  font-size: 28px;
+}
+
+.mm-raiz .person-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.mm-raiz .person-card-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.mm-raiz .person-card-name {
+  font-size: 13px;
+  color: var(--color-text);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+}
+
+.mm-raiz .person-card-meta {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.mm-raiz .people-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 0 20px;
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .people-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+/* ---------- Fotos sin catalogar / huérfanas (corrección) ---------- */
+
+.mm-raiz .orphans-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 40px);
+  margin: 0 20px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mm-raiz .orphans-entry-count {
+  color: var(--rd-acento-texto);
+}
+
+.mm-raiz .orphan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 20px;
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .orphan-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.mm-raiz .orphan-tile {
+  position: relative;
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.mm-raiz .orphan-tile:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mm-raiz .orphan-tile-image {
+  width: 100%;
+  height: 100%;
+}
+
+.mm-raiz .orphan-tile-busy {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-sombra) 40%, transparent);
+}
+
+.mm-raiz .orphan-action-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--color-sombra) 55%, transparent);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .orphan-action-backdrop {
+    align-items: center;
+  }
+}
+
+.mm-raiz .orphan-action-sheet {
+  width: 100%;
+  max-width: 420px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px 16px 0 0;
+  padding: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .orphan-action-sheet {
+    border-radius: 16px;
+  }
+}
+
+.mm-raiz .orphan-action-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--color-text);
+  margin: 0 0 14px;
+}
+
+.mm-raiz .orphan-action-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.mm-raiz .orphan-action-person {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  padding: 12px 4px;
+  cursor: pointer;
+}
+
+.mm-raiz .orphan-action-person:last-child {
+  border-bottom: none;
+}
+
+.mm-raiz .orphan-action-person:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mm-raiz .orphan-action-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.mm-raiz .orphan-action-buttons .btn-secondary {
+  flex: 1;
+  width: auto;
+}
+
+.mm-raiz .orphan-discard-btn {
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
+/* ---------- PersonAssignDialog ---------- */
+.mm-raiz .person-assign-sheet {
+  width: 100%;
+  max-width: 420px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px 16px 0 0;
+  padding: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .mm-raiz .person-assign-sheet {
+    border-radius: 16px;
+  }
+}
+
+.mm-raiz .person-assign-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--color-text);
+  margin: 0 0 12px;
+}
+
+.mm-raiz .person-assign-list {
+  flex: 1;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.mm-raiz .person-assign-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 8px;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.mm-raiz .person-assign-item:hover {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+.mm-raiz .person-assign-orphan {
+  color: var(--color-text-secondary);
+}
+
+.mm-raiz .person-assign-name {
+  flex: 1;
+}
+
+.mm-raiz .person-assign-count {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-left: 12px;
+}
+
+.mm-raiz .person-assign-footer {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.mm-raiz .person-assign-new-btn {
+  border: none;
+  background: none;
+  color: var(--rd-acento-texto);
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.mm-raiz .person-assign-create {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mm-raiz .person-assign-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.mm-raiz .person-assign-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.mm-raiz .person-assign-cancel {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.mm-raiz .person-assign-cancel:hover {
+  color: var(--color-text);
+}
+
+.mm-raiz .person-assign-current {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--rd-acento-texto);
+  margin: 0 0 10px;
+}
+
+.mm-raiz .person-assign-current strong {
+  font-weight: 600;
+}
+
+.mm-raiz .person-assign-current-item {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-left: 3px solid var(--color-accent);
+}
+
+.mm-raiz .person-assign-hint {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin: 0 0 10px;
+}
+
+.mm-raiz .person-assign-checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.mm-raiz .person-assign-checkbox-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.mm-raiz .person-assign-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* ---------- Gallery/Album Toolbar (Slideshow) ---------- */
+.mm-raiz .gallery-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 20px 8px;
+}

@@ -1,0 +1,57 @@
+/* MyMoments en el escritorio. Va detrás de base.css (lo de la web) y lo ajusta. Solo tokens. */
+.app-layout:has(.mm-raiz) .app-panel { min-width: 0; }
+.mm-raiz {
+  --color-background: var(--rd-papel); --color-bg: var(--rd-papel); --color-surface: var(--rd-superficie);
+  --color-border: var(--rd-linea); --color-text: var(--rd-tinta); --color-muted: var(--rd-apagado);
+  --color-text-secondary: var(--rd-apagado); --color-accent: var(--rd-acento); --color-error: var(--rd-baja);
+  --font-display: var(--rd-serif); --font-ui: var(--rd-sans); --font-body: var(--rd-sans);
+  position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow-y: auto;
+  background: var(--rd-papel); color: var(--rd-tinta); font: 400 14px/1.45 var(--rd-sans);
+}
+.mm-raiz img, .mm-raiz video { max-width: 100%; display: block; }
+.mm-raiz button { cursor: pointer; font-family: inherit; }
+.mm-raiz input { font-family: inherit; }
+.mm-hoja { width: 100%; max-width: 1600px; margin: 0 auto; box-sizing: border-box; padding: 14px 40px 32px; }
+.mm-hoja .page { max-width: none; margin: 0; padding-bottom: 0; }
+/* La hoja ya pone el margen lateral */
+.mm-hoja .album-grid, .mm-hoja .people-grid, .mm-hoja .orphan-grid, .mm-hoja .photo-grid { padding-left: 0; padding-right: 0; }
+.mm-raiz .album-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.mm-raiz .photo-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px; }
+.mm-raiz .people-grid, .mm-raiz .orphan-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.mm-titulo { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.mm-titulo h2 { margin: 0; font: 500 24px/1.2 var(--rd-serif); }
+
+.mm-pestanas { display: flex; flex-wrap: wrap; gap: 4px; }
+.mm-pestanas a { padding: 6px 14px; border: 1px solid var(--rd-linea); border-radius: 999px; color: var(--rd-tinta); text-decoration: none; font-size: 13px; }
+.mm-pestanas a.active { background: var(--rd-tinta); border-color: var(--rd-tinta); color: var(--rd-papel); }
+.mm-pestanas a:focus-visible, .mm-raiz button:focus-visible, .mm-raiz a:focus-visible { outline: 2px solid var(--rd-foco); outline-offset: 2px; }
+
+.mm-raiz .page-centered { min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.mm-acceso { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; }
+.mm-acceso h2 { margin: 0; font: 500 24px/1.2 var(--rd-serif); }
+.mm-acceso p { margin: 0; color: var(--rd-apagado); }
+.mm-acceso .login-error { color: var(--rd-baja); }
+
+.mm-raiz .map-page { position: static; flex: 1; min-height: 0; width: 100%; max-width: 1600px; margin: 0 auto; box-sizing: border-box; padding: 14px 40px 24px; }
+.mm-raiz .map-container { flex: 1; min-height: 360px; border-radius: 12px; isolation: isolate; }
+
+/* Barras de acciones y diálogos: dentro del módulo, sin tapar el menú */
+.mm-raiz .review-actions { position: sticky; }
+.mm-raiz .orphan-action-backdrop { z-index: 200; align-items: center; }
+.mm-raiz .orphan-action-sheet, .mm-raiz .person-assign-sheet { border-radius: 16px; }
+
+/* Visor y pase: a pantalla completa, siempre sobre oscuro */
+.mm-raiz .viewer, .mm-raiz .welcome-slideshow { z-index: 150; }
+.mm-raiz .viewer, .mm-raiz .welcome-slideshow, .mm-raiz .album-card-overlay, .mm-raiz .memory-card-overlay {
+  --color-text: var(--color-brillo); --color-muted: color-mix(in srgb, var(--color-brillo) 70%, transparent);
+  --color-border: color-mix(in srgb, var(--color-brillo) 30%, transparent); color: var(--color-brillo);
+}
+.mm-raiz .viewer .btn-icon, .mm-raiz .welcome-slideshow-skip { background: color-mix(in srgb, var(--color-sombra) 60%, transparent); color: var(--color-brillo); }
+/* El diálogo de personas, abierto desde el visor, sigue el tema */
+.mm-raiz .viewer .orphan-action-backdrop { --color-text: var(--rd-tinta); --color-muted: var(--rd-apagado); --color-border: var(--rd-linea); color: var(--rd-tinta); }
+.mm-raiz .viewer .orphan-action-backdrop .btn-icon { background: var(--rd-superficie); color: var(--rd-tinta); }
+
+.mm-raiz .collection-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mm-raiz .collection-item { width: 100%; }
+
+a.cm-boton { text-decoration: none; }

@@ -1096,3 +1096,28 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
 - El Resumen enseña objetivo, comidas, ejercicio y la diferencia (`balanceKcal` en `calc.js`, copiado de MyFood).
 - El envío puede traer `ejercicio: [[fecha, kcal, sumado]]`; lo sumado sube el objetivo de calorías de ese día.
 - La gráfica de calorías distingue «Por debajo» (azul) y «Por encima» (rojo).
+
+## MyMoments (B3, diciembre 2026)
+
+La web de OurMoments traída a la PWA, solo para ordenador (`soloEscritorio`). El servidor y las fotos siguen en
+OurMoments; no se ha tocado nada en `ourmoments-r2` (su API ya admite cualquier origen).
+
+- Código en `web/src/moments/` (pantallas, componentes y utilidades de la web) y `web/src/pages/MyMoments.jsx`
+  (cabecera, pestañas y rutas bajo `/moments`). Un arreglo en la web de origen no llega solo: hay que traerlo.
+- Acceso con usuario y contraseña de OurMoments dentro del módulo. Se guarda el token (`mtmh_moments`), no la
+  contraseña; un 401 lo borra y vuelve a pedirlo sin afectar a la PWA; cerrar sesión en la PWA también lo borra.
+- `VITE_OURMOMENTS_URL` cambia el servidor en pruebas (por defecto, el de producción).
+- Estilos: `moments/base.css` (los de la web, colgados de `.mm-raiz` y con tokens) y `moments/moments.css`
+  (ajustes de escritorio). Ambos en `estilos.js`.
+- Dependencias nuevas, las del mapa de la web: `leaflet` 1.9.4 y `leaflet.markercluster` 1.5.3.
+- El service worker no guarda fotos ni respuestas de OurMoments. Cuadrículas con miniaturas y `loading="lazy"`.
+- Inicio: «Tal día como hoy» con hasta 5 miniaturas; sin sesión, «Entrar».
+- Fuera: notificaciones push (siguen en la web y la app de OurMoments). El pase de destacadas se abre con su botón.
+
+### Funciones de la web traídas
+
+Entrar y salir · elegir y cambiar de colección · Biblioteca (años, fechas, cargar más, tal día como hoy, pase) ·
+Álbumes por año y detalle · Sitios por país y detalle · Personas (lista, confirmar o descartar grupos, fotos de cada
+una, selección, descargar y compartir, portada, sin catalogar, sin identificar, asignar y crear) · Recuerdos · Mapa ·
+Búsqueda · Visor (anterior y siguiente, teclado, pase automático, pantalla completa, destacar, personas, descargar,
+compartir, vídeo) · Pase de destacadas.

@@ -39,3 +39,11 @@
 .in-semana { display: flex; align-items: flex-end; gap: 8px; }
 .in-semana > span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 84px; font-size: 12px; color: var(--rd-apagado); }
 .in-semana i { display: block; width: 100%; height: 3px; min-height: 3px; max-height: 64px; border-radius: 4px 4px 0 0; background: var(--rd-linea); }
+
+/* MyMoments: a todo lo ancho, con las fotos de "Tal día como hoy" */
+.in-moments { grid-column: 1 / -1; }
+.in-fotos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.in-fotos a { position: relative; display: block; height: 130px; border-radius: 8px; overflow: hidden; background: var(--rd-hundido); }
+.in-fotos img { width: 100%; height: 100%; object-fit: cover; }
+.in-fotos span { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; border-radius: 999px; background: var(--rd-superficie); color: var(--rd-tinta); font-size: 12px; }
+.in-boton { align-self: flex-start; padding: 8px 18px; border-radius: 8px; background: var(--rd-tinta); color: var(--rd-papel); text-decoration: none; font-size: 13px; }
