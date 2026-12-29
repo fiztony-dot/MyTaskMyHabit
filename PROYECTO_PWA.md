@@ -1121,3 +1121,7 @@ Entrar y salir · elegir y cambiar de colección · Biblioteca (años, fechas, c
 una, selección, descargar y compartir, portada, sin catalogar, sin identificar, asignar y crear) · Recuerdos · Mapa ·
 Búsqueda · Visor (anterior y siguiente, teclado, pase automático, pantalla completa, destacar, personas, descargar,
 compartir, vídeo) · Pase de destacadas.
+
+## Inicio (B5, diciembre 2026)
+
+Tres columnas y tres filas iguales (hueco previsto para MyBudget bajo MyTasks), carrusel de fotos al azar de MyMoments (todas las colecciones, `/library/random`), mapa y próximo viaje de MyTravels; una visita guardada con día 1 se muestra como «mes y año».
