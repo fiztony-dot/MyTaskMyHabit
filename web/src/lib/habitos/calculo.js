@@ -36,6 +36,31 @@ export function periodoDe(frecuencia, fecha) {
   return { inicio: fecha, fin: fecha }
 }
 
+const cubre = (p, fecha) => fecha >= p.fecha_inicio && (p.fecha_fin == null || fecha < p.fecha_fin)
+
+/** La próxima pausa que todavía no ha empezado, o null. */
+export const pausaProgramada = (pausas, hoy) => pausas
+  .filter((p) => p.fecha_inicio > hoy && (p.fecha_fin == null || p.fecha_fin > p.fecha_inicio))
+  .reduce((m, p) => (!m || p.fecha_inicio < m.fecha_inicio ? p : m), null)
+
+/**
+ * El hábito con `pausado` según las fechas, como en Android: está en pausa si hoy cae dentro de un
+ * periodo. Lo que llega de la nube puede ir por detrás del calendario.
+ */
+export function conEstadoDePausa(habito, pausas, hoy) {
+  if (habito.archivado) return habito
+  const vigente = pausas.filter((p) => cubre(p, hoy)).reduce((m, p) => (!m || p.fecha_inicio > m.fecha_inicio ? p : m), null)
+  if (vigente) {
+    return habito.pausado ? habito : { ...habito, pausado: true, fecha_inicio_pausa: vigente.fecha_inicio, fecha_fin_pausa: vigente.fecha_fin }
+  }
+  if (!habito.pausado) return habito
+  // Marcado como en pausa antes de que empiece
+  if (habito.fecha_inicio_pausa > hoy) return { ...habito, pausado: false, fecha_inicio_pausa: null, fecha_fin_pausa: null }
+  // La pausa tenía fecha de fin y ya ha llegado
+  const terminada = pausas.find((p) => p.fecha_inicio === habito.fecha_inicio_pausa && p.fecha_fin != null && p.fecha_fin <= hoy)
+  return terminada ? { ...habito, pausado: false, fecha_fin_pausa: terminada.fecha_fin } : habito
+}
+
 /** Último día del periodo anterior al actual. */
 export const finHistorico = (frecuencia, hoy) => sumarDias(periodoDe(frecuencia, hoy).inicio, -1)
 
@@ -341,11 +366,14 @@ export function analizar(definiciones, registros, desde, hoy) {
   return definiciones.habitos
     .filter((h) => !h.archivado)
     .sort((a, b) => a.orden - b.orden || a.id - b.id)
-    .map((habito) => {
+    .map((guardado) => {
+      const suyas = [...(pausas.get(guardado.id) ?? [])].sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))
+      const habito = conEstadoDePausa(guardado, suyas, hoy)
       const ctx = {
         habito,
         versiones: [...(versiones.get(habito.id) ?? [])].sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio)),
-        pausas: [...(pausas.get(habito.id) ?? [])].sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio)),
+        pausas: suyas,
+        programada: habito.pausado ? null : pausaProgramada(suyas, hoy),
         registros: dias.get(habito.id) ?? new Map(),
         hoy,
       }

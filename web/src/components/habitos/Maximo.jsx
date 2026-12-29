@@ -24,7 +24,7 @@ function Columna({ m, max, alto, unidad, conValor }) {
   )
 }
 
-export function MiniMaximo({ meses, unidad }) {
+export function MiniMaximo({ meses, unidad, nota, aviso }) {
   const max = escala(meses)
   const limite = meses.findLast((m) => m.limite != null)?.limite
   return (
@@ -36,7 +36,7 @@ export function MiniMaximo({ meses, unidad }) {
         {limite != null && <span className="hb-etiqueta-linea" style={{ bottom: `${Math.round((limite / max) * 36)}px` }}>límite</span>}
       </span>
       <span className="hb-mini-rotulos"><span>{corto(meses[0].clave)}</span><span>{corto(meses.at(-1).clave)}</span></span>
-      <span className="hb-ficha-barras">Barras: consumido cada mes</span>
+      <span className="hb-ficha-barras" title={aviso ?? undefined}>{nota ?? 'Barras: consumido cada mes'}</span>
     </>
   )
 }

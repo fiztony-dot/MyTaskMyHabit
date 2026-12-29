@@ -8,7 +8,7 @@ import { Variacion } from './Resumen'
 
 const ALTO = 36
 
-function Mini({ barras, rango, habito }) {
+function Mini({ barras, rango, habito, nota, aviso }) {
   const diarias = rango === '30d'
   const [desde, hasta] = rotulosBarras(rango, barras)
   // En los objetivos mensuales, las barras semanales son días con actividad y no el cumplimiento:
@@ -34,7 +34,7 @@ function Mini({ barras, rango, habito }) {
         {!diarias && <span className="hb-linea" style={{ bottom: `${linea}px` }}><em>objetivo</em></span>}
       </span>
       <span className="hb-mini-rotulos"><span>{desde}</span><span>{hasta}</span></span>
-      <span className="hb-ficha-barras">{actividad ? 'Barras: días con actividad' : escala.excede && habito.tipo_medicion === 'PROPORCIONAL_SIN_TOPE' ? 'El exceso compensa' : '\u00a0'}</span>
+      <span className="hb-ficha-barras" title={aviso ?? undefined}>{nota ?? (actividad ? 'Barras: días con actividad' : escala.excede && habito.tipo_medicion === 'PROPORCIONAL_SIN_TOPE' ? 'El exceso compensa' : '\u00a0')}</span>
     </>
   )
 }
@@ -79,8 +79,8 @@ export default function Lista({ rango, categorias, categoria, total, hoy, primer
                 <span className="hb-ficha-v"><span>{tanto(f.pct)}</span><Variacion puntos={f.variacion.puntos} pausado={f.pausado} /></span>
                 <span className="hb-ficha-que">{f.sinDatos ? 'sin periodos cerrados en este rango' : 'cumplimiento'} <BotonCalculo de={f.nombre} corto onClick={() => onCalculo({ tipo: 'habito', id: f.id })} /></span>
                 {esMaximoMensual(f.d.habito)
-                  ? <MiniMaximo meses={mesesDeMaximo(f.d, rango, hoy)} unidad={f.d.habito.unidad} />
-                  : <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} habito={f.d.habito} />}
+                  ? <MiniMaximo meses={mesesDeMaximo(f.d, rango, hoy)} unidad={f.d.habito.unidad} nota={f.notaPausa} aviso={f.avisoPausa} />
+                  : <Mini barras={barrasTarjeta(f.d, rango, hoy, primero)} rango={rango} habito={f.d.habito} nota={f.notaPausa} aviso={f.avisoPausa} />}
                 <span className="hb-ficha-obj">{f.frase}</span>
               </div>
             ))}

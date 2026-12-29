@@ -109,6 +109,17 @@ export function fraseObjetivo(v) {
   return `Objetivo: ${textoObjetivo(v)}`
 }
 
+const dia = (f) => formatear(f, { day: 'numeric', month: 'short' })
+
+/** La de la tarjeta, que solo tiene una línea estrecha: «Pausa programada: 10 ene». */
+export const notaPausaProgramada = (pausa) => (pausa ? `Pausa programada: ${dia(pausa.fecha_inicio)}` : null)
+
+/** «Pausa programada desde el 10 ene», o null. */
+export function textoPausaProgramada(pausa) {
+  if (!pausa) return null
+  return `Pausa programada desde el ${dia(pausa.fecha_inicio)}${pausa.fecha_fin ? ` hasta el ${dia(pausa.fecha_fin)}` : ''}`
+}
+
 // ── Listas de hábitos y categorías ──────────────────────────────────────────
 
 /** Un elemento por hábito, con su % (el de siempre) y su variación; activos primero y de mayor a menor; sin cifra, al final. */
@@ -120,6 +131,7 @@ export function fichas(datos, categorias, clave, hoy, tareas = []) {
     return {
       d, id: d.habito.id, nombre: d.habito.nombre, categoriaId: c?.id ?? null, categoria: c?.nombre ?? 'Sin categoría',
       color: colorDe(c?.nombre), pausado: !!d.habito.pausado, sinDatos: d.pct == null,
+      avisoPausa: textoPausaProgramada(d.programada), notaPausa: notaPausaProgramada(d.programada),
       pct: d.pct,
       objetivo: `${textoObjetivo(d.habito)}${n ? `, ${n} ${n === 1 ? 'tarea' : 'tareas'}` : ''}`,
       frase: `${fraseObjetivo(d.habito)}${n ? ` · ${n} ${n === 1 ? 'tarea' : 'tareas'}` : ''}`,

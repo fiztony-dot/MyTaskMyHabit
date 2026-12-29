@@ -1074,3 +1074,49 @@ test('en pausa: cuenta si tiene periodos en el rango, no si no los tiene, y como
     assert.equal(nunca.lista[0].pct, 0, rango)
   }
 })
+
+// ── A-H2: la pausa cuenta desde su fecha de inicio ──────────────────────────
+
+const conPausa = (hoy, pausas, extra = {}) => c.analizar(
+  { habitos: [habito({ fecha_inicio: '2026-12-01', ...extra })], versiones: [], pausas: pausas.map(([fecha_inicio, fecha_fin = null]) => ({ habito_id: 1, fecha_inicio, fecha_fin })) },
+  ['2026-12-01', '2026-12-02', '2026-12-04'].map((d) => ({ habito_id: 1, ...hecho(d)[1], fecha: d })), '2026-12-01', hoy)[0]
+const marcado = (inicio) => ({ pausado: true, fecha_inicio_pausa: inicio })
+
+test('A-H2: pausa futura, activo hoy y en pausa desde el día de inicio', () => {
+  // La nube puede traer el indicador puesto antes de tiempo, o no traerlo todavía
+  for (const extra of [{}, marcado('2026-12-20')]) {
+    const antes = conPausa('2026-12-10', [['2026-12-20']], extra)
+    assert.equal(antes.habito.pausado, false)
+    assert.equal(antes.programada.fecha_inicio, '2026-12-20')
+    assert.equal(antes.hoyEstado === 'pausa', false)
+  }
+  const elDia = conPausa('2026-12-20', [['2026-12-20']])
+  assert.deepEqual([elDia.habito.pausado, elDia.habito.fecha_inicio_pausa, elDia.programada], [true, '2026-12-20', null])
+  assert.equal(c.estadoDia(elDia, '2026-12-19') === 'pausa', false)
+  assert.equal(c.estadoDia(elDia, '2026-12-20'), 'pausa')
+})
+
+test('A-H2: pausa que empieza hoy, en curso, abierta, pasada y con fin programado', () => {
+  assert.equal(conPausa('2026-12-10', [['2026-12-10']], marcado('2026-12-10')).habito.pausado, true)
+  assert.equal(conPausa('2026-12-10', [['2026-12-05']], marcado('2026-12-05')).habito.pausado, true)
+  assert.equal(conPausa('2026-12-10', [['2026-12-05', '2026-12-08']]).habito.pausado, false)
+  assert.equal(conPausa('2026-12-10', [['2026-12-05', '2026-12-15']]).habito.pausado, true)
+  assert.equal(conPausa('2026-12-15', [['2026-12-05', '2026-12-15']], marcado('2026-12-05')).habito.pausado, false)
+  // Sin periodos (datos antiguos) manda lo recibido
+  assert.equal(conPausa('2026-12-10', [], marcado('2026-12-05')).habito.pausado, true)
+})
+
+test('A-H2: cambiar la fecha de inicio cambia el día en que entra en pausa', () => {
+  assert.equal(conPausa('2026-12-10', [['2026-12-09']]).habito.pausado, true)
+  assert.equal(conPausa('2026-12-20', [['2026-12-28']]).habito.pausado, false)
+})
+
+test('A-H2: el peso baja desde el inicio de la pausa y, hasta entonces, las cifras no cambian', () => {
+  const sin = conPausa('2026-12-10', [])
+  const programada = conPausa('2026-12-10', [['2026-12-20']], marcado('2026-12-20'))
+  for (const campo of ['pct', 'periodos', 'racha', 'dias', 'actual']) assert.deepEqual(programada[campo], sin[campo], campo)
+  assert.deepEqual(c.pesoEnGeneral(programada, '2026-12-10'), c.pesoEnGeneral(sin, '2026-12-10'))
+  const despues = conPausa('2027-03-20', [['2026-12-20']])
+  assert.equal(c.pesoEnGeneral(despues, '2027-03-20').diasEnPausa, 90)
+  assert.equal(p.historialDeHabito(programada, '2026-12-10').pausas.length, 0)
+})

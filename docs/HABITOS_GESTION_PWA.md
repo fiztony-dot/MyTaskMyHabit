@@ -404,7 +404,7 @@ Solo Android, sin cambios de esquema (Room 33) ni de datos existentes: se corrig
 | Categorías ya empatadas en `orden` | Datos | Las flechas no las mueven | Renumerarlas | **Sí** (datos) | Bajo | Pendiente de decisión |
 | Reanudar antes del inicio de la pausa | Listado y Pausados | Intervalo invertido | Se rechaza la fecha | No / no | Bajo | **Corregido** |
 | Borrar la pausa en curso | Listado | Quedaba pausado sin periodo | Se impide: primero reanudar | No / no | Bajo | **Corregido** |
-| Pausa con fecha futura | `HVM pausarHabito` | El hábito figura pausado ya | Cambia el modelo de pausa | No, pero cambia el comportamiento | Medio | Pendiente de decisión |
+| Pausa con fecha futura | `HVM pausarHabito` | El hábito figura pausado ya | Cambia el modelo de pausa | No, pero cambia el comportamiento | Medio | Hecho (A-H2, 29 dic 2026) |
 | Editar no validaba unidad ni mínimo de tareas | Pantalla de editar | Se aceptaban valores que el alta rechaza | Las mismas validaciones que al crear | No / no | Bajo | **Corregido** |
 | Dos versiones en la misma fecha | `DAO obtenerVersiones` | Orden no garantizado | Desempate por `id` | No / no | Bajo | **Corregido** |
 | Los hábitos sin categoría no salían en «Gestión de hábitos» (visto en H8) | `UI/PantallaMantenimientoHabitos.kt` | No se podían editar, ordenar ni borrar desde ahí | El grupo «Sin categoría» incluye `categoriaId` 0 y huérfanos | No / no | Bajo | **Corregido** |
@@ -423,6 +423,8 @@ Corrección al análisis: la sección 2.6 dice que cada edición borra y recrea 
 - **Base dañada en uso:** Android y Room borran el fichero; la app no (`AperturaSinBorrado`, reutilizable con `.openHelperFactory`). El original se queda en su sitio, se copia a `files/bases_danadas/` sin sobrescribir y, desde el siguiente arranque, sale un aviso antes de abrir la app, con acceso a «Copias de Seguridad». Mientras esté pendiente no hay copia diaria. Se quita al restaurar o importar. La primera vez que se detecta, la app puede cerrarse una vez. Además, la copia diaria pasa antes `integrity_check`: si falla no copia ni purga, guarda la copia aparte y deja el aviso. Fuera de eso, el daño solo se detecta cuando se lee la parte dañada.
 
 ### 11.2 Comprobación en el móvil
+
+**Hecha: la prueba con `ZZPRUEBA2` salió bien** (confirmado por el usuario el 29 dic 2026). Los pasos quedan como referencia.
 
 1. Gestión de hábitos → «Copia y nube» → «Verificar sin subir»: debe decir «Verificación correcta».
 2. Crear `ZZPRUEBA2`, diario, 4 veces al día, con inicio hace una semana.

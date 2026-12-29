@@ -227,7 +227,8 @@ export function historialDeHabito({ habito, versiones, pausas }, hoy) {
   return {
     sinInicial,
     versiones: [...versiones].reverse(),
-    pausas: [...pausas].reverse().map((p) => ({
+    // Una pausa programada todavía no es historia: se anuncia aparte
+    pausas: pausas.filter((p) => p.fecha_inicio <= hoy).reverse().map((p) => ({
       inicio: p.fecha_inicio,
       // Las pausas son [inicio, fin): el último día en pausa es el anterior
       fin: p.fecha_fin ? sumarDias(p.fecha_fin, -1) : null,

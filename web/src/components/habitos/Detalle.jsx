@@ -194,6 +194,7 @@ export default function Detalle({ rango, desde, tareas, registrosTareas, fichas,
         <h2 className="hb-oculto">{habito.nombre}</h2>
         <span className="hb-barra-cat" style={{ '--c': ficha.color }}><i className="hb-punto" />{ficha.categoria} · {ficha.frase}</span>
         <span className={`hb-pildora${ficha.pausado ? ' hb-pildora--pausa' : ''}`}>{ficha.pausado ? `En pausa${desdePausa ? ` desde ${formatear(desdePausa)}` : ''}` : 'Activo'}</span>
+        {ficha.avisoPausa && <span className="hb-pildora hb-pildora--pausa">{ficha.avisoPausa}</span>}
         <span className="hb-barra-pct"><strong>{tanto(ficha.pct)}</strong><span>{ficha.sinDatos ? 'sin periodos cerrados en este rango' : 'cumplimiento en el rango'}</span>
           <BotonCalculo de={habito.nombre} onClick={() => onCalculo({ tipo: 'habito', id: habito.id })} /></span>
       </div>

@@ -103,6 +103,14 @@ Este documento describe **cómo funciona hoy** la parte de hábitos, qué archiv
 - La BD de hábitos está integrada en versión `9`.
 - `AppDatabase.kt` incluye migraciones de hábitos y carga de datos iniciales en escenarios de primera ejecución.
 
+## Estado «en pausa» y pausas programadas (A-H2)
+- Un hábito está en pausa hoy solo si hoy cae dentro de un periodo de pausa: desde la fecha de inicio incluida hasta la de fin (excluida), o sin fin si sigue abierta.
+- Con inicio futuro el hábito sigue activo: se cuenta, se puntúa, sale en la Vista Hoy y avisa. En la lista y en «Cómo se calcula» figura «Pausa programada desde el [fecha]». Desde esa fecha pasa solo a «En pausa».
+- El peso reducido (hasta 0 a los 180 días) se cuenta desde la fecha de inicio de la pausa, no desde que se creó.
+- `habitos.pausado` es una copia del estado de los periodos; se pone al día al abrir la app, al cambiar de día y antes de revisar las alertas (`HabitoDao.ponerAlDiaPausas`, reglas en `ReglasHabitos.kt`). Sin cambios de esquema, SQL ni Worker.
+- Reanudar con una fecha de fin futura mantiene la pausa hasta esa fecha.
+- La PWA aplica la misma regla al recibir los datos (`conEstadoDePausa` en `web/src/lib/habitos/calculo.js`).
+
 ## Panel web (PWA, solo lectura, solo escritorio)
 - Pestañas **Resumen**, **Hábitos** y **Por hábito**; «Hoy» y «Estadísticas» desaparecen y sus direcciones antiguas llevan a Resumen (`/habitos/:id` sigue llevando a Por hábito).
 - Rango común: 30 días, 90 días, 12 meses (por defecto) y Todo (4, 13, 52 y todas las semanas completas).
@@ -134,4 +142,4 @@ Este documento describe **cómo funciona hoy** la parte de hábitos, qué archiv
 - [ ] CRUD de categorías funciona (alta/editar icono/borrar).
 
 ## Última actualización
-2026-12-28
+2026-12-29

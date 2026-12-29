@@ -124,6 +124,7 @@
 /* Por hábito */
 .hb-barra { display: flex; align-items: center; gap: 10px; }
 .hb-barra > * { flex: none; }
+@media (max-width: 700px) { .hb-barra { flex-wrap: wrap; } .hb-barra > .hb-pildora { white-space: normal; } }
 .hb-barra label { font-size: var(--rd-texto-s); color: var(--rd-apagado); }
 .hb-barra select { padding: 5px 10px; border: 1px solid var(--rd-trazo); border-radius: var(--rd-radio); background: var(--rd-superficie); width: 210px; }
 .hb-barra > .hb-barra-cat { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; line-height: 1.3; }
