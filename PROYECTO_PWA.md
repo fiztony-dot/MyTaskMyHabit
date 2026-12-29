@@ -1018,7 +1018,10 @@ Sección `/myfood` de la PWA con Resumen, Diario, Alimentos, Análisis e Informe
   `/api/myfood/correcciones` (solo el dueño); el Worker de MyFood las guarda hasta que el móvil las aplica.
 - **Orden de despliegue:** primero `myfood/worker`, después `task-worker` (el binding necesita la entrada `Interno`),
   por último la PWA (Pages se publica con `git push`).
-- La web antigua (`myfood.myafiappdomain.com`) sigue activa hasta que se retire a mano.
+- La web antigua (`myfood.myafiappdomain.com`) sigue activa: enseña lo último cargado sin conexión y la PWA no.
+- **Sesión sin comprobar:** si el Worker no puede leer `password_changed_at`, responde 503 `sesion_no_comprobada`
+  (cabecera `X-Sesion`). Nadie cierra la sesión: PWA (`AvisoSesion`) y Android (`BandaSesion`) dejan reintentar.
+- **Claves del Worker y su rotación:** `docs/CLAVES_WORKER.md`.
 
 ### Resumen (MF4)
 
