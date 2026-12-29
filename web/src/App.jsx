@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
+import AvisoSesion from './components/AvisoSesion'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import Login from './pages/Login'
@@ -28,6 +29,7 @@ function RootRedirect() {
 function App() {
   return (
     <ThemeProvider>
+      <AvisoSesion />
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />

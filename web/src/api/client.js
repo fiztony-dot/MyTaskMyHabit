@@ -8,6 +8,20 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn
 }
 
+// El Worker responde 503 «sesion_no_comprobada» cuando no puede comprobar la sesión: no se cierra,
+// se avisa (AvisoSesion) y se deja reintentar.
+let sinComprobar = false
+const oyentes = new Set()
+export function avisarSesion(valor) {
+  if (valor === sinComprobar) return
+  sinComprobar = valor
+  oyentes.forEach((f) => f())
+}
+export const sesionSinComprobar = {
+  suscribir: (f) => { oyentes.add(f); return () => oyentes.delete(f) },
+  leer: () => sinComprobar,
+}
+
 const client = axios.create({
   baseURL: BASE_URL,
   timeout: 15000,
@@ -22,8 +36,9 @@ client.interceptors.request.use((config) => {
 })
 
 client.interceptors.response.use(
-  (response) => response,
+  (response) => { avisarSesion(false); return response },
   (error) => {
+    if (error.response?.status === 503 && error.response.data?.codigo === 'sesion_no_comprobada') avisarSesion(true)
     // error.response es undefined en errores de red/timeout — no interpretar como 401
     // /auth/login y /auth/realtime-token no deben disparar logout en 401:
     // el primero porque el 401 es "credenciales incorrectas", no sesión caducada;

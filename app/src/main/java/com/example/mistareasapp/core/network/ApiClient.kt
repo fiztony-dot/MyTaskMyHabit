@@ -1,6 +1,7 @@
 package com.example.mistareasapp.core.network
 
 import android.content.Context
+import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
@@ -33,6 +34,11 @@ object ApiClient {
                 coerceInputValues = true
                 encodeDefaults = true
             })
+        }
+
+        // 503 «no-comprobada»: el Worker no pudo comprobar la sesión. No se cierra: se avisa.
+        HttpResponseValidator {
+            validateResponse { respuesta -> AvisoSesion.ver(respuesta.status.value, respuesta.headers["X-Sesion"]) }
         }
 
         install(HttpTimeout) {

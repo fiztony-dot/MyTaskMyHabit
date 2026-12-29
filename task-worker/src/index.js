@@ -80,21 +80,24 @@ async function requireAuth(request, env) {
 
     if (!valid) return { error: json({ error: 'Token inválido o expirado' }, 401) }
 
-    // Comprueba si el token fue invalidado por un cambio de contraseña.
-    // Si la consulta a Supabase falla, se deja pasar (fail-open): el JWT es
-    // criptográficamente válido y una caída temporal de BD no debe expulsar al usuario.
-    const { data: userData } = await supabaseRequest(
-      env, 'GET',
-      `usuarios?username=eq.${encodeURIComponent(payload.sub)}&select=password_changed_at`
-    )
-    if (Array.isArray(userData) && userData.length > 0) {
-      const pca = userData[0].password_changed_at
-      if (pca) {
-        const pcaSec = Math.floor(new Date(pca).getTime() / 1000)
-        const iat = typeof payload.iat === 'number' ? payload.iat : -1
-        if (iat < pcaSec) {
-          return { error: json({ error: 'Sesión inválida. Vuelve a iniciar sesión.' }, 401) }
-        }
+    // Comprueba si el token fue invalidado por un cambio de contraseña. Si no se puede
+    // comprobar, no pasa: 503 (temporal). No es un 401, así que nadie cierra la sesión.
+    let pca
+    try {
+      const { data: userData, error } = await supabaseRequest(
+        env, 'GET',
+        `usuarios?username=eq.${encodeURIComponent(payload.sub)}&select=password_changed_at`
+      )
+      if (error || !Array.isArray(userData)) return { error: sesionSinComprobar() }
+      pca = userData[0]?.password_changed_at
+    } catch {
+      return { error: sesionSinComprobar() }
+    }
+    if (pca) {
+      const pcaSec = Math.floor(new Date(pca).getTime() / 1000)
+      const iat = typeof payload.iat === 'number' ? payload.iat : -1
+      if (iat < pcaSec) {
+        return { error: json({ error: 'Sesión inválida. Vuelve a iniciar sesión.' }, 401) }
       }
     }
 
@@ -104,6 +107,20 @@ async function requireAuth(request, env) {
   }
 }
 
+function sesionSinComprobar() {
+  const r = json({ error: 'No se ha podido comprobar tu sesión. Inténtalo de nuevo.', codigo: 'sesion_no_comprobada' }, 503)
+  r.headers.set('X-Sesion', 'no-comprobada')
+  r.headers.set('Retry-After', '5')
+  return r
+}
+
+// Las claves antiguas (JWT, empiezan por eyJ) van en apikey y en Authorization; las nuevas
+// (sb_secret_…) solo en apikey: Supabase las rechaza como Bearer.
+export function cabecerasSupabase(env) {
+  const clave = env.SUPABASE_SERVICE_ROLE_KEY
+  return String(clave).startsWith('sb_') ? { apikey: clave } : { apikey: clave, Authorization: `Bearer ${clave}` }
+}
+
 // ── resolveUser ───────────────────────────────────────────────────────────────
 // Busca el usuario por username en Supabase y devuelve su id numérico o null.
 
@@ -111,8 +128,7 @@ async function resolveUser(username, env) {
   const url = `${env.SUPABASE_URL}/rest/v1/usuarios?username=eq.${encodeURIComponent(username)}&select=id`
   const res = await fetch(url, {
     headers: {
-      apikey:        env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...cabecerasSupabase(env),
     },
   })
   const rows = await res.json()
@@ -127,8 +143,7 @@ async function resolveUser(username, env) {
 async function supabaseRequest(env, method, path, body) {
   const url = `${env.SUPABASE_URL}/rest/v1/${path}`
   const headers = {
-    apikey:           env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization:    `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    ...cabecerasSupabase(env),
     'Content-Type':   'application/json',
     Prefer:           'return=representation',
   }
@@ -255,6 +270,21 @@ async function signJWT(payload, secret) {
   )
   const sigBytes = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signingInput))
   return `${signingInput}.${b64urlEncode(new Uint8Array(sigBytes))}`
+}
+
+// Token de Realtime: con la clave propia (ES256, importada en Supabase) si está; si no, con el
+// secreto antiguo compartido.
+export async function firmarRealtime(payload, env) {
+  if (!env.SUPABASE_SIGNING_JWK) return signJWT(payload, env.SUPABASE_JWT_SECRET)
+  const jwk = JSON.parse(env.SUPABASE_SIGNING_JWK)
+  const parte = (o) => b64urlEncode(new TextEncoder().encode(JSON.stringify(o)))
+  const base = `${parte({ alg: 'ES256', typ: 'JWT', kid: jwk.kid })}.${parte(payload)}`
+  const key = await crypto.subtle.importKey(
+    'jwk', { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d },
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']
+  )
+  const firma = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(base))
+  return `${base}.${b64urlEncode(new Uint8Array(firma))}`
 }
 
 // ── Webhook helpers (port literal de server/src/routes/webhooks.js) ────────────
@@ -526,8 +556,7 @@ async function ensureAdjuntosBucket(env) {
   const res = await fetch(`${env.SUPABASE_URL}/storage/v1/bucket`, {
     method: 'POST',
     headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...cabecerasSupabase(env),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
@@ -553,8 +582,7 @@ async function storageUpload(env, path, bytes, contentType) {
   const res = await fetch(url, {
     method: 'POST',
     headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...cabecerasSupabase(env),
       'Content-Type': contentType,
       'x-upsert': 'true',
     },
@@ -573,8 +601,7 @@ async function storageDelete(env, path) {
   const res = await fetch(url, {
     method: 'DELETE',
     headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...cabecerasSupabase(env),
     },
   })
   if (!res.ok && res.status !== 404) {
@@ -591,8 +618,7 @@ async function storageSignedUrl(env, path) {
   const res = await fetch(url, {
     method: 'POST',
     headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...cabecerasSupabase(env),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ expiresIn: ADJUNTO_SIGNED_URL_TTL }),
@@ -695,13 +721,13 @@ async function handleRealtimeToken(request, env) {
     const usuarioId = await resolveUser(auth.user.sub, env)
     if (usuarioId === null) return json({ error: 'Usuario no encontrado en la base de datos' }, 404)
 
-    if (!env.SUPABASE_JWT_SECRET) {
+    if (!env.SUPABASE_JWT_SECRET && !env.SUPABASE_SIGNING_JWK) {
       return json({ error: 'SUPABASE_JWT_SECRET no configurado en el Worker' }, 500)
     }
 
     const now = Math.floor(Date.now() / 1000)
     const exp = now + 3600 // 1 hora
-    const token = await signJWT(
+    const token = await firmarRealtime(
       {
         role: 'authenticated',
         sub: String(usuarioId),
@@ -709,7 +735,7 @@ async function handleRealtimeToken(request, env) {
         iat: now,
         exp,
       },
-      env.SUPABASE_JWT_SECRET
+      env
     )
 
     return json({ token, expiresAt: exp })
@@ -1653,8 +1679,7 @@ async function handleScheduledDailySummary(env) {
   const url = `${env.SUPABASE_URL}/rest/v1/tareas_table?${params.toString()}`
   const res  = await fetch(url, {
     headers: {
-      apikey:        env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      ...cabecerasSupabase(env),
     },
   })
   const tareas = res.ok ? await res.json() : []

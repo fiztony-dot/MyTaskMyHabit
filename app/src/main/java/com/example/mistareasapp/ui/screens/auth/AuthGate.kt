@@ -51,7 +51,10 @@ fun AuthGate(content: @Composable () -> Unit) {
             )
         }
         AuthState.Authenticated -> {
-            AvisoBaseDanada(content)
+            Box(Modifier.fillMaxSize()) {
+                AvisoBaseDanada(content)
+                BandaSesion(Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
 }
