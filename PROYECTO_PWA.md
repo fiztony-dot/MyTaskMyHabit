@@ -1014,6 +1014,8 @@ Sección `/myfood` de la PWA con Resumen, Diario, Alimentos, Análisis e Informe
 - **Aspecto:** `web/src/styles/myfood.css`, solo con variables de `tokens-rediseno.css`.
 - **Informes:** `web/src/components/myfood/Informes.jsx`. La lógica, los límites y la validación están en el
   Worker de MyFood (ver su `FUNCIONALIDAD.md`).
+- **Editar alimentos:** lo único que la PWA escribe. `components/myfood/Correcciones.jsx` y
+  `/api/myfood/correcciones` (solo el dueño); el Worker de MyFood las guarda hasta que el móvil las aplica.
 - **Orden de despliegue:** primero `myfood/worker`, después `task-worker` (el binding necesita la entrada `Interno`),
   por último la PWA (Pages se publica con `git push`).
 - La web antigua (`myfood.myafiappdomain.com`) sigue activa hasta que se retire a mano.
