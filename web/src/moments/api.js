@@ -38,6 +38,11 @@ async function request(path, { method = 'GET', token, body } = {}) {
   return data
 }
 
+// Inicio guarda las favoritas en memoria: al marcar o desmarcar una hay que volver a pedirlas
+const alCambiarFavoritas = []
+export const avisarDeFavoritas = (fn) => alCambiarFavoritas.push(fn)
+const cambiandoFavoritas = (peticion) => peticion.finally(() => alCambiarFavoritas.forEach((fn) => fn()))
+
 export const api = {
   login: (username, password) =>
     request('/auth/login', { method: 'POST', body: { username, password } }),
@@ -46,10 +51,6 @@ export const api = {
     request(`/collections/${collectionId}/activate`, { method: 'POST', token }),
 
   years: (token) => request('/library/years', { token }),
-
-  // Inicio: las colecciones del usuario y fotos al azar de la colección del token
-  collections: (token) => request('/collections', { token }),
-  random: (token, limit) => request(`/library/random?limit=${limit}`, { token }),
 
   photos: (token, { year, limit = 60, offset = 0 } = {}) => {
     const params = new URLSearchParams()
@@ -79,10 +80,10 @@ export const api = {
   memories: (token) => request('/library/memories', { token }),
 
   markHighlight: (token, photoId, albumId) =>
-    request('/highlights', { method: 'POST', token, body: { photoId, albumId } }),
+    cambiandoFavoritas(request('/highlights', { method: 'POST', token, body: { photoId, albumId } })),
 
   unmarkHighlight: (token, photoId) =>
-    request(`/highlights/${encodeURIComponent(photoId)}`, { method: 'DELETE', token }),
+    cambiandoFavoritas(request(`/highlights/${encodeURIComponent(photoId)}`, { method: 'DELETE', token })),
 
   // Iteración W5 — reconocimiento facial (AWS Rekognition), mismos endpoints que Android
   // (Iteración 19). Dormido sin credenciales AWS en el backend: /people simplemente

@@ -66,6 +66,12 @@
 .in-capa.actual { opacity: 1; z-index: 2; animation: in-fundido .7s ease; }
 @keyframes in-fundido { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .in-capa.actual { animation: none; } }
+/* Mientras llegan las fotos */
+.in-espera { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 120px; color: var(--rd-apagado); font-size: 13px; }
+.in-carrusel > .in-espera { position: absolute; inset: 0; }
+.in-espera i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--rd-linea); border-top-color: var(--rd-acento); animation: in-giro .9s linear infinite; }
+@keyframes in-giro { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .in-espera i { animation: none; } }
 .in-abrir { position: absolute; inset: 0; z-index: 3; }
 .in-bloque .in-abrir:focus-visible { outline-offset: -3px; }
 /* Franja oscura y letra clara con cualquier paleta: se lee sobre cualquier foto */

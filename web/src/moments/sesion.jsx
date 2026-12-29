@@ -87,20 +87,6 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-/** Lo mismo, pero hablando con otra colección: para ver una foto que no es de la activa. */
-export function ConToken({ token, children }) {
-  const base = useAuth()
-  const callApi = useCallback(async (fn) => {
-    try {
-      return await fn(token)
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) base.logout()
-      throw err
-    }
-  }, [token, base.logout])
-  return <AuthContext.Provider value={{ ...base, session: { ...base.session, token }, callApi }}>{children}</AuthContext.Provider>
-}
-
 export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth debe usarse dentro de AuthProvider')

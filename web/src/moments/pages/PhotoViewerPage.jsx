@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ConToken, useAuth } from '../sesion'
-import { tokenDe } from '../fotosInicio'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../sesion'
 import { api } from '../api'
 import PersonAssignDialog from '../components/PersonAssignDialog'
 import { notifyRemovedFromPerson } from '../utils/photoEvents'
@@ -11,20 +10,7 @@ const SLIDESHOW_INTERVAL_MS = 4000
 // accidental con algo de deriva del dedo.
 const SWIPE_THRESHOLD_PX = 50
 
-// Las fotos que llegan de Inicio pueden ser de otra colección: se ven y se tocan con el permiso de la suya
 export default function PhotoViewerPage() {
-  const { index } = useParams()
-  const { state } = useLocation()
-  const { session } = useAuth()
-  const coleccion = state?.photos?.[Number(index)]?.coleccion
-  if (coleccion === undefined || coleccion === session.activeCollectionId) return <Visor />
-  const token = tokenDe(coleccion)
-  // Tras recargar la página ya no está el permiso
-  if (!token) return <Navigate to="/moments/albumes" replace />
-  return <ConToken key={coleccion} token={token}><Visor /></ConToken>
-}
-
-function Visor() {
   const { index } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -130,7 +116,7 @@ function Visor() {
 
   const dateLabel = useMemo(() => {
     if (!photo) return ''
-    return new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' }).format(new Date(photo.date))
+    return photo.date ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' }).format(new Date(photo.date)) : ''
   }, [photo])
 
   async function handleDownload() {

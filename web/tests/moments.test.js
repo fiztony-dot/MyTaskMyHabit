@@ -55,27 +55,69 @@ test('selección al azar: doce, sin vídeos ni repetidas, y distinta según el a
   assert.ok(C.elegir(todas, 100).every((f) => f.id !== 'f99'))
 })
 
-test('mezcla todas las colecciones con el permiso de cada una; si una falla, siguen las demás', async (t) => {
-  const guardado = { token: 't-c1', activeCollectionId: 'c1', collections: [{ id: 'c1' }] }
-  globalThis.localStorage = { getItem: () => JSON.stringify(guardado), setItem() {}, removeItem() {} }
-  t.after(() => delete globalThis.localStorage)
+const favorita = (id, extra = {}) => ({ photoId: id, albumId: 'al', url: `https://fotos.prueba/${id}`, thumbnailUrl: `https://fotos.prueba/${id}_thumb`, ...extra })
+
+/** Sesión inventada y un servidor que da las favoritas según el token. */
+function conSesion(t, coleccion, favoritas) {
+  const sesion = { token: `t-${coleccion}`, user: { username: 'prueba' }, activeCollectionId: coleccion, collections: [{ id: 'c1', name: 'Una inventada' }, { id: 'c2', name: 'Otra inventada' }] }
   const pedidas = []
-  let fallaC3 = 500
+  globalThis.localStorage = { getItem: () => JSON.stringify(sesion), setItem() {}, removeItem() {} }
+  t.after(() => { delete globalThis.localStorage; Inicio.olvidar() })
   t.mock.method(globalThis, 'fetch', async (url, o) => {
-    const ruta = url.replace('https://fotos.prueba', '')
-    pedidas.push(`${o.method} ${ruta} ${o.headers.Authorization}`)
-    if (ruta === '/collections') return Response.json([{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }])
-    if (ruta === '/collections/c3/activate') return Response.json({ error: 'no' }, { status: fallaC3 })
-    if (ruta.endsWith('/activate')) return Response.json({ token: 't-c2' })
-    const de = o.headers.Authorization.slice(-2)
-    return Response.json([0, 1].map((i) => ({ id: `${de}-${i}`, resourceType: 'image' })))
+    pedidas.push(`${o.method} ${url.replace('https://fotos.prueba', '')} ${o.headers.Authorization}`)
+    return Response.json(o.method === 'GET' ? favoritas[o.headers.Authorization.slice(-2)] : null)
   })
+  const cambiar = (c) => Object.assign(sesion, { token: `t-${c}`, activeCollectionId: c })
+  return { pedidas, cambiar }
+}
+
+test('solo favoritas, de entre todas, sin vídeos y con una sola llamada', async (t) => {
+  const muchas = [...Array.from({ length: 50 }, (_, i) => favorita(`om/f${i}.jpg`)), favorita('om/v.mp4'), favorita('om/w.MOV')]
+  const { pedidas } = conSesion(t, 'c1', { c1: muchas })
+  t.mock.method(Math, 'random', () => 0.01)
+  const { fotos } = await Inicio.pedirFotos()
+  assert.deepEqual(pedidas, ['GET /highlights Bearer t-c1'])
+  assert.equal(fotos.length, 12)
+  assert.ok(fotos.every((f) => f.isHighlight && !/mp4|mov/i.test(f.id)))
+  assert.ok(fotos.some((f) => Number(f.id.match(/f(\d+)/)[1]) > 11), 'no solo las primeras')
+  assert.match(fotos[0].slideshowUrl, /\.jpg_slide$/, 'la de 1080, no el original')
+})
+
+test('al volver a Inicio no se repite la llamada, y empieza por la que se veía', async (t) => {
+  const { pedidas } = conSesion(t, 'c1', { c1: Array.from({ length: 30 }, (_, i) => favorita(`om/f${i}`)) })
+  assert.equal(Inicio.fotosGuardadas(), undefined)
+  const { fotos } = await Inicio.pedirFotos()
+  Inicio.viendo(fotos[3])
+  const otra = Inicio.fotosGuardadas()
+  await Inicio.pedirFotos()
+  assert.equal(pedidas.length, 1)
+  assert.equal(otra.fotos[0].id, fotos[3].id)
+  assert.equal(new Set(otra.fotos.map((f) => f.id)).size, 12)
+})
+
+test('cambiar de colección: el carrusel la sigue; marcar una favorita obliga a volver a pedirlas', async (t) => {
+  const { pedidas, cambiar } = conSesion(t, 'c1', { c1: [favorita('om/una')], c2: [favorita('om/dos')] })
+  assert.deepEqual((await Inicio.pedirFotos()).fotos.map((f) => f.id), ['om/una'])
+  cambiar('c2')
+  assert.equal(Inicio.fotosGuardadas(), undefined)
   const salen = await Inicio.pedirFotos()
-  assert.deepEqual(salen.map((f) => `${f.coleccion}:${f.id}`).sort(), ['c1:c1-0', 'c1:c1-1', 'c2:c2-0', 'c2:c2-1'])
-  assert.equal(Inicio.tokenDe('c2'), 't-c2')
-  assert.ok(pedidas.includes('GET /library/random?limit=24 Bearer t-c2'))
-  assert.ok(!pedidas.some((p) => /\/library(\?|\/years| )/.test(p)), 'no se descarga la biblioteca')
-  fallaC3 = 401
+  assert.deepEqual(salen.fotos.map((f) => f.id), ['om/dos'])
+  assert.equal(salen.coleccion, 'Otra inventada')
+  await api.markHighlight('t-c2', 'om/tres', 'al')
+  assert.equal(Inicio.fotosGuardadas(), undefined)
+  assert.ok(!pedidas.some((p) => /random|activate|\/collections|\/library/.test(p)))
+})
+
+test('sin favoritas: se dice en qué colección, sin completar con otras', async (t) => {
+  const { pedidas } = conSesion(t, 'c2', { c2: [] })
+  const datos = await Inicio.pedirFotos()
+  assert.equal(pintar({ datos }).replace(/<[^>]+>/g, ''), 'No hay favoritas en Otra inventada')
+  assert.equal(pedidas.length, 1)
+})
+
+test('sesión caducada: se vuelve a pedir entrar', async (t) => {
+  conSesion(t, 'c1', {})
+  t.mock.method(globalThis, 'fetch', async () => new Response('{}', { status: 401 }))
   assert.equal(await Inicio.pedirFotos(), null)
 })
 
@@ -95,19 +137,19 @@ test('pausa: la detienen el botón o las flechas, el ratón encima, la pestaña 
   assert.equal(C.CADA_MS, 8000)
 })
 
-test('Inicio con fotos: carga la que se ve y la siguiente, en tamaño de pase, con lugar y fecha', () => {
-  const s = pintar({ datos: [inventada(0, { placeName: 'Lugar inventado', date: '2025-03-04T12:00:00Z' }), inventada(1), inventada(2)] })
-  assert.equal(s.match(/<img /g).length, 2)
+test('Inicio con fotos: primero solo la que se ve, en tamaño de pase, con indicador mientras carga', () => {
+  const s = pintar({ datos: { fotos: [inventada(0, { placeName: 'Lugar inventado', date: '2025-03-04T12:00:00Z' }), inventada(1), inventada(2)] } })
+  assert.equal(s.match(/<img /g).length, 1)
+  assert.match(s, /in-espera/)
   assert.doesNotMatch(s, /\/g\d/, 'nunca el original')
   assert.match(s, /class="in-pie">Lugar inventado · 4 de marzo de 2025</)
   assert.match(s, /aria-label="Pausar"/)
   assert.match(s, /href="\/moments\/foto\/0"/)
-  assert.doesNotMatch(pintar({ datos: fotos(2) }), /in-pie/)
+  assert.doesNotMatch(pintar({ datos: { fotos: fotos(2) } }), /in-pie/)
 })
 
-test('Inicio: sin fotos, cargando y error', () => {
-  assert.match(pintar({ datos: [] }), /Todavía no hay fotos/)
-  assert.match(pintar({ cargando: true }), /Cargando/)
+test('Inicio: cargando y error', () => {
+  assert.match(pintar({ cargando: true }), /in-espera.*Cargando/)
   assert.match(pintar({ datos: null, fallo: new Error('prueba') }), /Reintentar/)
 })
 
