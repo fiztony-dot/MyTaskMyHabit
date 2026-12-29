@@ -55,11 +55,12 @@ El registro es `web/src/components/layout/modulos.jsx`. De ahí salen el menú, 
 
 1. Crear su página en `web/src/pages/`, con `AppLayout`, `Rail` y `CabeceraModulo modulo="<clave>"`, como las demás.
 2. Añadir su entrada al registro: `clave`, `nombre`, `subtitulo`, `icono` (trazos SVG), `ruta` y `app` (lo que se guarda como último módulo abierto). `patron` si la ruta lleva parámetros y `privado: true` si solo lo ve su dueño (hace falta que el usuario traiga un campo con la misma `clave`).
-3. En `web/src/App.jsx`, apuntar su página en `PAGINAS` con la misma `clave`.
+3. En `web/src/App.jsx`, declarar su página con `diferido(() => import(...))` y apuntarla en `PAGINAS` con la misma `clave`. Sus hojas de estilo se apuntan además en `web/src/estilos.js`.
 4. Si sale en Inicio, su resumen (abajo).
 
 - **Orden:** el del registro es el del menú: Inicio, MyTasks, MyHabits, MyExercise, MyFood, MyTravels.
-- **Fallos:** cada ruta de módulo va dentro de `ModuloSeguro`: si la página falla al pintarse, se ve el aviso con «Reintentar» y el menú sigue funcionando. No cubre un error al cargar el fichero (todo va en un solo paquete) ni los de peticiones o botones, que cada página trata por su cuenta.
+- **Fallos:** cada ruta de módulo va dentro de `ModuloSeguro`: si la página falla al pintarse, se ve el aviso con «Reintentar» y el menú sigue funcionando. Cubre también el fallo al descargar el código del módulo (ahí «Reintentar» recarga la página, que trae la versión nueva). No cubre los de peticiones o botones, que cada página trata por su cuenta.
+- **Carga por separado (B2):** cada página y cada resumen se descargan al abrirlos. El CSS va en una sola hoja (`cssCodeSplit: false`) y su orden lo fija `estilos.js`.
 - **Barra lateral:** probada con ocho opciones a 1280×800; los botones encogen de 74 a 63 px (nunca menos de 44).
 - **Logo de la barra:** 68×68 px; la imagen `web/src/assets/logo-menu.webp` mide 204×204 (nítida a 2x).
 - **Barra inferior del móvil:** con cinco módulos queda justa; un sexto pedirá otro diseño.
@@ -73,6 +74,7 @@ El registro es `web/src/components/layout/modulos.jsx`. De ahí salen el menú, 
 
 - carga lo suyo (`useCarga` de `comun.jsx`), y muestra `Cargando`, `Fallo` con «Reintentar» o una `Nota` si no hay datos (no ceros);
 - usa los mismos cálculos que su módulo, para que las cifras coincidan (si viven dentro de una página, se llevan a `web/src/lib/`);
+- exporta aparte `Vista` (solo pinta) y se prueba en `web/tests/inicio.test.js`: cargando, error, sin datos y sus cifras;
 - no importa CSS ni nada de `components/layout/` (evita ciclos con el registro); sus estilos van en `inicio.css`, solo con tokens.
 
 ---

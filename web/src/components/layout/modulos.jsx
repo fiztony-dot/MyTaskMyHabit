@@ -1,8 +1,10 @@
-import ResumenTareas from '../inicio/ResumenTareas'
-import ResumenHabitos from '../inicio/ResumenHabitos'
-import ResumenEjercicio from '../inicio/ResumenEjercicio'
-import ResumenFood from '../inicio/ResumenFood'
-import ResumenViajes from '../inicio/ResumenViajes'
+import { diferido } from '../diferido'
+
+const ResumenTareas = diferido(() => import('../inicio/ResumenTareas'))
+const ResumenHabitos = diferido(() => import('../inicio/ResumenHabitos'))
+const ResumenEjercicio = diferido(() => import('../inicio/ResumenEjercicio'))
+const ResumenFood = diferido(() => import('../inicio/ResumenFood'))
+const ResumenViajes = diferido(() => import('../inicio/ResumenViajes'))
 
 /**
  * Registro de módulos: el único sitio con el nombre, subtítulo, icono, ruta y resumen de cada uno.

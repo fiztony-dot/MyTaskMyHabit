@@ -1,9 +1,9 @@
-import { Component, Fragment } from 'react'
+import { Component, Fragment, Suspense } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import CabeceraModulo from '../components/layout/CabeceraModulo'
-import { Fallo } from '../components/inicio/comun'
+import { Cargando, Fallo } from '../components/inicio/comun'
 import { esMovil, MODULOS, rutaUltimoModulo } from '../components/layout/modulos'
 import { useAuth } from '../hooks/useAuth'
 import '../styles/inicio.css'
@@ -12,11 +12,14 @@ import '../styles/inicio.css'
 class BloqueSeguro extends Component {
   state = { fallo: false, intento: 0 }
 
-  static getDerivedStateFromError() {
-    return { fallo: true }
+  static getDerivedStateFromError(error) {
+    return { fallo: true, descarga: error?.descarga === true }
   }
 
-  reintentar = () => this.setState((s) => ({ fallo: false, intento: s.intento + 1 }))
+  reintentar = () => {
+    if (this.state.descarga) window.location.reload()
+    else this.setState((s) => ({ fallo: false, intento: s.intento + 1 }))
+  }
 
   render() {
     if (this.state.fallo) return <Fallo texto={`No se ha podido mostrar el resumen de ${this.props.nombre}.`} onReintentar={this.reintentar} />
@@ -49,7 +52,7 @@ export default function Inicio() {
                 <h2>{m.nombre}</h2>
                 <Link to={m.ruta} aria-label={`Abrir ${m.nombre}`}>Abrir</Link>
               </header>
-              <BloqueSeguro nombre={m.nombre}><m.resumen /></BloqueSeguro>
+              <BloqueSeguro nombre={m.nombre}><Suspense fallback={<Cargando />}><m.resumen /></Suspense></BloqueSeguro>
             </section>
           ))}
         </div>

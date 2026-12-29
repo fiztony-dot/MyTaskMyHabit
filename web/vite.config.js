@@ -42,5 +42,7 @@ export default defineConfig({
   ],
   build: {
     outDir: 'dist',
+    // Una sola hoja: el orden de los estilos no depende de qué módulo se abra primero
+    cssCodeSplit: false,
   },
 })

@@ -1,0 +1,21 @@
+// Todas las hojas, en su orden de siempre. Las páginas se descargan aparte, pero sus estilos van juntos
+// desde el arranque (cssCodeSplit: false): la cascada no depende de qué módulo se abra primero.
+// Una hoja nueva de una página se apunta también aquí.
+import './components/AvisoSesion.css'
+import './styles/auth.css'
+import './styles/marco.css'
+import './styles/layout.css'
+import './styles/rail.css'
+import './styles/tareas.css'
+import './styles/categorias.css'
+import './styles/lugares.css'
+import './styles/travel.css'
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/newsreader/latin-400.css'
+import '@fontsource/newsreader/latin-500.css'
+import './styles/tokens-rediseno.css'
+import './styles/habitos.css'
+import './styles/ejercicio.css'
+import './styles/myfood.css'
+import './styles/inicio.css'

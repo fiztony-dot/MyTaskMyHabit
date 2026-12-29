@@ -1,23 +1,28 @@
+import './estilos'
 import { useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import AvisoSesion from './components/AvisoSesion'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import Login from './pages/Login'
-import Tareas from './pages/Tareas'
-import Categorias from './pages/Categorias'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import CambiarPassword from './pages/CambiarPassword'
-import MyTravel from './pages/MyTravel'
-import Habitos from './pages/Habitos'
-import Ejercicio from './pages/Ejercicio'
-import MyFood from './pages/MyFood'
-import Inicio from './pages/Inicio'
 import { NOMBRE_APP } from './nombreApp'
 import ProtectedRoute from './components/ProtectedRoute'
 import ModuloSeguro from './components/layout/ModuloSeguro'
 import { esMovil, MODULOS, moduloDeRuta, rutaUltimoModulo } from './components/layout/modulos'
+
+import { diferido } from './components/diferido'
+
+// El código de cada módulo se descarga al abrirlo. Los estilos van todos juntos (vite.config.js)
+const Tareas = diferido(() => import('./pages/Tareas'))
+const Categorias = diferido(() => import('./pages/Categorias'))
+const MyTravel = diferido(() => import('./pages/MyTravel'))
+const Habitos = diferido(() => import('./pages/Habitos'))
+const Ejercicio = diferido(() => import('./pages/Ejercicio'))
+const MyFood = diferido(() => import('./pages/MyFood'))
+const Inicio = diferido(() => import('./pages/Inicio'))
 
 // La página de cada módulo del registro
 const PAGINAS = { inicio: Inicio, tareas: Tareas, viajes: MyTravel, habitos: Habitos, ejercicio: Ejercicio, myfood: MyFood }
