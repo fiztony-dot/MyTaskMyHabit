@@ -119,6 +119,13 @@ function Seccion() {
       return corregir({ ficha: anotado, cambios, apuntes: true }).then(corregido, (err) => window.alert(mensajeDe(err)))
     }
     if (editar) return setEditando(editar)
+    const { responder, ficha } = b.dataset
+    if (responder) {
+      // una corrección por alimento: «Aceptar los N seguros» trae varios
+      b.disabled = true
+      return Promise.all(ficha.split(' ').map((ref) => corregir({ ficha: ref, cambios: { completar: responder }, apuntes: false })))
+        .then(corregido, (err) => { window.alert(mensajeDe(err)); return corregido() })
+    }
     if (abre) { Object.assign(vista.current, { periodo: abre, ancla: t }); return repintar() }
     if (verAlimento !== undefined) { Object.assign(vista.current, { alimento: verAlimento, buscar: '' }); return ir('alimentos') }
     if (ver) return ir(ver)

@@ -388,31 +388,81 @@ const decir = (v) => `${gramos(v)} g`;
 const barraLimite = (t) => (t.fraccion === null ? '' : `<div class="medida ${t.estado}" role="img" aria-label="${Math.round(t.fraccion * 100)} %"><span style="width:${Math.min(100, t.fraccion * 100)}%"></span></div>`);
 const estadoTexto = { bien: ['bien', 'Dentro'], encima: ['encima', 'Por encima'], falta: ['encima', 'Falta'], sin: ['', 'Sin comparar'] };
 
+// ---- completar datos ----------------------------------------------------------------------
+const NOMBRE_DATO = { grupo: 'Grupo', nova: 'Procesado', saturadas: 'Saturadas', fibra: 'Fibra', azucares: 'Azúcares', sal: 'Sal', epa: 'EPA', dha: 'DHA', ala: 'ALA (omega 3 vegetal)' };
+const PROCESADO = [null, 'Sin procesar', 'Ingrediente de cocina', 'Procesado', 'Ultraprocesado'];
+const valorDato = (k, v) => (k === 'grupo' ? C.GRUPOS.find(([c]) => c === v)?.[1] : k === 'nova' ? PROCESADO[v]
+  : typeof v === 'number' ? `${v.toLocaleString('es-ES', { maximumFractionDigits: v < 1 ? 2 : 1 })} g` : null) ?? 'No está claro';
+
+/** Los alimentos que esperan respuesta, primero los que más calorías ponen. */
+export function porCompletar(d) {
+  const total = d.apuntes.reduce((s, a) => s + (a.n.kcal ?? 0), 0);
+  return (d.fichas ?? []).filter((f) => f.c && (Object.keys(f.c.propuesta).length || f.c.foto))
+    .map((f) => {
+      const en = new Set(f.en);
+      const kcal = d.apuntes.reduce((s, a) => s + (en.has(a.alimento.indice) ? a.n.kcal ?? 0 : 0), 0);
+      return { f, kcal, pct: total > 0 ? Math.round((kcal * 100) / total) : 0 };
+    })
+    .sort((a, b) => b.kcal - a.kcal);
+}
+
+function tarjetaCompletar({ f, pct }) {
+  const p = f.c.propuesta;
+  const filas = ['grupo', 'nova', 'saturadas', 'fibra', 'azucares', 'sal', 'ala', 'epa', 'dha'].filter((k) => p[k]).map((k) => [NOMBRE_DATO[k], valorDato(k, p[k].v)]);
+  if (f.c.foto && !p.nova) filas.push([NOMBRE_DATO.nova, 'No está claro']);
+  const motivo = f.c.foto ? 'Con una foto de los ingredientes se sabría: hazla en el móvil.' : `${[...new Set(Object.values(p).map((x) => x.de))].join('. ')}.`;
+  return tarjeta('limite', `<h2>${esc(f.nombre)}</h2><p class="nota">${pct} % de tus calorías</p>
+    ${filas.map(([n, v]) => `<div class="fila entre"><span class="gris">${n}</span><span>${v}</span></div>`).join('')}
+    <p class="nota">${esc(motivo)}</p>
+    <div class="fila">${Object.keys(p).length ? `<button class="mf-boton principal" data-responder="aceptar" data-ficha="${esc(f.ref)}">Aceptar</button>` : ''}
+    <button class="mf-boton" data-editar="${esc(f.ref)}">Corregir</button>
+    <button class="mf-enlace" data-responder="nose" data-ficha="${esc(f.ref)}">No lo sé</button></div>`);
+}
+
+function completarPantalla() {
+  const lista = porCompletar(datos);
+  const seguros = lista.filter((x) => x.f.c.seguro && Object.keys(x.f.c.propuesta).length);
+  return `<div><button class="mf-enlace" data-completar="no">‹ Volver al análisis</button></div>
+    <h2 class="bloque">Completar datos</h2>
+    ${nota(lista.length ? 'He buscado lo que falta. Revisa y acepta: primero salen los que más pesan en lo que comes.' : 'No queda nada por responder. Lo demás se completa solo en el móvil.')}
+    <div class="tres-tarjetas">${lista.map(tarjetaCompletar).join('')}</div>
+    ${seguros.length ? `<div><button class="mf-boton principal" data-responder="aceptar" data-ficha="${esc(seguros.map((x) => x.f.ref).join(' '))}">${seguros.length === 1 ? 'Aceptar el seguro' : `Aceptar los ${seguros.length} seguros`}</button></div>` : ''}`;
+}
+
+function avisoCompletar(b) {
+  if (b.completos >= C.COMPLETOS_BASTA) return '';
+  return tarjeta('limite', `<div class="fila entre"><div><h3>Datos completos: ${b.completos}&nbsp;%</h3>
+    <p class="nota">${cuantos(b.porCompletar, 'alimento por completar', 'alimentos por completar')}</p></div>
+    <button class="mf-boton" data-completar="si">Completar ›</button></div>
+    ${desplegable('Cómo se calcula', nota('De cada alimento del periodo se miran ocho datos: fibra, sal, azúcares, grasas saturadas, omega 3 de pescado, omega 3 vegetal, grupo y procesado. El porcentaje es la parte que se conoce, pesando cada alimento por las calorías que te ha dado.'))}`);
+}
+
 function cuerpoTarjeta(r, t, minimo) {
   const unidad = t.id === 'omega_pescado' ? (v) => `${entero(v * 1000)} mg` : decir;
-  return `${t.lineas.map((l, i) => `<p${i === 0 ? ' class="destacado"' : ''}>${l}</p>`).join('')}${barraLimite(t)}
-    ${t.avisos.map((a) => `<p class="nota">${a}</p>`).join('')}
+  return `${t.lineas.map((l, i) => `<p${i === 0 ? ' class="destacado"' : ''}>${esc(l)}</p>`).join('')}${barraLimite(t)}
+    ${t.avisos.map((a) => `<p class="nota">${esc(a)}</p>`).join('')}
     ${t.principales.length ? `<h3>${t.id === 'azucares' ? 'De dónde vienen los añadidos' : 'Lo que más aporta'}</h3>${lista(t.principales)}` : ''}
     ${t.sinDato.length ? desplegable(cuantos(t.sinDato.length, 'alimento sin este dato', 'alimentos sin este dato'), `<ul>${t.sinDato.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`) : ''}
     ${t.porDia.length > 1 ? porDias(r, { ...t, minimo }, unidad) : ''}`;
 }
 
-const pildora = (estado, minimo) => {
-  const [clase, texto] = estadoTexto[estado];
-  return clase ? `<span class="pildora ${clase}">${minimo && estado === 'bien' ? 'Cumplido' : texto}</span>` : `<span class="gris">${texto}</span>`;
+const pildora = (t) => {
+  const clase = t.etiqueta === 'Casi' ? '' : estadoTexto[t.estado][0];
+  return t.estado === 'sin' ? `<span class="gris">${t.etiqueta}</span>` : `<span class="pildora ${clase}">${t.etiqueta}</span>`;
 };
 
 function analisisPantalla(r) {
+  if (vista.completar && datos.editable) return completarPantalla();
   const b = C.balance(r, vista.periodo);
   if (!b.dias) return tarjeta('', nota('No hay nada anotado en este periodo.'));
-  const una = (t, minimo, extra = '') => tarjeta('limite', `<div class="fila entre"><h2>${t.nombre} ${b.cuando}</h2>${pildora(t.estado, minimo)}</div>${cuerpoTarjeta(r, t, minimo)}${extra}`);
+  const una = (t, minimo, extra = '') => tarjeta('limite', `<div class="fila entre"><h2>${t.nombre} ${b.cuando}</h2>${pildora(t)}</div>${cuerpoTarjeta(r, t, minimo)}${extra}`);
   const [fibra, pescado, vegetal] = b.asegurar;
   const omega = tarjeta('limite', `<h2>Omega 3 ${b.cuando}</h2>
-    ${[[pescado, 'De pescado (EPA y DHA)'], [vegetal, 'Vegetal (ALA)']].map(([t, n]) => `<div class="fila entre"><h3>${n}</h3>${pildora(t.estado, true)}</div>${cuerpoTarjeta(r, t, true)}`).join('')}`);
-  return `${b.avisos.map((a) => `<p class="nota">${a}</p>`).join('')}
-    <h2 class="bloque">Cómo comes</h2><div class="dos-columnas">${piramide(b)}${tarjetaUltra(b.ultra)}</div>
+    ${[[pescado, 'De pescado (EPA y DHA)'], [vegetal, 'Vegetal (ALA)']].map(([t, n]) => `<div class="fila entre"><h3>${n}</h3>${pildora(t)}</div>${cuerpoTarjeta(r, t, true)}`).join('')}`);
+  return `${datos.editable ? avisoCompletar(b) : ''}${b.avisos.map((a) => `<p class="nota">${a}</p>`).join('')}
     <h2 class="bloque">A limitar</h2><div class="tres-tarjetas">${b.limitar.map((t) => una(t, false, t.id === 'azucares' ? desplegable('Qué son los azúcares añadidos', nota(EXPLICA_ANADIDOS)) : '')).join('')}</div>
     <h2 class="bloque">A asegurar</h2><div class="dos-iguales">${una(fibra, true)}${omega}</div>
+    <h2 class="bloque">Cómo comes</h2><div class="dos-columnas">${piramide(b)}${tarjetaUltra(b.ultra)}</div>
     ${nota('Referencias: raciones de la AESAN (2022); azúcares añadidos, saturadas y sal, de la OMS. Es orientativo, no un consejo médico.')}`;
 }
 
@@ -455,6 +505,8 @@ export function cuerpo(d, v, dia, p) {
     const [x, y] = C.rango(periodo, C.mover(periodo, vista.ancla, -1));
     return barra + (!r.dias && r.enCurso ? soloHoy(r, p) : resumenPantalla(r, C.resumen(datos, x, y, hoy)));
   }
+  if (p !== 'analisis') vista.completar = false;
+  else if (vista.completar && datos.editable) return completarPantalla();
   return barra + (p === 'diario' ? diarioPantalla() : p === 'alimentos' ? alimentosPantalla(r.conHoy()) : analisisPantalla(r));
 }
 
@@ -466,6 +518,7 @@ export function pulsar(v, d, pestana) {
   if (d.periodo) v.periodo = d.periodo;
   else if (d.mover) v.ancla = C.moverHasta(pestana === 'diario' ? periodoDiario(v) : v.periodo, v.ancla, +d.mover, hoy);
   else if (d.dia) v.dia = d.dia;
+  else if (d.completar) v.completar = d.completar === 'si';
   else if (d.nutriente) v.nutriente = d.nutriente;
   else if (d.nivel) v.nivel = v.nivel === d.nivel ? null : d.nivel;
   else if (d.alimento !== undefined) v.alimento = d.alimento;

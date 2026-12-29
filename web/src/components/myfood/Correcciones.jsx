@@ -3,7 +3,7 @@ import { cancelarCorreccion, corregir, deshacerCorreccion, mensajeDe } from '../
 import * as C from '../../lib/myfood/calc.js'
 
 const NUTRIENTES = { kcal: 'Calorías (kcal)', grasas: 'Grasas (g)', saturadas: 'Saturadas (g)', hidratos: 'Hidratos (g)', azucares: 'Azúcares (g)', fibra: 'Fibra (g)', proteinas: 'Proteínas (g)', sal: 'Sal (g)' }
-const NOMBRES = { nombre: 'nombre', marca: 'marca', porMl: 'g o ml', racion: 'ración', grupo: 'grupo', nova: 'ultraprocesado', kcal: 'calorías', grasas: 'grasas', saturadas: 'saturadas', hidratos: 'hidratos', azucares: 'azúcares', fibra: 'fibra', proteinas: 'proteínas', sal: 'sal' }
+const NOMBRES = { nombre: 'nombre', marca: 'marca', porMl: 'g o ml', racion: 'ración', grupo: 'grupo', nova: 'ultraprocesado', completar: 'datos propuestos', kcal: 'calorías', grasas: 'grasas', saturadas: 'saturadas', hidratos: 'hidratos', azucares: 'azúcares', fibra: 'fibra', proteinas: 'proteínas', sal: 'sal' }
 
 const escrito = (v) => (v === null || v === undefined ? '' : String(Math.round(v * 1000) / 1000).replace('.', ','))
 /** Coma o punto. `null` si está vacío; `undefined` si no es un número. */
@@ -123,6 +123,12 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
         )}
         <p className="nota">El grupo y el ultraprocesado valen para todo. El cambio llega al móvil cuando abras MyFood.</p>
         {fallo && <p className="aviso-caja" role="alert">{fallo}</p>}
+        {Object.keys(ficha.c?.origen ?? {}).length > 0 && (
+          <details>
+            <summary>De dónde sale cada valor</summary>
+            {Object.entries(ficha.c.origen).map(([k, de]) => <p key={k} className="nota">{ORIGEN[k] ?? k}: {de}</p>)}
+          </details>
+        )}
         <div className="fila">
           <button className="mf-boton principal" disabled={!listo}>Guardar</button>
           <button type="button" className="mf-boton" onClick={onCerrar}>Cancelar</button>
@@ -134,7 +140,8 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
 
 const dicho = (k, v) => (v === null || v === undefined ? 'sin dato' : k === 'porMl' ? (v ? 'ml' : 'g')
   : k === 'nova' ? (v === 4 ? 'sí' : 'no') : k === 'grupo' ? (C.GRUPOS.find(([c]) => c === v)?.[1] ?? v) : typeof v === 'number' ? escrito(v) : v)
-const resumen = (c) => Object.keys(c.cambios).map((k) => `${NOMBRES[k]} ${dicho(k, c.antes[k])} → ${dicho(k, c.cambios[k])}`).join(', ')
+const ORIGEN = { ...NOMBRES, ala: 'ALA (omega 3 vegetal)', epa: 'EPA', dha: 'DHA', nova: 'procesado' }
+const resumen = (c) => c.cambios.completar ? (c.cambios.completar === 'aceptar' ? 'datos propuestos aceptados' : 'marcado como «No lo sé»') : Object.keys(c.cambios).map((k) => `${NOMBRES[k]} ${dicho(k, c.antes[k])} → ${dicho(k, c.cambios[k])}`).join(', ')
 
 /** Lo que va de camino al móvil y lo que ha pasado estos días con lo enviado. */
 export function Pendientes({ lista, onCambio }) {

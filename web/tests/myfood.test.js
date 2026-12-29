@@ -56,3 +56,37 @@ test('el service worker no guarda nada de MyFood', () => {
   assert.equal(seGuarda(new URL('https://api.myafiappdomain.com/api/myfood/datos')), false)
   assert.equal(seGuarda(new URL('https://api.myafiappdomain.com/api/tareas')), true)
 })
+
+const conPropuesta = () => {
+  const envio = structuredClone(escenarios[0].envio)
+  // el escenario no trae fichas: una del primer alimento anotado
+  const de = envio.apuntes[0][2]
+  const i = { ref: '1-100', nombre: envio.alimentos[de][0], marca: null, porMl: false, racion: null, n: C.CAMPOS.map(() => 1), grupo: null, nova: null, apuntes: 1, en: [de], ok: false }
+  envio.fichas = [i]
+  i.c = { origen: {}, propuesta: { fibra: { v: 3, de: 'Ciqual, como «pan»' }, sal: { v: 1, de: 'Ciqual, como «pan»' } }, foto: false, seguro: true, omega: [null, null, null] }
+  const j = C.CAMPOS.indexOf('fibra')
+  i.n[j] = null
+  for (const a of envio.apuntes) if (i.en.includes(a[2])) a[4 + j] = null
+  return { envio, ficha: i, j }
+}
+
+test('Completar datos: se enseña lo propuesto y aceptarlo solo rellena lo que faltaba', () => {
+  const { envio, ficha, j } = conPropuesta()
+  const datos = C.preparar(envio)
+  datos.editable = true
+  const vista = { ...nuevaVista(escenarios[0].hoy), completar: true }
+  const html = cuerpo(datos, vista, escenarios[0].hoy, 'analisis')
+  assert.match(html, /Completar datos/)
+  assert.match(html, /data-responder="aceptar"/)
+  assert.match(html, /Aceptar el seguro/)
+  const c = (v) => ({ id: 1, ficha: ficha.ref, superpuesta: true, apuntes: false, cambios: { completar: v } })
+  const si = C.conCorrecciones(envio, [c('aceptar')])
+  const suyos = si.apuntes.filter((a) => ficha.en.includes(a[2]))
+  assert.ok(suyos.length && suyos.every((a) => a[4 + j] === (3 * a[3]) / 100))
+  assert.deepEqual(si.apuntes.map((a) => [a[4], a[5]]), envio.apuntes.map((a) => [a[4], a[5]]))
+  assert.equal(C.problemaCambios({ completar: 'aceptar' }), null)
+  assert.notEqual(C.problemaCambios({ completar: 'otra' }), null)
+  const no = C.conCorrecciones(envio, [c('nose')])
+  assert.deepEqual(no.apuntes, envio.apuntes)
+  assert.deepEqual(no.fichas[0].c.propuesta, {})
+})
