@@ -3,6 +3,8 @@ package com.example.mistareasapp.ui.screens.habits
 import android.widget.Toast
 import com.example.mistareasapp.data.habits.puedeBorrarPausa
 import com.example.mistareasapp.data.habits.puedeReanudar
+import com.example.mistareasapp.data.habits.pausaProgramada
+import com.example.mistareasapp.data.habits.textoPausaProgramada
 import com.example.mistareasapp.ui.components.habits.ObservarCambioDeDia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -194,6 +196,7 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
     var mostrarPausaDialog by remember { mutableStateOf(false) }
     var mostrarHistorialPausas by remember { mutableStateOf(false) }
     var pausaAEliminar by remember { mutableStateOf<com.example.mistareasapp.data.habits.HabitoPausa?>(null) }
+    val programada = if (habito.pausado) null else pausasHabito.pausaProgramada(hoy)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -374,6 +377,11 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
                 }
             }
 
+            programada?.let { p ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(textoPausaProgramada(p), fontSize = 11.sp, color = cardIcono)
+            }
+
             // Fila de acciones: badge semanal (solo semanales) + editar + vista mensual + pausar
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -486,31 +494,54 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
         }
     }
 
-    // Diálogo de pausa / reanudación
+    // Diálogo de pausa / reanudación / cambio de una pausa programada
     if (mostrarPausaDialog) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
+        val inicial = programada?.fechaInicio?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = inicial ?: System.currentTimeMillis())
+        val elegida = datePickerState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+        val accion = when {
+            habito.pausado -> "Reanudar"
+            programada != null -> "Cambiar fecha"
+            else -> "Pausar"
+        }
         DatePickerDialog(
             onDismissRequest = { mostrarPausaDialog = false },
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val fecha = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        if (!habito.pausado) viewModel.pausarHabito(habito, fecha)
-                        else if (puedeReanudar(habito.fechaInicioPausa, fecha)) viewModel.despausarHabito(habito, fecha)
-                        else Toast.makeText(context, "La reanudación no puede ser anterior al inicio de la pausa", Toast.LENGTH_LONG).show()
+                    elegida?.let { fecha ->
+                        if (habito.pausado) {
+                            if (puedeReanudar(habito.fechaInicioPausa, fecha)) viewModel.despausarHabito(habito, fecha)
+                            else Toast.makeText(context, "La reanudación no puede ser anterior al inicio de la pausa", Toast.LENGTH_LONG).show()
+                        } else if (programada == null) {
+                            viewModel.pausarHabito(habito, fecha)
+                        } else if (programada.fechaFin?.isAfter(fecha) != false) {
+                            viewModel.cambiarPausaProgramada(programada, fecha)
+                        } else {
+                            Toast.makeText(context, "El inicio tiene que ser anterior al fin de la pausa", Toast.LENGTH_LONG).show()
+                        }
                     }
                     mostrarPausaDialog = false
-                }) { Text(if (habito.pausado) "Reanudar" else "Pausar") }
+                }) { Text(accion) }
             },
-            dismissButton = { TextButton(onClick = { mostrarPausaDialog = false }) { Text("Cancelar") } }
+            dismissButton = {
+                if (programada != null) {
+                    TextButton(onClick = {
+                        viewModel.eliminarPausa(habito, programada)
+                        mostrarPausaDialog = false
+                    }) { Text("Quitar pausa", color = MaterialTheme.colorScheme.error) }
+                }
+                TextButton(onClick = { mostrarPausaDialog = false }) { Text("Cancelar") }
+            }
         ) {
             DatePicker(
                 state = datePickerState,
                 title = {
-                    Text(
-                        if (habito.pausado) "Fecha de reanudación" else "Fecha de inicio de pausa",
-                        modifier = Modifier.padding(16.dp)
-                    )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(if (habito.pausado) "Fecha de reanudación" else "Fecha de inicio de pausa")
+                        if (!habito.pausado && elegida?.isAfter(hoy) == true) {
+                            Text("Desde esa fecha el hábito pasará a pausa.", fontSize = 12.sp)
+                        }
+                    }
                 }
             )
         }
@@ -529,7 +560,7 @@ fun HabitoListadoCard(item: HabitoConHistorialSemanal, hoy: LocalDate, viewModel
                         val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale("es"))
                         pausasHabito.forEach { p ->
                             val inicio = p.fechaInicio.format(fmt)
-                            val fin = p.fechaFin?.format(fmt) ?: "activo"
+                            val fin = p.fechaFin?.format(fmt) ?: if (p.fechaInicio.isAfter(hoy)) "programada" else "activo"
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()

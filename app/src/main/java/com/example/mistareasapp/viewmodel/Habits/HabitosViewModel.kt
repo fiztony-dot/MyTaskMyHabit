@@ -1,5 +1,7 @@
 package com.example.mistareasapp.viewmodel.Habits
 
+import com.example.mistareasapp.data.habits.pausaEn
+import com.example.mistareasapp.data.habits.pesoConPausa
 import com.example.mistareasapp.data.habits.CopiasHabitos
 import com.example.mistareasapp.data.habits.MotivoCopia
 import com.example.mistareasapp.data.habits.puedeBorrarPausa
@@ -69,6 +71,13 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     private val dia = DiaHabitos()
     val fechaSeleccionada = dia.seleccionada
     val hoy = dia.hoy
+
+    // Al abrir, al cambiar de día y al cambiar los hábitos: una pausa programada empieza sola
+    init {
+        viewModelScope.launch {
+            combine(todosLosHabitos, dia.hoy) { _, fecha -> fecha }.collect { habitoDao.ponerAlDiaPausas(it) }
+        }
+    }
     // Reemite al cambiar la fecha elegida y también al cambiar el día del sistema
     private val fechaYDia = combine(dia.seleccionada, dia.hoy) { elegida, _ -> elegida }
 
@@ -271,10 +280,10 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
     fun pausarHabito(habito: Habito, fechaInicio: LocalDate) {
         viewModelScope.launch {
             if (!puedeCambiarPausa(fechaInicio)) return@launch
-            habitoDao.pausar(
-                habito.copy(pausado = true, fechaInicioPausa = fechaInicio, fechaFinPausa = null),
-                com.example.mistareasapp.data.habits.HabitoPausa(habitoId = habito.id, fechaInicio = fechaInicio, fechaFin = null)
-            )
+            val pausa = com.example.mistareasapp.data.habits.HabitoPausa(habitoId = habito.id, fechaInicio = fechaInicio, fechaFin = null)
+            // Con inicio futuro el hábito no cambia: pasará a pausa cuando llegue la fecha
+            if (fechaInicio.isAfter(LocalDate.now())) habitoDao.insertarPausa(pausa)
+            else habitoDao.pausar(habito.copy(pausado = true, fechaInicioPausa = fechaInicio, fechaFinPausa = null), pausa)
         }
     }
 
@@ -295,7 +304,25 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
         if (!puedeReanudar(habito.fechaInicioPausa, fechaFin)) return
         viewModelScope.launch {
             if (!puedeCambiarPausa(fechaFin)) return@launch
-            habitoDao.reanudar(habito.copy(pausado = false, fechaFinPausa = fechaFin), fechaFin)
+            val hoy = LocalDate.now()
+            val vigente = habitoDao.obtenerPausas(habito.id).pausaEn(hoy)
+            val reanudado = habito.copy(pausado = false, fechaFinPausa = fechaFin)
+            if (vigente != null && (fechaFin.isAfter(hoy) || vigente.fechaFin != null)) {
+                // Con reanudación futura sigue en pausa hasta ese día: solo se le pone fin al periodo
+                habitoDao.actualizarPausa(vigente.copy(fechaFin = fechaFin))
+                if (!fechaFin.isAfter(hoy)) habitoDao.actualizarHabito(reanudado)
+            } else {
+                habitoDao.reanudar(reanudado, fechaFin)
+            }
+        }
+    }
+
+    /** Cambia el inicio de una pausa que aún no ha empezado; si la nueva fecha ya llegó, entra en pausa. */
+    fun cambiarPausaProgramada(pausa: com.example.mistareasapp.data.habits.HabitoPausa, fechaInicio: LocalDate) {
+        viewModelScope.launch {
+            if (!puedeCambiarPausa(fechaInicio)) return@launch
+            habitoDao.actualizarPausa(pausa.copy(fechaInicio = fechaInicio))
+            habitoDao.ponerAlDiaPausas(LocalDate.now())
         }
     }
 
@@ -600,13 +627,7 @@ class HabitosViewModel(private val habitoDao: HabitoDao) : ViewModel() {
                 val pct = calcularPorcentajeHistorico(habito)
                 val dva = diasVidaEfectivos(habito)
                 val pesoBase = (minOf(dva, 180) * habito.dificultad).toLong()
-                val pesoEfectivo: Long = if (habito.pausado && habito.fechaInicioPausa != null) {
-                    val diasPausado = ChronoUnit.DAYS.between(habito.fechaInicioPausa, hoy).toInt().coerceAtLeast(0)
-                    val factor = maxOf(0.0, (180 - diasPausado) / 180.0)
-                    (pesoBase * factor).toLong()
-                } else {
-                    pesoBase
-                }
+                val pesoEfectivo: Long = pesoConPausa(pesoBase, habito, hoy)
                 // Excluir hábitos pausados cuyo peso ha llegado a 0 (más de 180 días pausados)
                 if (pesoEfectivo <= 0L && habito.pausado) null
                 else DatoCalculo(habito, pct, dva, pesoEfectivo)

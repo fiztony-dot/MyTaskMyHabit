@@ -27,6 +27,8 @@ class HabitoAlertaWorker(context: Context, params: WorkerParameters) : Coroutine
                 guardar = { id, valor -> avisos.edit().putString(id.toString(), valor).apply() }
             )
             val dao = AppDatabase.getDatabase(applicationContext).habitoDao()
+            // Una pausa programada que empieza hoy tiene que callar el aviso aunque no se haya abierto la app
+            dao.ponerAlDiaPausas(ahora.toLocalDate())
             dao.obtenerHabitosConAlertaActiva().forEach { habito ->
                 val hora = habito.horaAlerta ?: return@forEach
                 val momento = HabitoAlertaEvaluador.momentoPendiente(hora, ahora) ?: return@forEach

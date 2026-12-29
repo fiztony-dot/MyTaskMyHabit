@@ -117,6 +117,21 @@ interface HabitoDao {
         cerrarPausaActiva(habito.id, fechaFin)
     }
 
+    /** Pone `pausado` de acuerdo con las fechas de las pausas: una programada empieza o una con fin termina. */
+    @Transaction
+    suspend fun ponerAlDiaPausas(hoy: LocalDate) {
+        obtenerHabitosSinArchivar().forEach { habito ->
+            val alDia = conEstadoDePausa(habito, obtenerPausas(habito.id), hoy)
+            if (alDia != habito) actualizarHabito(alDia)
+        }
+    }
+
+    @Query("SELECT * FROM habitos WHERE archivado = 0")
+    suspend fun obtenerHabitosSinArchivar(): List<Habito>
+
+    @Update
+    suspend fun actualizarPausa(pausa: HabitoPausa)
+
     @Transaction
     suspend fun eliminarHabitoCompleto(habito: Habito) {
         eliminarHistorialDeHabito(habito.id)

@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import com.example.mistareasapp.data.habits.pausaProgramada
+import com.example.mistareasapp.data.habits.textoPausaProgramada
 import com.example.mistareasapp.iconoAEmoji
 import com.example.mistareasapp.iconoEfectivoHabito
 import com.example.mistareasapp.ui.theme.M3CardHabito
@@ -211,6 +213,10 @@ fun PantallaDetalleCalculoHabito(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            pausas.pausaProgramada(java.time.LocalDate.now())?.let { p ->
+                                Text(textoPausaProgramada(p) + ". Hasta entonces cuenta con normalidad.", fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             pausas.forEach { p ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +227,7 @@ fun PantallaDetalleCalculoHabito(
                                             .background(Color(0xFFFFAA50), CircleShape)
                                     )
                                     Text(
-                                        "${p.fechaInicio.format(fmt)} → ${p.fechaFin?.format(fmt) ?: "activo"}",
+                                        "${p.fechaInicio.format(fmt)} → ${p.fechaFin?.format(fmt) ?: if (p.fechaInicio.isAfter(java.time.LocalDate.now())) "programada" else "activo"}",
                                         fontSize = 13.sp, color = Color(0xFFBF5000)
                                     )
                                 }
