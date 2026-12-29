@@ -157,6 +157,15 @@ test('el Resumen de MyFood se ve entero, sin scroll', { skip: !NAVEGADOR && 'no 
     await abrir(ancho, alto, 400, true)
     await mirar(`${alto}-oscuro`)
   }
+  // Inicio y el módulo dicen lo mismo de hoy
+  await abrir(1280, 720, 30)
+  const hoyModulo = await js(`document.querySelector('.mf-res-hoy b').textContent`)
+  const [comido, meta] = hoyModulo.match(/[\d.]+/g).map((x) => Number(x.replaceAll('.', '')))
+  await cdp('Page.navigate', { url: `${ORIGEN}/` })
+  await hasta(`/kcal (te quedan de|por encima de)/.test(document.body.innerText)`)
+  const inicio = (await js('document.body.innerText')).match(/([\d.]+)\s*kcal (te quedan de|por encima de) ([\d.]+)/)
+  assert.equal(Number(inicio[1].replaceAll('.', '')), Math.abs(meta - comido), `Inicio: ${inicio[0]}; módulo: ${hoyModulo}`)
+  assert.equal(Number(inicio[3].replaceAll('.', '')), meta)
   // correcciones: una línea en cualquier pestaña y, en Alimentos, la lista con deshacer
   await abrir(1280, 720, 30)
   assert.equal(await js(`document.querySelectorAll('.mf-cifra').length`), 4)
