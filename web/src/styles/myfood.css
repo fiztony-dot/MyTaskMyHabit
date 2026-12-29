@@ -201,25 +201,42 @@
   .app-layout:has(.mf-raiz) .rail-app-btn { min-width: 0; }
 }
 
-/* Informes */
-.mf-informes { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--rd-esp-3); align-items: start; }
-.mf-lado { display: flex; flex-direction: column; gap: var(--rd-esp-3); min-width: 0; }
+/* Informes: «Nueva pregunta» y «Anteriores» a la izquierda; en el móvil, lo anterior va debajo */
+.mf-informes { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'nueva principal' 'historial principal'; gap: var(--rd-esp-3); align-items: start; }
+.mf-raiz .mf-nueva { grid-area: nueva; min-height: 48px; padding: 12px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio); background: var(--rd-superficie); color: var(--rd-tinta); font-weight: 600; }
+.mf-raiz .mf-nueva.destacada { background: var(--rd-tinta); border-color: var(--rd-tinta); color: var(--rd-superficie); }
+.mf-principal { grid-area: principal; display: flex; flex-direction: column; gap: var(--rd-esp-2); min-width: 0; max-width: 860px; }
+.mf-raiz .mf-principal h3 { margin: var(--rd-esp-2) 0 0; }
+.mf-raiz .mf-principal .nota { margin: 0; }
+.mf-raiz h2.mf-saber { font: 400 var(--rd-titulo)/1.2 var(--rd-serif); margin: 0; }
+.mf-historial { grid-area: historial; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mf-fichas { display: flex; flex-wrap: wrap; gap: 8px; }
+.mf-raiz .mf-ficha { min-height: 38px; padding: 7px 14px; border: 1px solid var(--rd-linea); border-radius: 999px; background: var(--rd-superficie); color: var(--rd-tinta); }
+.mf-raiz .mf-ficha[aria-pressed='true'] { border-color: var(--rd-tinta); background: var(--rd-hundido); font-weight: 600; }
+.mf-raiz .mf-caja { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 12px; border: 1px solid var(--rd-trazo); border-radius: var(--rd-radio-l); background: var(--rd-superficie); }
+.mf-raiz .mf-caja:focus-within, .mf-raiz .mf-seguir:focus-within { border-color: var(--rd-tinta); }
+.mf-raiz .mf-caja textarea { width: 100%; border: 0; padding: 4px 8px; background: transparent; font-size: 1.1rem; }
+.mf-raiz .mf-seguir { display: flex; gap: 8px; margin-top: var(--rd-esp-2); padding: 6px 6px 6px 16px; border: 1px solid var(--rd-trazo); border-radius: 999px; background: var(--rd-superficie); }
+.mf-raiz .mf-seguir input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--rd-tinta); font: inherit; }
+.mf-raiz .mf-seguir .mf-boton { border-radius: 999px; }
+.mf-preparados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mf-raiz .mf-tipo, .mf-raiz .mf-anteriores button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; }
-.mf-raiz .mf-tipo { padding: 10px 14px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio); }
-.mf-raiz .mf-tipo[aria-pressed='true'] { border: 2px solid var(--rd-sube); background: var(--dentro-suave); padding: 9px 13px; }
+.mf-raiz .mf-tipo { justify-content: flex-start; padding: 14px 18px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio); background: var(--rd-superficie); }
+.mf-raiz .mf-tipo:disabled { opacity: .55; }
 .mf-raiz .mf-tipo small, .mf-raiz .mf-anteriores small { color: var(--rd-apagado); font-size: var(--rd-texto-xs); }
+@media (max-width: 900px) {
+  .mf-informes { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'nueva' 'principal' 'historial'; }
+  .mf-preparados { grid-template-columns: minmax(0, 1fr); }
+}
 .mf-periodo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.mf-raiz .mf-periodo .selector { margin: 0; flex-wrap: wrap; justify-content: space-between; }
-.mf-raiz .mf-periodo .selector button { flex: 1 0 auto; padding: 5px 9px; font-size: var(--rd-texto-s); }
-.mf-mover { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: center; }
+.mf-mover { display: flex; align-items: center; gap: 8px; }
 .mf-fechas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mf-fechas label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--rd-texto-s); }
 .mf-raiz .mf-fechas input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--rd-trazo); border-radius: var(--rd-radio-s); background: var(--rd-superficie); color: var(--rd-tinta); }
 .mf-raiz .mf-base { margin: 0; font-weight: 500; }
-.mf-pregunta { display: flex; flex-direction: column; gap: 6px; }
 .mf-raiz textarea { font: inherit; color: var(--rd-tinta); background: var(--rd-superficie); border: 1px solid var(--rd-trazo); border-radius: var(--rd-radio); padding: 8px 12px; resize: vertical; }
 .mf-raiz .mf-boton.principal { padding: 11px 14px; font-weight: 500; }
-.mf-anteriores { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.mf-anteriores { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
 .mf-anteriores li { border-top: 1px solid var(--rd-linea); }
 .mf-raiz .mf-anteriores button { padding: 8px 6px; border-radius: var(--rd-radio-s); overflow-wrap: anywhere; }
 .mf-raiz .mf-anteriores button[aria-current] { background: var(--rd-activo); }
@@ -240,10 +257,6 @@
 .mf-velo { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 24px; background: color-mix(in srgb, var(--rd-tinta) 45%, transparent); }
 .mf-raiz .mf-velo > .tarjeta { width: min(860px, 100%); max-height: 100%; overflow: auto; }
 .mf-raiz pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: var(--rd-texto-xs); background: var(--rd-superficie-suave); padding: 10px; border-radius: var(--rd-radio); }
-@media (max-width: 900px) {
-  .mf-informes { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* el ámbar de algunas paletas es muy claro: como texto se oscurece con la tinta */
 .mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); }
 
@@ -321,5 +334,4 @@
 .mf-tarjeta-cambios .punto.p-proteinas { background: var(--proteinas); }
 .mf-tarjeta-cambios .punto.p-hidratos { background: var(--hidratos); }
 .mf-tarjeta-cambios .punto.p-grasas { background: var(--grasas); }
-.mf-raiz .mf-otra { align-self: flex-start; }
 .mf-raiz .mf-borrar { align-self: flex-start; font-size: var(--rd-texto-s); }

@@ -1,7 +1,7 @@
 // El periodo de un informe: qué fechas son, cómo se dicen y qué hay anotado. El servidor vuelve a comprobarlo todo.
 import * as C from './calc.js'
 
-export const PERIODOS_INFORME = [['semana', 'Semana'], ['mes', 'Mes'], ['trimestre', '3 meses'], ['anio', 'Año'], ['libre', 'Personalizado']]
+export const PERIODOS_INFORME = [['semana', 'Semana'], ['mes', 'Mes'], ['trimestre', '3 meses'], ['anio', 'Año'], ['libre', 'Fechas']]
 
 const fmt = (t, o) => C.fecha(t).toLocaleDateString('es-ES', { timeZone: 'UTC', ...o })
 const mes = (t) => fmt(t, { month: 'long' })
