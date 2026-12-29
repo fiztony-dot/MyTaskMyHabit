@@ -21,7 +21,7 @@ const corta = (t) => fmt(t, { day: 'numeric', month: 'short' }).replace('.', '')
 let datos = null;
 let hoy = '';
 let vista = null;
-const SIN_DIAS = 'Las medias empiezan mañana, cuando termine el primer día.';
+const SIN_DIAS = 'Las medias empiezan mañana.';
 
 export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, nivel: null, nutriente: 'kcal', buscar: '', alimento: null });
 
@@ -57,7 +57,7 @@ function grafica(barras, descripcion) {
       <div class="zona">
         ${b.partes.length ? `<div class="barra" style="height:${(b.partes.reduce((s, p) => s + p[0], 0) / maximo) * 100}%">
           ${b.signo ? `<i class="signo">${b.signo}</i>` : ''}
-          ${b.partes.map((p) => `<span class="${p[1]}" style="flex-grow:${p[0]}"></span>`).join('')}</div>` : '<div class="nada"></div>'}
+          ${b.partes.map((p) => `<span class="${p[1]}" style="flex-grow:${p[0]}"></span>`).join('')}</div>` : ''}
         ${b.marca ? `<div class="marca" style="bottom:${(b.marca / maximo) * 100}%"></div>` : ''}
       </div>
       <small>${i % cada === 0 ? esc(b.etiqueta) : '&nbsp;'}</small>
@@ -81,14 +81,14 @@ function graficaCalorias(r) {
     const valor = media(t.dias.map((d) => t.origen.kcalDe(d)));
     const marca = media((t.dias.length ? t.dias : [t.t]).map((d) => r.meta(d).kcal).filter((v) => v > 0));
     const fuera = !t.enCurso && valor !== null && marca && !C.cumplido(valor, marca);
-    const estado = valor === null ? 'sin anotar' : `${entero(valor)} kcal${marca ? `, objetivo ${entero(marca)}${t.enCurso ? '' : `, ${fuera ? 'fuera' : 'dentro'}`}` : ''}`;
+    const estado = valor === null ? 'sin anotar' : `${entero(valor)} kcal${marca ? `, objetivo ${entero(marca)}${t.enCurso ? '' : `, ${fuera ? (valor > marca ? 'por encima' : 'por debajo') : 'dentro'}`}` : ''}`;
     return {
-      partes: valor === null ? [] : [[valor, !marca ? 'neutro' : fuera ? 'fuera' : 'dentro']], marca, etiqueta: t.etiqueta, enCurso: t.enCurso,
+      partes: valor === null ? [] : [[valor, !marca ? 'neutro' : !fuera ? 'dentro' : valor > marca ? 'por-encima' : 'por-debajo']], marca, etiqueta: t.etiqueta, enCurso: t.enCurso,
       titulo: `${t.titulo}${t.enCurso ? ', en curso' : ''}: ${estado}`, signo: fuera ? (valor > marca ? '▲' : '▼') : '',
     };
   });
   return `${grafica(barras, `Calorías ${vista.periodo === 'anio' ? 'por mes' : vista.periodo === 'trimestre' ? 'por semana' : 'por día'}`)}
-    <p class="leyenda"><span><i class="dentro"></i>Dentro (±10 %)</span><span><i class="fuera"></i>Fuera (▲ de más, ▼ de menos)</span><span><i class="neutro"></i>Sin objetivo</span><span>— Objetivo</span>${leyendaHoy(l)}</p>`;
+    <p class="leyenda"><span><i class="dentro"></i>Dentro (±10 %)</span><span><i class="por-debajo"></i>Por debajo ▼</span><span><i class="por-encima"></i>Por encima ▲</span><span><i class="neutro"></i>Sin objetivo</span><span>— Objetivo</span>${leyendaHoy(l)}</p>`;
 }
 
 /** Sin ningún día terminado: se dice y se enseña lo de hoy. */
@@ -187,14 +187,14 @@ function diarioPantalla() {
     const kcal = r.kcalDe(d);
     const meta = r.meta(d).kcal;
     const [clase, estado] = d > hoy ? ['futuro', ''] : kcal === null ? ['sin', d === hoy ? 'hoy' : 'sin anotar']
-      : d === hoy ? ['hoy', 'hoy'] : !meta ? ['neutro', 'sin objetivo'] : C.cumplido(kcal, meta) ? ['dentro', 'dentro'] : ['fuera', kcal > meta ? 'fuera ▲' : 'fuera ▼'];
+      : d === hoy ? ['hoy', 'hoy'] : !meta ? ['neutro', 'sin objetivo'] : C.cumplido(kcal, meta) ? ['dentro', 'dentro'] : kcal > meta ? ['por-encima', 'por encima'] : ['por-debajo', 'por debajo'];
     celdas.push(`<button class="celda ${clase}${d === vista.dia ? ' elegido' : ''}" data-dia="${d}" aria-pressed="${d === vista.dia}"
       aria-label="${fmt(d, { day: 'numeric', month: 'long' })}: ${kcal === null ? '' : `${entero(kcal)} kilocalorías, `}${estado}">
       <span>${+d.slice(8)}</span><b>${kcal === null ? '' : entero(kcal)}</b><small>${estado}</small></button>`);
   }
   const calendario = tarjeta('calendario', `<div class="semana">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="dias">${celdas.join('')}</div>
-    <p class="leyenda"><span><i class="dentro suave"></i>Dentro del objetivo</span><span><i class="fuera suave"></i>Fuera</span></p>`);
+    <p class="leyenda"><span><i class="dentro suave"></i>Dentro del objetivo</span><span><i class="por-debajo suave"></i>Por debajo</span><span><i class="por-encima suave"></i>Por encima</span></p>`);
   return `<div class="dos-columnas">${calendario}${detalleDia(vista.dia)}</div>`;
 }
 

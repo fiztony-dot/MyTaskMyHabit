@@ -137,6 +137,10 @@
 .mf-raiz .pildora.bien { background: var(--dentro-suave); }
 .mf-raiz .celda.elegido { border-color: var(--rd-tinta); }
 .mf-raiz .fuera { background: var(--ambar); }
+/* calorías: por debajo y por encima del objetivo */
+.mf-raiz .por-debajo { background: var(--proteinas); } .mf-raiz .por-encima { background: var(--rd-baja); }
+.mf-raiz .celda.por-debajo, .mf-raiz .leyenda i.por-debajo.suave { background: color-mix(in srgb, var(--proteinas) 18%, var(--rd-superficie)); border-color: transparent; }
+.mf-raiz .celda.por-encima, .mf-raiz .leyenda i.por-encima.suave { background: color-mix(in srgb, var(--rd-baja) 18%, var(--rd-superficie)); border-color: transparent; }
 .mf-raiz .celda.fuera, .mf-raiz .leyenda i.fuera.suave { background: var(--fuera-suave); }
 
 /* Resumen */

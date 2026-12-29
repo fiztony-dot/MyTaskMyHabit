@@ -52,16 +52,18 @@ export function barras(datos, periodo, desde, hasta, hoy) {
 
 const atributos = (o) => Object.entries(o).map(([k, v]) => `data-${k}="${v}"`).join(' ')
 
+const claseFuera = (b) => (b.valor > b.marca ? 'por-encima' : 'por-debajo')
+
 function grafica(l, periodo) {
   const maximo = Math.max(1, ...l.map((b) => Math.max(b.valor ?? 0, b.marca ?? 0))) * 1.08
   const columnas = l.map((b, i) => {
     const signo = b.fuera ? (b.valor > b.marca ? '▲' : '▼') : ''
     const estado = b.valor === null ? 'sin anotar'
-      : `${entero(b.valor)} kcal${b.marca ? `, objetivo ${entero(b.marca)}${b.enCurso ? '' : b.fuera ? ', fuera' : ', dentro'}` : ''}`
+      : `${entero(b.valor)} kcal${b.marca ? `, objetivo ${entero(b.marca)}${b.enCurso ? '' : b.fuera ? (b.valor > b.marca ? ', por encima' : ', por debajo') : ', dentro'}` : ''}`
     const titulo = esc(`${b.nombre}${b.enCurso ? ', en curso' : ''}${b.futuro ? '' : `: ${estado}`}`)
     const lado = i < 2 ? ' izq' : i > l.length - 3 ? ' der' : ''
     const dentro = `<span class="zona">
-        ${b.valor === null ? '' : `<span class="barra ${!b.marca ? 'neutro' : b.fuera ? 'fuera' : 'dentro'}" style="height:${(b.valor / maximo) * 100}%">${signo ? `<i class="signo">${signo}</i>` : ''}</span>`}
+        ${b.valor === null ? '' : `<span class="barra ${!b.marca ? 'neutro' : b.fuera ? claseFuera(b) : 'dentro'}" style="height:${(b.valor / maximo) * 100}%">${signo ? `<i class="signo">${signo}</i>` : ''}</span>`}
         ${b.marca ? `<span class="marca" style="bottom:${(b.marca / maximo) * 100}%"></span>` : ''}
         ${b.enCurso ? `<span class="en-curso-marca${lado}">en curso</span>` : ''}
       </span><small>${esc(b.etiqueta)}</small>`
@@ -75,7 +77,8 @@ function grafica(l, periodo) {
   const terminadas = conBarra.filter((b) => !b.enCurso)
   const leyenda = [
     terminadas.some((b) => b.marca && !b.fuera) && '<span><i class="dentro"></i>Dentro (±10 %)</span>',
-    terminadas.some((b) => b.fuera) && `<span><i class="fuera"></i>Fuera (${[terminadas.some((b) => b.fuera && b.valor > b.marca) && '▲ de más', terminadas.some((b) => b.fuera && b.valor < b.marca) && '▼ de menos'].filter(Boolean).join(', ')})</span>`,
+    terminadas.some((b) => b.fuera && b.valor < b.marca) && '<span><i class="por-debajo"></i>Por debajo ▼</span>',
+    terminadas.some((b) => b.fuera && b.valor > b.marca) && '<span><i class="por-encima"></i>Por encima ▲</span>',
     conBarra.some((b) => !b.marca) && '<span><i class="neutro"></i>Sin objetivo</span>',
     l.some((b) => b.marca) && '<span>— Objetivo</span>',
     conBarra.some((b) => b.enCurso) && '<span><i class="dentro suave-hoy"></i>Hoy, en curso (más claro)</span>',
