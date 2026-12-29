@@ -4,7 +4,8 @@ import { clasificarSidebar, sortPrioFecha } from '../../hooks/useFiltros'
 import { getIconColor } from '../../lib/iconColors'
 import { Cargando, Cifra, Fallo, Nota, useCarga } from './comun'
 
-const CUANTAS = 6
+// Se pintan más de las que caben: el bloque enseña las que entran enteras
+const CUANTAS = 30
 
 const pedir = () => Promise.all([getTareas(), getCategorias().catch(() => [])])
 

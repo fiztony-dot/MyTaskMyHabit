@@ -47,6 +47,10 @@ export const api = {
 
   years: (token) => request('/library/years', { token }),
 
+  // Inicio: las colecciones del usuario y fotos al azar de la colección del token
+  collections: (token) => request('/collections', { token }),
+  random: (token, limit) => request(`/library/random?limit=${limit}`, { token }),
+
   photos: (token, { year, limit = 60, offset = 0 } = {}) => {
     const params = new URLSearchParams()
     if (year != null) params.set('year', String(year))
