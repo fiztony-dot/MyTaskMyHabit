@@ -108,47 +108,58 @@ function peso(datos, r) {
     [`último ${decimal(ultimo[1])} kg`, meta].filter(Boolean).join(' · '), `del ${corta(l[0][0])} al ${corta(ultimo[0])}`)
 }
 
+/** El balance, con su desglose encima al pulsarlo: los mismos textos que en la app. */
+function cifraBalance(datos, r, falta) {
+  const b = C.balanceKcal(datos, r)
+  if (!b) return cifra('Balance', ...falta)
+  const [, numero, resto] = b.titular.match(/^([\d.]+) (.*)$/) ?? [null, b.titular, '']
+  const fila = (nombre, v) => `<p class="mf-res-saldo"><span class="gris">${nombre}</span><b>${v}</b></p>`
+  return `<details class="tarjeta mf-cifra mf-res-balance"><summary><h2>Balance</h2>
+    <p class="valor">${numero}${resto ? ` <span>${resto}</span>` : ''}</p><p class="gris">${b.conEjercicio ?? b.cuantos}</p></summary>
+    <div class="mf-res-desglose">${fila('Objetivo', `${entero(b.objetivo)} kcal`)}${fila('Comidas', `${entero(b.comidas)} kcal`)}
+      ${b.ejercicio === null ? '' : fila('Ejercicio', `${entero(b.ejercicio)} kcal`)}${fila('Días que cuentan', b.dias)}
+      <p class="mf-res-total">${b.titular}</p>${b.conEjercicio ? `<p class="nota">${b.conEjercicio}</p>` : ''}
+      <p class="nota">${b.cuantos}.</p></div></details>`
+}
+
 function cifras(datos, r, previo, referencia, esperando) {
   const falta = esperando ? ['–', 'Desde mañana'] : ['Sin datos', '']
   const comparar = r.dias >= MINIMO_COMPARAR && previo.dias >= MINIMO_COMPARAR
-  const media = (titulo, campo, unidad) => {
-    const v = r.dias ? r.media(campo) : null
+  const calorias = () => {
+    const titulo = 'Calorías, media diaria'
+    const v = r.dias ? r.media('kcal') : null
     if (v === null) return cifra(titulo, ...falta)
-    const m = r.objetivo(campo)
-    const antes = comparar ? previo.media(campo) : null
-    return cifra(titulo, `${entero(v)} <span>${unidad}</span>`, m > 0 ? `objetivo ${entero(m)} ${unidad}` : 'sin objetivo',
-      antes === null ? '' : diferencia(Math.round(v) - Math.round(antes), entero, [unidad, unidad], referencia))
+    const m = r.objetivo('kcal')
+    const antes = comparar ? previo.media('kcal') : null
+    return cifra(titulo, `${entero(v)} <span>kcal</span>`, m > 0 ? `objetivo ${entero(m)} kcal` : 'sin objetivo',
+      antes === null ? '' : diferencia(Math.round(v) - Math.round(antes), entero, ['kcal', 'kcal'], referencia))
   }
   const c = r.cumplidos()
   const a = previo.cumplidos()
   const pct = (x) => Math.round((x.dentro * 100) / x.de)
   const cumplidos = !c.de ? cifra('Días cumplidos', ...falta)
     : cifra('Días cumplidos', `${c.dentro} de ${c.de}`, `${pct(c)} % de los días${comparar && a.de ? `; ${referencia}, ${pct(a)} %` : ''}`)
-  return `<div class="mf-cifras">${media('Calorías, media diaria', 'kcal', 'kcal')}${cumplidos}${media('Proteínas, media diaria', 'proteinas', 'g')}${peso(datos, r)}</div>`
-}
-
-// ---- balance de calorías: los mismos textos que en la app
-function balance(datos, r) {
-  const b = C.balanceKcal(datos, r)
-  if (!b) return ''
-  const fila = (nombre, v) => `<p class="mf-res-saldo"><span class="gris">${nombre}</span><b>${entero(v)} kcal</b></p>`
-  return `<section class="tarjeta mf-res-balance"><h2>Balance</h2>
-    ${fila('Objetivo', b.objetivo)}${fila('Comidas', b.comidas)}${b.ejercicio === null ? '' : fila('Ejercicio', b.ejercicio)}
-    <p class="mf-res-total">${b.titular}</p>
-    ${b.conEjercicio ? `<p class="nota">${b.conEjercicio}</p>` : ''}<p class="nota">${b.cuantos}.</p></section>`
+  return `<div class="mf-cifras">${calorias()}${cifraBalance(datos, r, falta)}${cumplidos}${peso(datos, r)}</div>`
 }
 
 // ---- macros, alimentos y desviaciones ----------------------------------------------------
 const MACROS = [['Proteínas', 'proteinas'], ['Hidratos', 'hidratos'], ['Grasas', 'grasas']]
 const relleno = (fraccion, clase) => `<div class="fina"><span class="${clase}" style="width:${Math.min(100, Math.max(0, fraccion * 100))}%"></span></div>`
 
-function macros(r) {
+function macros(r, previo, referencia) {
+  const comparar = r.dias >= MINIMO_COMPARAR && previo.dias >= MINIMO_COMPARAR
   return `<section class="tarjeta mf-res-macros"><div class="fila entre"><h2>Macros</h2><span class="gris">media diaria</span></div>
     ${MACROS.map(([n, c]) => {
     const v = r.dias ? r.media(c) : null
     const m = r.dias ? r.objetivo(c) : null
+    const pasa = m > 0 && v !== null && v > m && !C.cumplido(v, m)
+    const antes = c === 'proteinas' && comparar && v !== null ? previo.media(c) : null
+    const notas = [
+      pasa && `<span class="mf-res-pasa">${entero(Math.round(v) - Math.round(m))} g por encima</span>`,
+      antes !== null && `<span class="gris">${diferencia(Math.round(v) - Math.round(antes), entero, ['g', 'g'], referencia)}</span>`,
+    ].filter(Boolean).join(' · ')
     return `<div class="macro"><div class="fila"><span class="crece">${n}</span><b>${v === null ? 'Sin datos' : `${entero(v)} g`}</b>
-        <span class="gris">${v === null ? '' : m > 0 ? `de ${entero(m)} g` : 'sin objetivo'}</span></div>${relleno(m > 0 && v !== null ? v / m : 0, c)}</div>`
+        <span class="gris">${v === null ? '' : m > 0 ? `de ${entero(m)} g` : 'sin objetivo'}</span></div>${relleno(m > 0 && v !== null ? v / m : 0, c)}${notas ? `<small>${notas}</small>` : ''}</div>`
   }).join('')}</section>`
 }
 
@@ -159,10 +170,10 @@ function aportan(r, elegido) {
   // con lo de hoy, como en Alimentos
   const con = r.conHoy()
   const top = con.aportaciones(campo).slice(0, 5)
-  return `<section class="tarjeta"><div class="fila entre"><h2>Lo que más aporta</h2><span class="gris">total del periodo${con.porDia.has(r.hoy) && r.enCurso ? ', incluye hoy' : ''}</span></div>
-    ${botonesNutriente(APORTAN, campo)}
-    ${top.map((a) => `<button class="mf-fila-enlace" data-ver-alimento="${esc(a.clave)}"><span class="crece">${esc(a.nombre)}</span><b>${cantidadDe(campo, a.valor)}</b><span class="gris pct">${a.pct} %</span></button>`).join('') || '<p class="nota">Sin datos.</p>'}
-    <button class="mf-enlace" data-ver="alimentos">Ver la lista completa</button></section>`
+  const mayor = Math.max(1e-9, ...top.map((a) => a.valor))
+  return `<section class="tarjeta mf-res-aporta"><div class="mf-res-titulo"><h2>Lo que más aporta</h2>
+      ${con.porDia.has(r.hoy) && r.enCurso ? '<span class="gris">incluye hoy</span>' : ''}${botonesNutriente(APORTAN, campo)}</div>
+    <div class="mf-res-filas">${top.map((a) => `<button class="mf-fila-enlace" data-ver-alimento="${esc(a.clave)}"><span class="nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</span><span class="fina"><span style="width:${(a.valor / mayor) * 100}%"></span></span><b>${cantidadDe(campo, a.valor)}</b><span class="gris pct">${a.pct} %</span></button>`).join('') || '<p class="nota">Sin datos.</p>'}</div></section>`
 }
 
 /** Lo que se sale: calorías y macros por su media (±10 %) y, del periodo entero, los límites y la fibra
@@ -177,7 +188,7 @@ export function desviaciones(r, periodo = 'mes') {
     miradas.push(nombre.toLowerCase())
     if (C.cumplido(v, m)) continue
     const d = (v - m) / m
-    l.push({ nombre, cuanto: Math.abs(d), texto: `${entero(v)} ${unidad} al día, objetivo ${entero(m)}: ${entero(Math.abs(v - m))} ${unidad} ${d > 0 ? 'de más' : 'de menos'}` })
+    l.push({ nombre, cuanto: Math.abs(d), texto: `${entero(Math.abs(Math.round(v) - Math.round(m)))} ${unidad} por ${d > 0 ? 'encima' : 'debajo'}`, de: `${entero(v)} de ${entero(m)} ${unidad}` })
   }
   const b = C.balance(r, periodo)
   for (const t of [...b.limitar, b.asegurar[0]]) {
@@ -185,7 +196,7 @@ export function desviaciones(r, periodo = 'mes') {
     const nombre = t.id === 'azucares' ? 'Azúcares añadidos' : t.nombre
     miradas.push(nombre.toLowerCase())
     if (t.estado === 'bien') continue
-    l.push({ nombre, cuanto: Math.abs(t.fraccion - 1), texto: `En total: ${t.lineas.find((x) => /por encima|faltan/i.test(x))}` })
+    l.push({ nombre, cuanto: Math.abs(t.fraccion - 1), texto: t.lineas.find((x) => /por encima|faltan/i.test(x)), de: 'en el periodo' })
   }
   return { miradas, lista: l.sort((a, b) => b.cuanto - a.cuanto).slice(0, 3) }
 }
@@ -193,9 +204,10 @@ export function desviaciones(r, periodo = 'mes') {
 function desvios(r, periodo) {
   const { miradas, lista } = desviaciones(r, periodo)
   const cuerpo = lista.length
-    ? lista.map((x) => `<button class="mf-fila-enlace" data-ver="analisis"><span class="crece"><b>${x.nombre}</b><small class="gris">${x.texto}</small></span><span class="gris pct">${entero(x.cuanto * 100)} %</span></button>`).join('')
+    ? lista.map((x) => `<button class="mf-fila-enlace" data-ver="analisis"><b class="nombre">${x.nombre}</b><span class="que">${x.texto}</span><span class="gris">${x.de}</span></button>`).join('')
     : `<p>${miradas.length ? `Todo está dentro: ${miradas.join(', ').replace(/, ([^,]+)$/, ' y $1')}.` : 'Sin datos.'}</p>`
-  return `<section class="tarjeta"><div class="fila entre"><h2>En qué te desvías</h2></div>${cuerpo}</section>`
+  return `<section class="tarjeta mf-res-desvios"><div class="mf-res-titulo"><h2>En qué te desvías</h2><button class="mf-enlace" data-ver="analisis">Ver Análisis</button></div>
+    <div class="mf-res-filas">${cuerpo}</div></section>`
 }
 
 // ---- la pantalla --------------------------------------------------------------------------
@@ -219,13 +231,12 @@ export function resumenHtml(datos, vista, hoy) {
   const final = r.dias ? `<div class="mf-res-final">${aportan(r, vista.nutriente)}${desvios(r, periodo)}</div>`
     : `<p class="tarjeta mf-res-vacio">${actual ? 'Lo que más aporta y en qué te desvías aparecerán cuando termine el primer día.' : 'No anotaste nada en este periodo.'}</p>`
   return `<div class="periodo">
-      <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, ancla)}</h2>
+      <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2 title="${C.textoFechas(a, b, hoy)}">${tituloPeriodo(periodo, ancla)}</h2>
       <button class="flecha" data-mover="1" aria-label="Periodo siguiente" ${b >= hoy ? 'disabled' : ''}>›</button>
-      <span class="gris">${C.textoFechas(a, b, hoy)} · ${C.recuento(r)}</span>
+      <span class="gris">${C.recuento(r)}</span>
+      ${actual ? lineaHoy(datos, hoy) : ''}
       <div class="selector" role="group" aria-label="Periodo">${PERIODOS.map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>
-    ${actual ? lineaHoy(datos, hoy) : ''}
     ${cifras(datos, r, previo, referencia, actual && !r.dias)}
-    ${balance(datos, r)}
-    <div class="mf-res-medio">${grafica(barras(datos, periodo, a, b, hoy), periodo)}${macros(r)}</div>
+    <div class="mf-res-medio">${grafica(barras(datos, periodo, a, b, hoy), periodo)}${macros(r, previo, referencia)}</div>
     ${final}`
 }

@@ -1047,6 +1047,8 @@ Sección `/myfood` de la PWA con Resumen, Diario, Alimentos, Análisis e Informe
   Worker de MyFood (ver su `FUNCIONALIDAD.md`).
 - **Editar alimentos:** lo único que la PWA escribe. `components/myfood/Correcciones.jsx` y
   `/api/myfood/correcciones` (solo el dueño); el Worker de MyFood las guarda hasta que el móvil las aplica.
+  En cualquier pestaña solo se avisa, en una línea, de lo pendiente; la lista, con cancelar y deshacer, está en
+  Alimentos → «Correcciones recientes».
 - **Orden de despliegue:** primero `myfood/worker`, después `task-worker` (el binding necesita la entrada `Interno`),
   por último la PWA (Pages se publica con `git push`).
 - La web antigua (`myfood.myafiappdomain.com`) se apagó el 29-12-2026. Sin conexión la PWA no enseña datos de MyFood.
@@ -1059,13 +1061,15 @@ Sección `/myfood` de la PWA con Resumen, Diario, Alimentos, Análisis e Informe
 El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimentos y Análisis siguen saliendo de
 `vistas.js`. Las cuentas son las de `calc.js`. Responde a «cómo voy en este periodo» y nunca lista las comidas de un día.
 
-- De arriba abajo: hoy en una línea, cuatro cifras (calorías, días cumplidos, proteínas, peso), gráfica y macros,
-  «Lo que más aporta» y «En qué te desvías».
+- Cabe en una pantalla: una línea (periodo, días anotados, hoy en curso y selector), cuatro cifras (calorías,
+  balance, días cumplidos, peso), gráfica con macros, y «Lo que más aporta» con «En qué te desvías». La gráfica se
+  queda con el alto que sobra; con 820 px o menos de alto, tres alimentos en vez de cinco; con menos de 700, scroll.
 - Se compara con el periodo anterior solo si los dos tienen 3 días terminados y anotados o más.
 - En 3 meses las barras son semanas de lunes a domingo, recortadas al periodo: el mismo cálculo (`limites` de
   `calc.js`) que usan Análisis, la web antigua y la app.
 - «Lo que más aporta» incluye hoy, como Alimentos; el resto de cifras no, como Análisis.
-- Tests: `web/tests/myfood-resumen.test.js`.
+- Tests: `web/tests/myfood-resumen.test.js` y `web/tests/myfood-alto.test.js` (falla si hay scroll a 1887x906 o
+  1280x720; arranca la app con datos inventados en Edge o Chrome sin ventana, y se salta si no hay ninguno).
 
 ### Informes: periodo y pocos datos
 
@@ -1093,7 +1097,8 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
 
 ### Balance de calorías (MF13, app 1.20)
 
-- El Resumen enseña objetivo, comidas, ejercicio y la diferencia (`balanceKcal` en `calc.js`, copiado de MyFood).
+- El Resumen enseña la diferencia en una cifra y, al pulsarla, objetivo, comidas, ejercicio y días que cuentan
+  (`balanceKcal` en `calc.js`, copiado de MyFood).
 - El envío puede traer `ejercicio: [[fecha, kcal, sumado]]`; lo sumado sube el objetivo de calorías de ese día.
 - La gráfica de calorías distingue «Por debajo» (azul) y «Por encima» (rojo).
 

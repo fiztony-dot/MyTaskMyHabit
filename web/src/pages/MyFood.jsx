@@ -99,6 +99,20 @@ function Seccion() {
     foco.current = null
   })
 
+  // el desglose del balance se cierra al pulsar fuera o con Escape
+  useEffect(() => {
+    const cerrar = (e) => {
+      if (e.type === 'keydown' && e.key !== 'Escape') return
+      for (const d of document.querySelectorAll('.mf-res-balance[open]')) if (e.type === 'keydown' || !d.contains(e.target)) d.open = false
+    }
+    document.addEventListener('pointerdown', cerrar)
+    document.addEventListener('keydown', cerrar)
+    return () => {
+      document.removeEventListener('pointerdown', cerrar)
+      document.removeEventListener('keydown', cerrar)
+    }
+  }, [])
+
   const ir = (clave) => navigate(clave === 'resumen' ? '/myfood' : `/myfood/${clave}`)
   const pulsado = (e) => {
     const b = e.target.closest('button, a, tr[data-clave]')
@@ -150,7 +164,7 @@ function Seccion() {
       sidebarCollapsed
       sidebar={<SidebarEjercicio titulo={moduloPorClave('myfood').nombre} onLogout={logout} />}
     >
-      <main className="mf-raiz">
+      <main className={`mf-raiz${pestana === 'resumen' ? ' mf-resumen' : ''}`}>
         <div className="mf-hoja">
           <CabeceraModulo modulo="myfood">
             <nav className="mf-pestanas" aria-label="MyFood">
@@ -176,7 +190,7 @@ function Seccion() {
           {!cargando && !fallo && !datos && (
             <section className="tarjeta"><p className="nota">Todavía no ha llegado ningún envío. En el móvil: Ajustes → Enviar a la web.</p></section>
           )}
-          {datos && !enInformes && correcciones?.length > 0 && <Pendientes lista={correcciones} onCambio={corregido} />}
+          {datos && correcciones?.length > 0 && <Pendientes lista={correcciones} onCambio={corregido} conLista={pestana === 'alimentos'} />}
           {datos && enInformes && <Informes datos={datos} hoy={hoy} vista={vista.current} onDia={irADia} onAlimento={irAAlimento} />}
           {datos && !enInformes && <div key="datos" className="mf-contenido" ref={contenido} onClick={pulsado} onInput={escrito} dangerouslySetInnerHTML={{ __html: html }} />}
         </div>

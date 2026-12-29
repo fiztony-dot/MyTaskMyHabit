@@ -144,7 +144,8 @@
 .mf-raiz .celda.fuera, .mf-raiz .leyenda i.fuera.suave { background: var(--fuera-suave); }
 
 /* Resumen */
-.mf-raiz .mf-res-hoy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; }
+.mf-raiz .mf-res-hoy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 0 auto; }
+.mf-raiz .periodo .mf-res-hoy + .selector { margin-left: 8px; }
 .mf-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .mf-raiz .mf-cifra { gap: 2px; }
 .mf-raiz .mf-cifra p { margin: 0; overflow-wrap: anywhere; }
@@ -152,11 +153,29 @@
 .mf-raiz .mf-cifra .valor span { font: 400 var(--rd-texto)/1 var(--rd-sans); }
 .mf-raiz .mf-cifra .comparacion { font-size: var(--rd-texto-s); }
 .mf-res-medio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.mf-raiz .mf-res-balance { position: relative; display: block; }
+.mf-raiz details.mf-res-balance summary { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.mf-raiz .mf-res-balance summary::-webkit-details-marker { display: none; }
+.mf-raiz .mf-res-balance:hover, .mf-raiz .mf-res-balance[open] { border-color: var(--rd-tinta); }
+/* el desglose se abre encima, sin mover nada */
+.mf-raiz .mf-res-desglose { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: max(100%, 300px); padding: 14px 18px; background: var(--rd-superficie); border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-l); box-shadow: 0 8px 28px color-mix(in srgb, var(--rd-tinta) 18%, transparent); }
 .mf-raiz .mf-res-saldo { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
-.mf-raiz .mf-res-total { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--borde); font-size: 1.35rem; font-weight: 700; }
-.mf-res-final { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.mf-raiz .mf-res-total { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--borde); font-size: 1.15rem; font-weight: 700; }
+.mf-res-final { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mf-raiz .mf-res-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.mf-raiz .mf-res-titulo .chips, .mf-raiz .mf-res-titulo .mf-enlace { margin-left: auto; }
+.mf-raiz .mf-res-titulo .chips { gap: 6px; }
+.mf-raiz .mf-res-titulo .chips button { min-height: 28px; padding: 3px 12px; font-size: var(--rd-texto-s); }
+.mf-raiz .mf-res-filas { display: flex; flex-direction: column; }
+.mf-raiz .mf-res-filas .mf-fila-enlace { display: grid; align-items: center; gap: 12px; padding: 4px 0; }
+.mf-raiz .mf-res-aporta .mf-fila-enlace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 6em 3.5em; border-top: 0; }
+.mf-raiz .mf-res-aporta .mf-fila-enlace b { text-align: right; white-space: nowrap; }
+.mf-raiz .mf-res-aporta .fina span { background: var(--verde); opacity: .6; }
+.mf-raiz .mf-res-desvios .mf-fila-enlace { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; padding: 7px 0; }
+.mf-raiz .mf-res-filas .nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mf-raiz .mf-res-vacio { margin: 0; color: var(--gris); }
-.mf-raiz .mf-res-macros { justify-content: flex-start; gap: 16px; }
+.mf-raiz .mf-res-macros { justify-content: flex-start; gap: 14px; }
+.mf-raiz .mf-res-pasa { color: var(--rd-baja); font-weight: 500; }
 .mf-raiz .mf-res-grafica .grafica { flex: 1; height: auto; min-height: clamp(170px, 24vh, 300px); }
 .mf-raiz .mf-res-grafica button.col { border-radius: var(--rd-radio-s); }
 .mf-raiz .mf-res-grafica button.col:hover { background: var(--rd-activo); }
@@ -171,6 +190,33 @@
 .mf-raiz .mf-fila-enlace { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; padding: 5px 0; border-top: 1px solid var(--rd-linea); }
 .mf-raiz .mf-fila-enlace:hover { background: var(--rd-activo); }
 .mf-raiz .mf-fila-enlace small { display: block; }
+/* Correcciones: una línea si algo va de camino y la lista, encima */
+.mf-raiz .mf-aviso-linea { align-self: flex-start; font-size: var(--rd-texto-s); padding: 3px 12px; border-radius: var(--rd-radio-s); background: var(--fuera-suave); }
+.mf-raiz .mf-enlace-correcciones { align-self: flex-end; font-size: var(--rd-texto-s); }
+
+
+/* El Resumen cabe en una pantalla: la gráfica se queda con el alto que sobra. En ventanas más bajas, scroll normal */
+@media (min-width: 901px) and (min-height: 700px) {
+  .mf-raiz.mf-resumen .mf-hoja { min-height: 100%; height: 100%; padding-bottom: 16px; gap: 10px; }
+  .mf-resumen .mf-contenido { flex: 1; min-height: 0; gap: 10px; }
+  .mf-resumen .mf-contenido > * { flex: none; }
+  .mf-resumen .mf-contenido > .mf-res-medio { flex: 1; min-height: 190px; grid-template-rows: minmax(0, 1fr); }
+  .mf-raiz.mf-resumen .mf-res-grafica { min-height: 0; }
+  .mf-raiz.mf-resumen .mf-res-grafica .grafica { min-height: 0; }
+  .mf-raiz.mf-resumen .mf-res-macros { justify-content: space-evenly; gap: 4px; overflow: hidden; }
+}
+/* en ventanas estrechas, la línea del periodo sigue siendo una */
+@media (min-width: 901px) and (max-width: 1500px) {
+  .mf-raiz.mf-resumen .periodo { column-gap: 8px; }
+  .mf-raiz.mf-resumen .selector button { padding-left: 9px; padding-right: 9px; }
+}
+/* con poco alto, menos filas antes que letra más pequeña */
+@media (min-width: 901px) and (max-height: 820px) {
+  .mf-raiz .mf-res-aporta .mf-fila-enlace:nth-child(n + 4) { display: none; }
+  .mf-raiz.mf-resumen .tarjeta { padding-top: 10px; padding-bottom: 10px; gap: 4px; }
+  .mf-raiz.mf-resumen .mf-cifra .valor { font-size: 26px; }
+  .mf-raiz.mf-resumen .mf-res-desvios .mf-fila-enlace { padding: 4px 0; }
+}
 @media (max-width: 900px) {
   .mf-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mf-res-medio, .mf-res-final { grid-template-columns: minmax(0, 1fr); }
@@ -342,6 +388,7 @@
 .mf-raiz .mf-pendiente { color: color-mix(in srgb, var(--rd-ambar) 40%, var(--rd-tinta)); font-size: var(--rd-texto-s); font-weight: 600; }
 .mf-raiz .mf-apunte { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--rd-linea); text-underline-offset: 3px; cursor: pointer; }
 .mf-raiz .mf-velo > .mf-ficha-editar { width: min(520px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.mf-raiz .mf-velo > .tarjeta.mf-correcciones { width: min(640px, 100%); }
 .mf-ficha-editar label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--rd-texto-s); }
 .mf-raiz .mf-ficha-editar input:not([type='checkbox']), .mf-raiz .mf-ficha-editar select { width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--rd-trazo); border-radius: var(--rd-radio-s); background: var(--rd-superficie); color: var(--rd-tinta); font: inherit; font-size: var(--rd-texto); }
 .mf-raiz .mf-ficha-editar input[aria-invalid] { border: 2px solid var(--rd-baja); }

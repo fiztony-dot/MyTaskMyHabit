@@ -143,10 +143,13 @@ const dicho = (k, v) => (v === null || v === undefined ? 'sin dato' : k === 'por
 const ORIGEN = { ...NOMBRES, ala: 'ALA (omega 3 vegetal)', epa: 'EPA', dha: 'DHA', nova: 'procesado' }
 const resumen = (c) => c.cambios.completar ? (c.cambios.completar === 'aceptar' ? 'datos propuestos aceptados' : 'marcado como «No lo sé»') : Object.keys(c.cambios).map((k) => `${NOMBRES[k]} ${dicho(k, c.antes[k])} → ${dicho(k, c.cambios[k])}`).join(', ')
 
-/** Lo que va de camino al móvil y lo que ha pasado estos días con lo enviado. */
-export function Pendientes({ lista, onCambio }) {
+/**
+ * Lo enviado al móvil: en cualquier pestaña, una línea si algo está pendiente; en Alimentos, el enlace a las
+ * correcciones recientes, con la lista y la opción de deshacer.
+ */
+export function Pendientes({ lista, onCambio, conLista }) {
   const [fallo, setFallo] = useState(null)
-  const [vistas, setVistas] = useState(false)
+  const [abierta, setAbierta] = useState(false)
   const hacer = async (accion, id) => {
     setFallo(null)
     try {
@@ -159,6 +162,7 @@ export function Pendientes({ lista, onCambio }) {
   const pendientes = lista.filter((c) => c.estado === 'pendiente')
   const hechas = lista.filter((c) => (c.estado === 'aplicada' || c.estado === 'rechazada') && !c.deshecha)
   if (!pendientes.length && !hechas.length) return null
+  const conAviso = hechas.filter((c) => c.aviso).length
   const fila = (c, texto, boton) => (
     <li key={c.id}>
       <span><b>{c.nombre}</b>: {resumen(c)}. <span className={c.aviso ? 'mf-pendiente' : 'gris'}>{texto}</span></span>
@@ -166,14 +170,31 @@ export function Pendientes({ lista, onCambio }) {
     </li>
   )
   return (
-    <section className="tarjeta mf-correcciones" aria-label="Correcciones">
-      {fallo && <p className="aviso-caja" role="alert">{fallo}</p>}
-      <ul>
-        {pendientes.map((c) => fila(c, 'Pendiente de llegar al móvil.', <button className="mf-enlace" onClick={() => hacer(cancelarCorreccion, c.id)}>Cancelar</button>))}
-        {(vistas ? hechas : hechas.filter((c) => c.aviso)).map((c) => fila(c, c.aviso ?? 'Aplicada en el móvil.',
-          c.estado === 'aplicada' ? <button className="mf-enlace" onClick={() => hacer(deshacerCorreccion, c.id)}>Deshacer</button> : null))}
-      </ul>
-      {hechas.some((c) => !c.aviso) && <button className="mf-enlace" aria-expanded={vistas} onClick={() => setVistas(!vistas)}>{vistas ? 'Ocultar las aplicadas' : 'Ver las aplicadas estos días'}</button>}
-    </section>
+    <>
+      {pendientes.length > 0 && (
+        <button className="mf-aviso-linea" role="status" onClick={() => setAbierta(true)}>
+          {pendientes.length === 1 ? '1 corrección pendiente' : `${pendientes.length} correcciones pendientes`} de llegar al móvil
+        </button>
+      )}
+      {conLista && (
+        <button className="mf-enlace mf-enlace-correcciones" onClick={() => setAbierta(true)}>
+          Correcciones recientes{conAviso ? ` (${conAviso} con aviso)` : ''}
+        </button>
+      )}
+      {abierta && (
+        <div className="mf-velo" role="dialog" aria-modal="true" aria-label="Correcciones recientes" onKeyDown={(e) => e.key === 'Escape' && setAbierta(false)}>
+          <section className="tarjeta mf-correcciones">
+            <h2>Correcciones recientes</h2>
+            {fallo && <p className="aviso-caja" role="alert">{fallo}</p>}
+            <ul>
+              {pendientes.map((c) => fila(c, 'Pendiente de llegar al móvil.', <button className="mf-enlace" onClick={() => hacer(cancelarCorreccion, c.id)}>Cancelar</button>))}
+              {hechas.map((c) => fila(c, c.aviso ?? 'Aplicada en el móvil.',
+                c.estado === 'aplicada' ? <button className="mf-enlace" onClick={() => hacer(deshacerCorreccion, c.id)}>Deshacer</button> : null))}
+            </ul>
+            <div><button className="mf-boton" autoFocus onClick={() => setAbierta(false)}>Cerrar</button></div>
+          </section>
+        </div>
+      )}
+    </>
   )
 }
