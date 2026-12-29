@@ -12,8 +12,7 @@ const pedir = async () => {
 
 const diaLargo = (f) => C.fecha(f).toLocaleDateString('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
 
-export default function ResumenFood() {
-  const { datos, fallo, cargando, reintentar } = useCarga(pedir)
+export function Vista({ datos, fallo, cargando, reintentar }) {
   if (cargando) return <Cargando />
   if (fallo) return <Fallo texto={mensajeDe(fallo)} onReintentar={reintentar} />
   if (!datos) return <Nota>Todavía no ha llegado ningún envío del móvil.</Nota>
@@ -51,4 +50,8 @@ export default function ResumenFood() {
       )}
     </>
   )
+}
+
+export default function ResumenFood() {
+  return <Vista {...useCarga(pedir)} />
 }

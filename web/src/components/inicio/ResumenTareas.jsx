@@ -23,8 +23,7 @@ function cuando(t) {
   return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
 }
 
-export default function ResumenTareas() {
-  const { datos, fallo, cargando, reintentar } = useCarga(pedir)
+export function Vista({ datos, fallo, cargando, reintentar }) {
   if (cargando) return <Cargando />
   if (fallo) return <Fallo texto="No se han podido cargar las tareas." onReintentar={reintentar} />
 
@@ -57,4 +56,8 @@ export default function ResumenTareas() {
       </ul>
     </>
   )
+}
+
+export default function ResumenTareas() {
+  return <Vista {...useCarga(pedir)} />
 }

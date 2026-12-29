@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/habitos.test.js tests/ejercicio.test.js tests/paletas.test.js tests/myfood.test.js tests/myfood-resumen.test.js tests/myfood-informes.test.js",
+    "test": "node --test tests/habitos.test.js tests/ejercicio.test.js tests/paletas.test.js tests/myfood.test.js tests/myfood-resumen.test.js tests/myfood-informes.test.js tests/inicio.test.js",
     "generate-icons": "node scripts/generate-icons.cjs"
   },
   "dependencies": {

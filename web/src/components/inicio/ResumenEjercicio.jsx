@@ -18,8 +18,7 @@ const pedir = async () => {
 
 const suma = (l) => l.reduce((t, s) => t + (s.durSeg ?? 0), 0)
 
-export default function ResumenEjercicio() {
-  const { datos, fallo, cargando, reintentar } = useCarga(pedir)
+export function Vista({ datos, fallo, cargando, reintentar }) {
   if (cargando) return <Cargando />
   if (fallo) return <Fallo texto="No se ha podido cargar el ejercicio." onReintentar={reintentar} />
 
@@ -46,4 +45,8 @@ export default function ResumenEjercicio() {
       </div>
     </>
   )
+}
+
+export default function ResumenEjercicio() {
+  return <Vista {...useCarga(pedir)} />
 }
