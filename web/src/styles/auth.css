@@ -30,6 +30,8 @@
   max-width: 400px;
 }
 
+.auth-logo { display: block; margin: 0 auto 12px; }
+
 .auth-title {
   text-align: center;
   margin-top: 0;

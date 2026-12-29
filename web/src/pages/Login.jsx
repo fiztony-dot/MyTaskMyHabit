@@ -1,3 +1,4 @@
+import logo from '../assets/logo-entrada.webp'
 import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
@@ -41,6 +42,7 @@ export default function Login() {
     <main className="auth-wrapper entrada">
       <div className="entrada-caja">
         <div className="entrada-titulo">
+          <img className="auth-logo" src={logo} alt="" width="96" height="96" />
           <h1>MyTaskMyHabit</h1>
           <p>Tus tareas, viajes, hábitos y ejercicio en un solo sitio</p>
         </div>

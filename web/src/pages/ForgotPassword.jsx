@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import logo from '../assets/logo-entrada.webp'
 import { Link } from 'react-router-dom'
 import { forgotPassword } from '../api/auth'
 import '../styles/auth.css'
@@ -24,6 +25,7 @@ export default function ForgotPassword() {
   return (
     <div className="auth-wrapper">
       <div className="auth-card">
+        <img className="auth-logo" src={logo} alt="" width="96" height="96" />
         <h1 className="auth-title">MyTaskMyHabit</h1>
         <h2 className="auth-subtitle">Recuperar contraseña</h2>
 

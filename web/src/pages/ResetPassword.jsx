@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import logo from '../assets/logo-entrada.webp'
 import { Link } from 'react-router-dom'
 import { resetPassword } from '../api/auth'
 import '../styles/auth.css'
@@ -49,6 +50,7 @@ export default function ResetPassword() {
     return (
       <div className="auth-wrapper">
         <div className="auth-card">
+          <img className="auth-logo" src={logo} alt="" width="96" height="96" />
           <h1 className="auth-title">MyTaskMyHabit</h1>
           <p className="auth-error">Enlace no válido o caducado.</p>
           <p className="auth-back"><Link to="/login" className="auth-link">← Iniciar sesión</Link></p>
@@ -60,6 +62,7 @@ export default function ResetPassword() {
   return (
     <div className="auth-wrapper">
       <div className="auth-card">
+        <img className="auth-logo" src={logo} alt="" width="96" height="96" />
         <h1 className="auth-title">MyTaskMyHabit</h1>
         <h2 className="auth-subtitle">Nueva contraseña</h2>
 

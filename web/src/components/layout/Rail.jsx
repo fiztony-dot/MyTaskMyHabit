@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import Icono from './Icono'
+import logo from '../../assets/logo-menu.webp'
 import PanelTema from './PanelTema'
 import { MODULOS } from './modulos'
 import '../../styles/marco.css'
@@ -34,6 +35,10 @@ export default function Rail({ onMenuOpen }) {
 
   return (
     <nav className="app-rail" aria-label="Módulos">
+      <button className="rail-logo" onClick={() => navigate('/')} aria-label="Ir al inicio" title="Inicio">
+        <img src={logo} alt="" width="44" height="44" />
+      </button>
+
       {/* ── Módulos ── */}
       <div className="rail-apps">
         {modulos.map((m) => (

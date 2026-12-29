@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom'
 import Icono from './Icono'
+import logo from '../../assets/logo-menu.webp'
 import { MODULOS } from './modulos'
 import '../../styles/marco.css'
 
@@ -10,7 +12,10 @@ export default function CabeceraModulo({ modulo, children }) {
       <span className="cm-icono"><Icono nombre={m.clave} tam={30} /></span>
       {/* title: en ventanas bajas el subtítulo no se ve */}
       <div className="cm-texto" title={m.subtitulo}>
-        <div className="cm-sobre">Módulo</div>
+        <div className="cm-sobre">
+          <Link to="/" className="cm-logo" aria-label="Ir al inicio"><img src={logo} alt="" width="20" height="20" /></Link>
+          Módulo
+        </div>
         <h1 className="cm-nombre">{m.nombre}</h1>
         <p className="cm-subtitulo">{m.subtitulo}</p>
       </div>

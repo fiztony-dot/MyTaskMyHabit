@@ -17,6 +17,12 @@
   overflow: hidden auto;
 }
 
+/* ── Logo: ocupa parte del margen de arriba para mover el menú lo menos posible ── */
+.rail-logo {
+  flex: none; display: flex; padding: 0; margin: -10px 0 8px; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.rail-logo:focus-visible { outline: 2px solid var(--rd-foco); outline-offset: 2px; }
+
 /* ── Módulos ── */
 .rail-apps {
   display: flex;
@@ -161,6 +167,7 @@
   }
 
   .rail-global { display: none; }
+  .rail-logo { display: none; }  /* en el móvil va en la cabecera */
 
   .rail-menu-btn {
     flex: 1;
