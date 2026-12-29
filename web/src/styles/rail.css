@@ -17,10 +17,11 @@
   overflow: hidden auto;
 }
 
-/* ── Logo: ocupa parte del margen de arriba para mover el menú lo menos posible ── */
+/* ── Logo: 68 px (la imagen es de 204, nítida a 2x y 3x); 12 px de margen por arriba ── */
 .rail-logo {
-  flex: none; display: flex; padding: 0; margin: -10px 0 8px; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  flex: none; display: flex; padding: 0; margin: -8px 0 8px; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
+.rail-logo img { width: 68px; height: 68px; }
 .rail-logo:focus-visible { outline: 2px solid var(--rd-foco); outline-offset: 2px; }
 
 /* ── Módulos ── */

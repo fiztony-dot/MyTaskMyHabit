@@ -36,7 +36,7 @@ export default function Rail({ onMenuOpen }) {
   return (
     <nav className="app-rail" aria-label="Módulos">
       <button className="rail-logo" onClick={() => navigate('/')} aria-label="Ir al inicio" title="Inicio">
-        <img src={logo} alt="" width="44" height="44" />
+        <img src={logo} alt="" width="68" height="68" />
       </button>
 
       {/* ── Módulos ── */}
