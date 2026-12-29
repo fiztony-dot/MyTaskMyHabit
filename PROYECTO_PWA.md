@@ -1124,4 +1124,4 @@ compartir, vídeo) · Pase de destacadas.
 
 ## Inicio (B5, diciembre 2026)
 
-Tres columnas y tres filas iguales (hueco previsto para MyBudget bajo MyTasks), carrusel de fotos al azar de MyMoments (todas las colecciones, `/library/random`), mapa y próximo viaje de MyTravels; una visita guardada con día 1 se muestra como «mes y año».
+Tres columnas y tres filas iguales (MyTasks ocupa las tres de la primera columna), carrusel de fotos al azar de MyMoments (todas las colecciones, `/library/random`), mapa y próximo viaje de MyTravels; una visita guardada con día 1 se muestra como «mes y año».
