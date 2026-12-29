@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import Icono from './Icono'
 import logo from '../../assets/logo-menu.webp'
-import { MODULOS } from './modulos'
+import { moduloPorClave } from './modulos'
 import '../../styles/marco.css'
 
 /** La cabecera de las cuatro páginas. [children] son los controles de la página, a la derecha. */
 export default function CabeceraModulo({ modulo, children }) {
-  const m = MODULOS.find((x) => x.clave === modulo)
+  const m = moduloPorClave(modulo)
   return (
     <header className="cm">
       <span className="cm-icono"><Icono nombre={m.clave} tam={30} /></span>

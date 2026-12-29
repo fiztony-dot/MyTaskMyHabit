@@ -49,6 +49,21 @@ Migración progresiva de la app Android "MyTaskMyHabit" (actualmente 100% local 
 | Shopping | ⬜ | ⬜ | ⬜ | ⬜ | Pendiente |
 | PWA | ✅ | — | — | — | Scaffolding completado (Iteración P1). Despliegue Cloudflare Pages pendiente primer setup manual. |
 
+## Módulos de la PWA: cómo añadir uno (Iteración B1.1)
+
+El registro es `web/src/components/layout/modulos.jsx`. De ahí salen el menú, las cabeceras, el título de las barras laterales, la pantalla de entrada, la redirección de `/` y las rutas. Para añadir un módulo:
+
+1. Crear su página en `web/src/pages/`, con `AppLayout`, `Rail` y `CabeceraModulo modulo="<clave>"`, como las demás.
+2. Añadir su entrada al registro: `clave`, `nombre`, `subtitulo`, `icono` (trazos SVG), `ruta` y `app` (lo que se guarda como último módulo abierto). `patron` si la ruta lleva parámetros y `privado: true` si solo lo ve su dueño (hace falta que el usuario traiga un campo con la misma `clave`).
+3. En `web/src/App.jsx`, apuntar su página en `PAGINAS` con la misma `clave`.
+
+- **Orden:** el primero del registro es el módulo por defecto de `/`.
+- **Fallos:** cada ruta de módulo va dentro de `ModuloSeguro`: si la página falla al pintarse, se ve el aviso con «Reintentar» y el menú sigue funcionando. No cubre un error al cargar el fichero (todo va en un solo paquete) ni los de peticiones o botones, que cada página trata por su cuenta.
+- **Barra inferior del móvil:** con cinco módulos queda justa; un sexto pedirá otro diseño.
+- **Nombre general:** `web/src/nombreApp.js` (pantallas de acceso, manifiesto, título y avisos).
+
+---
+
 ## Configuración Email Worker en Cloudflare (Iteración E2)
 
 El Worker `mytaskmyhabit-email-worker` está desplegado en Cloudflare Workers. Para activarlo end-to-end se necesitan dos pasos manuales:

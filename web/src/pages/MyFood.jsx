@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import CabeceraModulo from '../components/layout/CabeceraModulo'
+import { moduloPorClave } from '../components/layout/modulos'
 import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
 import { corregir, getCorrecciones, getDatos, mensajeDe } from '../api/myfood'
 import { Editar, Pendientes } from '../components/myfood/Correcciones'
@@ -155,7 +156,7 @@ function Seccion() {
       sidebarOpen={menu}
       onCloseSidebar={() => setMenu(false)}
       sidebarCollapsed
-      sidebar={<SidebarEjercicio titulo="MyFood" onLogout={logout} />}
+      sidebar={<SidebarEjercicio titulo={moduloPorClave('myfood').nombre} onLogout={logout} />}
     >
       <main className="mf-raiz">
         <div className="mf-hoja">

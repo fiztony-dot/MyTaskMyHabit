@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext'
+import { moduloPorClave } from '../layout/modulos'
 import '../../styles/layout.css'
 
 const THEME_ICON = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
@@ -11,7 +12,7 @@ export default function SidebarHabitos({ onLogout }) {
 
   return (
     <>
-      <div className="sidebar-header"><span className="sidebar-logo">MyHabit</span></div>
+      <div className="sidebar-header"><span className="sidebar-logo">{moduloPorClave('habitos').nombre}</span></div>
       <div className="sidebar-mobile-global">
         <button className="sidebar-mobile-global-btn" onClick={cyclePref} aria-label="Cambiar tema">
           <span className="material-icons" aria-hidden="true">{THEME_ICON[pref]}</span>Tema

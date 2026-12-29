@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import Spinner from '../components/Spinner'
 import Icono from '../components/layout/Icono'
 import { MODULOS } from '../components/layout/modulos'
+import { NOMBRE_APP } from '../nombreApp'
 import '../styles/auth.css'
 import '../styles/marco.css'
 
@@ -43,7 +44,7 @@ export default function Login() {
       <div className="entrada-caja">
         <div className="entrada-titulo">
           <img className="auth-logo" src={logo} alt="" width="96" height="96" />
-          <h1>MyTaskMyHabit</h1>
+          <h1>{NOMBRE_APP}</h1>
           <p>Tus tareas, viajes, hábitos y ejercicio en un solo sitio</p>
         </div>
         <ul className="entrada-modulos">

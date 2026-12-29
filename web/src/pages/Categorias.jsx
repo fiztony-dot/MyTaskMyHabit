@@ -5,6 +5,7 @@ import { useTareas } from '../hooks/useTareas'
 import CategoriaItem from '../components/CategoriaItem'
 import CategoriaForm from '../components/CategoriaForm'
 import Spinner from '../components/Spinner'
+import { moduloPorClave } from '../components/layout/modulos'
 import '../styles/categorias.css'
 
 export default function Categorias() {
@@ -38,7 +39,7 @@ export default function Categorias() {
         <button
           className="c-btn-back"
           onClick={() => navigate('/tareas')}
-          aria-label="Volver a Tareas"
+          aria-label={`Volver a ${moduloPorClave('tareas').nombre}`}
         >
           ←
         </button>

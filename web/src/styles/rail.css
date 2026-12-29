@@ -166,11 +166,14 @@
     min-height: 48px;
   }
 
+  /* Con nombres largos y cinco módulos: letra menor y el botón de menú no se lleva un sexto */
+  .rail-app-label { font-size: 11px; }
+
   .rail-global { display: none; }
   .rail-logo { display: none; }  /* en el móvil va en la cabecera */
 
   .rail-menu-btn {
-    flex: 1;
+    flex: 0 0 48px;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -9,6 +9,7 @@
  */
 
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching'
+import { NOMBRE_APP } from './nombreApp'
 import { registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
 import { seGuarda } from './lib/cacheApi.js'
@@ -40,7 +41,7 @@ self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data?.json() ?? {} } catch { /* payload no JSON — ignorar */ }
 
-  const title   = data.title  ?? 'MyTaskMyHabit'
+  const title   = data.title  ?? NOMBRE_APP
   const options = {
     body:    data.body   ?? '',
     icon:    data.icon   ?? '/icons/icon-192.png',

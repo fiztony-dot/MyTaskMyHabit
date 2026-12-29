@@ -13,15 +13,26 @@ import Habitos from './pages/Habitos'
 import Ejercicio from './pages/Ejercicio'
 import MyFood from './pages/MyFood'
 import ProtectedRoute from './components/ProtectedRoute'
+import ModuloSeguro from './components/layout/ModuloSeguro'
+import { MODULOS } from './components/layout/modulos'
+
+// La página de cada módulo del registro
+const PAGINAS = { tareas: Tareas, viajes: MyTravel, habitos: Habitos, ejercicio: Ejercicio, myfood: MyFood }
+
+// key: sin ella React reutiliza el aislamiento (y su fallo) al cambiar de módulo
+const enModulo = (clave, Pagina) => (
+  <ProtectedRoute>
+    <ModuloSeguro key={clave} modulo={clave}>
+      <Pagina />
+    </ModuloSeguro>
+  </ProtectedRoute>
+)
 
 function RootRedirect() {
-  let destino = '/tareas'
+  let destino = MODULOS[0].ruta
   try {
     const app = localStorage.getItem('mtmh_app')
-    if (app === 'travel') destino = '/travel'
-    if (app === 'habitos') destino = '/habitos'
-    if (app === 'ejercicio') destino = '/ejercicio'
-    if (app === 'myfood') destino = '/myfood'
+    destino = MODULOS.find((m) => m.app === app)?.ruta ?? destino
   } catch {}
   return <Navigate to={destino} replace />
 }
@@ -35,63 +46,18 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route
-            path="/tareas"
-            element={
-              <ProtectedRoute>
-                <Tareas />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/categorias"
-            element={
-              <ProtectedRoute>
-                <Categorias />
-              </ProtectedRoute>
-            }
-          />
+          {/* Módulos, desde su registro. Notas: /habitos/5 (dirección antigua) lleva a la pestaña del hábito;
+              /ejercicio/sesion es la pantalla de una sesión (sin datos en la dirección); MyFood es solo de su
+              dueño: la propia página lo comprueba y el Worker lo exige */}
+          {MODULOS.map((m) => (
+            <Route key={m.clave} path={m.patron ?? m.ruta} element={enModulo(m.clave, PAGINAS[m.clave])} />
+          ))}
+          <Route path="/categorias" element={enModulo('tareas', Categorias)} />
           <Route
             path="/cambiar-password"
             element={
               <ProtectedRoute>
                 <CambiarPassword />
-              </ProtectedRoute>
-            }
-          />
-          {/* MyTravel — página única */}
-          <Route
-            path="/travel"
-            element={
-              <ProtectedRoute>
-                <MyTravel />
-              </ProtectedRoute>
-            }
-          />
-          {/* Hábitos — panel de solo lectura; /habitos/5 (dirección antigua) lleva a la pestaña del hábito */}
-          <Route
-            path="/habitos/:id?"
-            element={
-              <ProtectedRoute>
-                <Habitos />
-              </ProtectedRoute>
-            }
-          />
-          {/* Ejercicio — panel de solo lectura; /ejercicio/sesion es la pantalla de una sesión (sin datos en la dirección) */}
-          <Route
-            path="/ejercicio/:vista?"
-            element={
-              <ProtectedRoute>
-                <Ejercicio />
-              </ProtectedRoute>
-            }
-          />
-          {/* MyFood — solo su dueño; la propia página lo comprueba y el Worker lo exige */}
-          <Route
-            path="/myfood/:vista?"
-            element={
-              <ProtectedRoute>
-                <MyFood />
               </ProtectedRoute>
             }
           />

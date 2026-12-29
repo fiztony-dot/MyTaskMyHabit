@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import SidebarItem from './SidebarItem'
+import { moduloPorClave } from './modulos'
 import SidebarSeccion from './SidebarSeccion'
 import { getIconColor } from '../../lib/iconColors'
 import { usePushNotifications } from '../../hooks/usePushNotifications'
@@ -48,7 +49,7 @@ export default function Sidebar({
     <>
       {/* ── Cabecera ── */}
       <div className="sidebar-header">
-        <span className="sidebar-logo">MyTask</span>
+        <span className="sidebar-logo">{moduloPorClave('tareas').nombre}</span>
         <span
           className="sidebar-realtime"
           style={{ background: realtimeConectado ? 'var(--estado-ok)' : 'var(--estado-off)' }}

@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext'
+import { moduloPorClave } from '../layout/modulos'
 import '../../styles/layout.css'
 
 const THEME_ICON = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
 
 /** Menú de la app en móvil; en escritorio estos controles están en la barra lateral. */
-export default function SidebarEjercicio({ onLogout, titulo = 'Ejercicio' }) {
+export default function SidebarEjercicio({ onLogout, titulo = moduloPorClave('ejercicio').nombre }) {
   const navigate = useNavigate()
   const { pref, cyclePref } = useTheme()
 

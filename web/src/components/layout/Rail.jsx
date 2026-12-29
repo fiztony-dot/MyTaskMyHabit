@@ -17,7 +17,7 @@ export default function Rail({ onMenuOpen }) {
   const { logout, user } = useAuth()
   const modulos = MODULOS.filter((m) => !m.privado || user?.[m.clave])
 
-  // Lo que no es de otro módulo cuelga de Tareas
+  // Lo que no es de otro módulo cuelga del primero
   const activo = modulos.slice(1).find((m) => location.pathname.startsWith(m.ruta)) ?? modulos[0]
 
   const botonActivo = useRef(null)

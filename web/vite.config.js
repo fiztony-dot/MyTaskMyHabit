@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { NOMBRE_APP, NOMBRE_CORTO } from './src/nombreApp.js'
 
 export default defineConfig({
   plugins: [
     react(),
+    { name: 'nombre-app', transformIndexHtml: (html) => html.replaceAll('%NOMBRE_APP%', NOMBRE_APP) },
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -12,8 +14,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'MyTaskMyHabit',
-        short_name: 'MTMH',
+        name: NOMBRE_APP,
+        short_name: NOMBRE_CORTO,
         description: 'Gestión de tareas y hábitos',
         theme_color: '#F6F4EF',
         background_color: '#ffffff',

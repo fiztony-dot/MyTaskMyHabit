@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext'
 import SidebarItem from './SidebarItem'
+import { moduloPorClave } from './modulos'
 import '../../styles/layout.css'
 
 const THEME_ICON  = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' }
@@ -19,7 +20,7 @@ export default function SidebarMyTravel({
     <>
       {/* ── Cabecera ── */}
       <div className="sidebar-header travel-sidebar-header">
-        <span className="sidebar-logo">MyTravel</span>
+        <span className="sidebar-logo">{moduloPorClave('viajes').nombre}</span>
       </div>
 
       {/* ── Etiquetas ── */}
