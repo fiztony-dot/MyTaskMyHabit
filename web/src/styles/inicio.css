@@ -1,11 +1,23 @@
 /* Inicio: un bloque por módulo. Solo escritorio. Los colores, siempre de los tokens. */
-.in-hoja { width: 100%; max-width: 1600px; margin: 0 auto; box-sizing: border-box; padding: 18px 40px 32px; color: var(--rd-tinta); font: 400 14px/1.45 var(--rd-sans); }
-.in-rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 1100px) { .in-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.in-bloque { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 210px; padding: 16px 18px; background: var(--rd-superficie); border: 1px solid var(--rd-linea); border-radius: 12px; }
-.in-tareas { grid-row: span 2; }
+/* La rejilla acaba donde la línea de la cabecera: el mismo ancho y el mismo hueco para la barra de desplazamiento */
+.app-layout:has(.in-hoja) .app-fila { max-width: none; padding: 0; }
+.app-layout:has(.in-hoja) .app-panel { scrollbar-gutter: stable; }
+.in-hoja { display: flex; flex-direction: column; flex: 1; width: 100%; max-width: 1600px; margin: 0 auto; box-sizing: border-box; padding: 18px 40px 24px; color: var(--rd-tinta); font: 400 14px/1.45 var(--rd-sans); }
+/* Tres columnas y tres filas iguales: llenan la ventana y, si no caben, crecen todas a la vez y hay scroll */
+.in-rejilla { display: grid; flex: 1 0 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, 1fr); gap: 14px; }
+.in-tareas { grid-area: 1 / 1 / 4 / 2; }
+.in-habitos { grid-area: 1 / 2 / 2 / 3; }
+.in-moments { grid-area: 2 / 2 / 4 / 3; }
+.in-ejercicio { grid-area: 1 / 3 / 2 / 4; }
+.in-myfood { grid-area: 2 / 3 / 3 / 4; }
+.in-viajes { grid-area: 3 / 3 / 4 / 4; }
 /* Sin MyFood (es privado), Viajes ocupa su sitio y no queda hueco */
-.in-rejilla:not(:has(.in-myfood)) .in-viajes { grid-column: span 2; }
+.in-rejilla:not(:has(.in-myfood)) .in-viajes { grid-area: 2 / 3 / 4 / 4; }
+@media (max-width: 1100px) {
+  .in-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(250px, auto); }
+  .in-rejilla > .in-bloque { grid-area: auto; }
+}
+.in-bloque { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; padding: 14px 18px; background: var(--rd-superficie); border: 1px solid var(--rd-linea); border-radius: 12px; }
 .in-bloque p, .in-bloque h2, .in-lista { margin: 0; }
 .in-bloque header { display: flex; align-items: center; gap: 10px; }
 .in-bloque h2 { font: 500 20px/1.2 var(--rd-serif); color: var(--rd-tinta); }
@@ -24,14 +36,19 @@
 
 .in-lista { list-style: none; padding: 0; }
 .in-lista li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--rd-linea); }
+/* MyTasks: las tareas que no caben enteras pasan a una columna de al lado, que queda fuera de la vista. La lista no
+   cuenta para el alto del bloque, así no estira las filas */
+.in-tareas .in-lista { display: flex; flex-flow: column wrap; column-gap: 40px; flex: 1; min-height: 220px; overflow: hidden; contain: size; }
+.in-tareas .in-lista li { width: 100%; box-sizing: border-box; }
 .in-lista i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .in-lista span { flex: 1; min-width: 0; }
 .in-lista small { font-size: 13px; color: var(--rd-apagado); white-space: nowrap; }
 .in-lista .in-atrasada small { color: var(--rd-baja); }
 .in-corta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.in-barras { display: flex; flex-direction: column; gap: 7px; }
-.in-barra { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(40px, auto); align-items: center; gap: 10px; font-size: 13px; }
+.in-barras { display: flex; flex-direction: column; gap: 5px; }
+/* Columnas fijas: todas las barras empiezan y acaban en el mismo punto, y las cifras forman columna */
+.in-barra { display: grid; grid-template-columns: 96px minmax(0, 1fr) 104px; align-items: center; gap: 10px; font-size: 13px; }
 .in-barra > span:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .in-pista { height: 9px; border-radius: 5px; background: var(--rd-hundido); overflow: hidden; }
 .in-pista i { display: block; height: 100%; }
@@ -40,10 +57,30 @@
 .in-semana > span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 84px; font-size: 12px; color: var(--rd-apagado); }
 .in-semana i { display: block; width: 100%; height: 3px; min-height: 3px; max-height: 64px; border-radius: 4px 4px 0 0; background: var(--rd-linea); }
 
-/* MyMoments: a todo lo ancho, con las fotos de "Tal día como hoy" */
-.in-moments { grid-column: 1 / -1; }
-.in-fotos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.in-fotos a { position: relative; display: block; height: 130px; border-radius: 8px; overflow: hidden; background: var(--rd-hundido); }
-.in-fotos img { width: 100%; height: 100%; object-fit: cover; }
-.in-fotos span { position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; border-radius: 999px; background: var(--rd-superficie); color: var(--rd-tinta); font-size: 12px; }
+/* MyMoments: una foto que llena el bloque; las verticales, enteras sobre un fondo de la paleta */
+.in-carrusel { position: relative; flex: 1; min-height: 260px; border-radius: 8px; overflow: hidden; background: var(--rd-hundido); isolation: isolate; }
+.in-capa { position: absolute; inset: 0; background: var(--rd-hundido); opacity: 0; }
+.in-capa img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.in-capa img.vertical { object-fit: contain; }
+.in-capa.previa { opacity: 1; z-index: 1; }
+.in-capa.actual { opacity: 1; z-index: 2; animation: in-fundido .7s ease; }
+@keyframes in-fundido { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .in-capa.actual { animation: none; } }
+.in-abrir { position: absolute; inset: 0; z-index: 3; }
+.in-bloque .in-abrir:focus-visible { outline-offset: -3px; }
+/* Franja oscura y letra clara con cualquier paleta: se lee sobre cualquier foto */
+.in-bloque .in-pie { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 8px 12px; background: color-mix(in srgb, var(--color-sombra) 68%, transparent); color: var(--color-brillo); font-size: 13px; pointer-events: none; }
+.in-mandos { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; gap: 6px; }
+.in-mandos button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--color-sombra) 58%, transparent); color: var(--color-brillo); cursor: pointer; }
+.in-mandos button:focus-visible { outline: 2px solid var(--color-brillo); outline-offset: 1px; }
+.in-mandos .material-icons { font-size: 19px; }
+
+/* MyTravels: mapa pequeño (solo se mira) con las cifras al lado */
+.in-viaje { display: flex; flex: 1; gap: 16px; min-height: 100px; }
+.in-mapa { position: relative; flex: 1; min-width: 0; border-radius: 8px; background: var(--rd-papel); }
+.in-mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.in-mapa .mapa-pais, .in-mapa .mapa-pais:hover { opacity: 1; cursor: pointer; }
+.in-viaje .in-totales { flex: none; flex-direction: column; justify-content: center; gap: 12px; }
+.in-viajes .in-nota strong { color: var(--rd-tinta); font-weight: 600; }
+
 .in-boton { align-self: flex-start; padding: 8px 18px; border-radius: 8px; background: var(--rd-tinta); color: var(--rd-papel); text-decoration: none; font-size: 13px; }

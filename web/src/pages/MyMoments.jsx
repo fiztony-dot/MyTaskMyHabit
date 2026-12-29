@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import CabeceraModulo from '../components/layout/CabeceraModulo'
@@ -27,6 +27,8 @@ const PESTANAS = [['albumes', 'Álbumes'], ['biblioteca', 'Biblioteca'], ['sitio
 function Modulo() {
   const { isAuthenticated, session, logout } = useAuth()
   const [pase, setPase] = useState(false)
+  // Abrir una foto desde Inicio no pasa por elegir colección
+  const enFoto = useLocation().pathname.startsWith('/moments/foto/')
   const cerrarPase = useCallback(() => setPase(false), [])
   const colecciones = session?.collections ?? []
   const coleccion = colecciones.length > 1 ? colecciones.find((c) => c.id === session.activeCollectionId)?.name : undefined
@@ -54,7 +56,7 @@ function Modulo() {
       )}
     >
       <main className="mm-raiz">
-        {!isAuthenticated ? <Acceso /> : session.porElegir ? <CollectionsPage /> : (
+        {!isAuthenticated ? <Acceso /> : session.porElegir && !enFoto ? <CollectionsPage /> : (
           <Routes key={session.activeCollectionId}>
             <Route index element={<Navigate to="/moments/albumes" replace />} />
             <Route path="albumes" element={<div className="mm-hoja"><AlbumsPage /></div>} />
