@@ -1054,3 +1054,9 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
 - Informes: la respuesta `v: 2` del servidor lleva titular, explicación, hallazgos y `tarjeta` de cambios con antes y
   después (`Respuesta` en `components/myfood/Informes.jsx`). Los informes antiguos se pintan como antes. Un fallo ofrece
   «Reintentar».
+
+### Balance de calorías (MF13, app 1.20)
+
+- El Resumen enseña objetivo, comidas, ejercicio y la diferencia (`balanceKcal` en `calc.js`, copiado de MyFood).
+- El envío puede traer `ejercicio: [[fecha, kcal, sumado]]`; lo sumado sube el objetivo de calorías de ese día.
+- La gráfica de calorías distingue «Por debajo» (azul) y «Por encima» (rojo).
