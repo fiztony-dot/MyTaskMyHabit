@@ -258,7 +258,7 @@
 .mf-raiz .mf-velo > .tarjeta { width: min(860px, 100%); max-height: 100%; overflow: auto; }
 .mf-raiz pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: var(--rd-texto-xs); background: var(--rd-superficie-suave); padding: 10px; border-radius: var(--rd-radio); }
 /* el ámbar de algunas paletas es muy claro: como texto se oscurece con la tinta */
-.mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); }
+.mf-raiz .ambar, .mf-raiz .signo { color: color-mix(in srgb, var(--rd-ambar) 40%, var(--rd-tinta)); }
 
 /* alimentos por nutriente */
 .mf-raiz .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -280,7 +280,7 @@
 .mf-raiz .nivel .forma { position: relative; }
 .mf-raiz .nivel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mf-raiz .nivel .texto { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 2px 0; }
-.mf-raiz .nivel.demas .texto span { color: color-mix(in srgb, var(--ambar) 45%, var(--texto)); }
+.mf-raiz .nivel.demas .texto span { color: color-mix(in srgb, var(--ambar) 40%, var(--texto)); }
 .mf-raiz .nivel[aria-expanded='true'] .texto b { text-decoration: underline; text-underline-offset: 3px; }
 .mf-raiz .nivel polygon.cumplido, .mf-raiz .nivel polygon.lleno { fill: var(--verde); }
 .mf-raiz .nivel polygon.falta { fill: color-mix(in srgb, var(--verde) 24%, var(--tarjeta)); }
@@ -314,7 +314,7 @@
 .mf-raiz .leyenda summary span { margin-right: 14px; }
 .mf-raiz .leyenda summary span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
 .mf-raiz .cabecera-desglose { margin: 4px 0; font-weight: 700; }
-.mf-raiz .muchas summary { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--rd-ambar) 14%, transparent); color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); font-size: 13px; font-weight: 600; cursor: pointer; }
+.mf-raiz .muchas summary { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--rd-ambar) 14%, transparent); color: color-mix(in srgb, var(--rd-ambar) 40%, var(--rd-tinta)); font-size: 13px; font-weight: 600; cursor: pointer; }
 .mf-raiz ul.alimentos li button.con-barra small { white-space: normal; text-align: left; }
 .mf-raiz .mf-preguntado { margin: 0; padding: 12px 16px; border-radius: var(--rd-radio-l); background: var(--rd-hundido); font-weight: 500; }
 .mf-v2 > p, .mf-hallazgo p { margin: 0; max-width: 62ch; }
@@ -339,7 +339,7 @@
 /* corregir un alimento desde la web */
 .mf-raiz .mf-editar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .mf-raiz td.mf-editar { display: table-cell; padding: 6px 0; }
-.mf-raiz .mf-pendiente { color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); font-size: var(--rd-texto-s); font-weight: 600; }
+.mf-raiz .mf-pendiente { color: color-mix(in srgb, var(--rd-ambar) 40%, var(--rd-tinta)); font-size: var(--rd-texto-s); font-weight: 600; }
 .mf-raiz .mf-apunte { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--rd-linea); text-underline-offset: 3px; cursor: pointer; }
 .mf-raiz .mf-velo > .mf-ficha-editar { width: min(520px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .mf-ficha-editar label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--rd-texto-s); }
