@@ -124,6 +124,17 @@ function cifras(datos, r, previo, referencia, esperando) {
   return `<div class="mf-cifras">${media('Calorías, media diaria', 'kcal', 'kcal')}${cumplidos}${media('Proteínas, media diaria', 'proteinas', 'g')}${peso(datos, r)}</div>`
 }
 
+// ---- balance de calorías: los mismos textos que en la app
+function balance(datos, r) {
+  const b = C.balanceKcal(datos, r)
+  if (!b) return ''
+  const fila = (nombre, v) => `<p class="mf-res-saldo"><span class="gris">${nombre}</span><b>${entero(v)} kcal</b></p>`
+  return `<section class="tarjeta mf-res-balance"><h2>Balance</h2>
+    ${fila('Objetivo', b.objetivo)}${fila('Comidas', b.comidas)}${b.ejercicio === null ? '' : fila('Ejercicio', b.ejercicio)}
+    <p class="mf-res-total">${b.titular}</p>
+    ${b.conEjercicio ? `<p class="nota">${b.conEjercicio}</p>` : ''}<p class="nota">${b.cuantos}.</p></section>`
+}
+
 // ---- macros, alimentos y desviaciones ----------------------------------------------------
 const MACROS = [['Proteínas', 'proteinas'], ['Hidratos', 'hidratos'], ['Grasas', 'grasas']]
 const relleno = (fraccion, clase) => `<div class="fina"><span class="${clase}" style="width:${Math.min(100, Math.max(0, fraccion * 100))}%"></span></div>`
@@ -211,6 +222,7 @@ export function resumenHtml(datos, vista, hoy) {
       <div class="selector" role="group" aria-label="Periodo">${PERIODOS.map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>
     ${actual ? lineaHoy(datos, hoy) : ''}
     ${cifras(datos, r, previo, referencia, actual && !r.dias)}
+    ${balance(datos, r)}
     <div class="mf-res-medio">${grafica(barras(datos, periodo, a, b, hoy), periodo)}${macros(r)}</div>
     ${final}`
 }

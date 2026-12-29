@@ -148,6 +148,8 @@
 .mf-raiz .mf-cifra .valor span { font: 400 var(--rd-texto)/1 var(--rd-sans); }
 .mf-raiz .mf-cifra .comparacion { font-size: var(--rd-texto-s); }
 .mf-res-medio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.mf-raiz .mf-res-saldo { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.mf-raiz .mf-res-total { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--borde); font-size: 1.35rem; font-weight: 700; }
 .mf-res-final { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .mf-raiz .mf-res-vacio { margin: 0; color: var(--gris); }
 .mf-raiz .mf-res-macros { justify-content: flex-start; gap: 16px; }

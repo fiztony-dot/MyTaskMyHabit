@@ -92,7 +92,38 @@ export function metaDe(datos, dia) {
   for (const o of datos.objetivos) {
     if (o.dia === semana && o.desde <= dia && (!elegido || o.desde > elegido.desde)) elegido = o;
   }
-  return elegido || {};
+  const meta = elegido || {};
+  // lo que ese día se sumó por ejercicio sube el tope de calorías; los macros no cambian
+  const sumado = gastoDe(datos, dia)?.sumado ?? 0;
+  return sumado > 0 && meta.kcal > 0 ? { ...meta, kcal: meta.kcal + sumado, ejercicio: sumado } : meta;
+}
+
+/** El gasto en entrenos de un día: { kcal, sumado }. `null` si no se sabe: no es un cero. */
+export function gastoDe(datos, dia) {
+  const e = (datos.ejercicio ?? []).find((x) => x[0] === dia);
+  return e ? { kcal: e[1], sumado: e[2] } : null;
+}
+
+/** Objetivo, comidas y ejercicio de los días terminados y anotados con objetivo. Los mismos textos que la app. */
+export function balanceKcal(datos, r) {
+  const fechas = [...r.porDia.keys()].filter((d) => d < r.hoy && r.meta(d).kcal > 0);
+  if (!fechas.length) return null;
+  const objetivo = suma(fechas, (d) => r.meta(d).kcal);
+  const comidas = suma(fechas, (d) => r.kcalDe(d));
+  const conocidos = fechas.map((d) => gastoDe(datos, d)).filter(Boolean);
+  const ejercicio = conocidos.length ? suma(conocidos, (g) => g.kcal) : null;
+  const sumado = suma(fechas, (d) => r.meta(d).ejercicio ?? 0);
+  const diferencia = Math.round(objetivo) - Math.round(comidas);
+  const titular = diferencia > 0 ? `${enteros(diferencia)} kcal por debajo` : diferencia < 0 ? `${enteros(-diferencia)} kcal por encima` : 'Justo en el objetivo';
+  let conEjercicio = null;
+  const e = ejercicio === null ? 0 : Math.round(ejercicio);
+  if (sumado === 0 && e > 0) {
+    const con = diferencia + e;
+    const donde = con < 0 ? ' por encima' : diferencia < 0 ? ' por debajo' : '';
+    conEjercicio = `${enteros(Math.abs(con))}${donde} si cuentas el ejercicio`;
+  }
+  const cuantos = fechas.length === 1 ? '1 día terminado y anotado' : `${fechas.length} días terminados y anotados`;
+  return { dias: fechas.length, objetivo, comidas, ejercicio, sumado, titular, conEjercicio, cuantos };
 }
 
 const suma = (l, f) => l.reduce((s, x) => s + f(x), 0);
@@ -513,7 +544,8 @@ function asegurar(r, id, nombre, valor, minimoDe, formato, alMenos, palabra) {
 export function balance(resumenDelPeriodo, periodo) {
   const r = resumenDelPeriodo.conHoy();
   const dias = r.dias;
-  const kcalMeta = (d) => (r.meta(d).kcal > 0 ? r.meta(d).kcal : KCAL_REFERENCIA);
+  // los límites que salen de las calorías usan el objetivo sin el ejercicio
+  const kcalMeta = (d) => (r.meta(d).kcal > 0 ? r.meta(d).kcal - (r.meta(d).ejercicio ?? 0) : KCAL_REFERENCIA);
   const propio = (campo, si) => (d) => (r.meta(d)[campo] > 0 ? r.meta(d)[campo] : si(d));
   const omegaPescado = (a) => (a.alimento.epa === null && a.alimento.dha === null ? null : (((a.alimento.epa ?? 0) + (a.alimento.dha ?? 0)) * a.cantidad) / 100);
   const omegaVegetal = (a) => (a.alimento.ala === null ? null : (a.alimento.ala * a.cantidad) / 100);
