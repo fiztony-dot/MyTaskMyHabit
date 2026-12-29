@@ -718,6 +718,20 @@ La carpeta es la de las bases de salud dañadas, excluida de la copia de Android
 
 **Verificado (27 dic 2026):** pruebas en el PC (copia única, dos usos, base nueva, reinicios, `tareas_db` intacta, fallo al copiar, base sana, confirmación) y emulador con una `salud_db` rota a propósito (aviso, cancelar, confirmar, fichero apartado idéntico, base nueva releída, envío apagado, `tareas_db` con los mismos recuentos y huellas). **Sin probar en el móvil real.** Tampoco se ha probado el fallo por falta de espacio en un dispositivo ni un corte a mitad.
 
+### 16.6 Cuándo se lee Health Connect (29 dic 2026)
+
+| Momento | Condiciones | Límite |
+|---|---|---|
+| La app pasa a primer plano (`MainActivity.onStart` → `LecturaPrimerPlano`) | Primera importación hecha, base sana, función disponible y algún permiso de datos | Una a la vez y como mucho cada 10 min (cuenta cualquier lectura anterior) |
+| Al entrar en «Ejercicio» y con «Actualizar» | Las del importador | Siempre lee |
+| Segundo plano (`EjercicioWorker`) | Lo de la primera fila y, además, el permiso de segundo plano | Cada 4 h como mínimo; Android puede retrasarla |
+
+Tras leer se envía lo nuevo, si el envío está encendido. La pantalla muestra «Última lectura» y «Anterior a entrar aquí», porque al entrar se vuelve a leer. Si falta el permiso de segundo plano lo dice y remite a «Conceder permisos».
+
+**Por qué un ejercicio puede tardar en llegar con la app cerrada:** la tarea de segundo plano solo pasa cada 4 h, así que dos horas de espera entran en lo normal aunque funcione. Hasta ahora, además, abrir la app no leía.
+
+**Segundo plano en el móvil: pendiente de comprobar** (permiso, tarea programada, última ejecución y ahorro de batería). El 29 dic el PC no detectaba el móvil.
+
 ---
 
 ## 17. Envío a la nube desde Android (E2b)

@@ -147,6 +147,17 @@ fun PantallaEjercicio(
                     Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DIA_HORA)
                 }
                 Text("Última lectura: ${ultima ?: "todavía ninguna"}")
+                vm.lecturaAnteriorMs?.let {
+                    val antes = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DIA_HORA)
+                    Text("Anterior a entrar aquí: $antes")
+                }
+                if (permisos != null && !permisos.segundoPlano && vm.puedeLeerEnSegundoPlano()) {
+                    Text(
+                        "Con la app cerrada no se lee: falta el permiso de lectura en segundo plano. " +
+                            "Pulsa «Conceder permisos».",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Text("Datos desde: ${vista.datos.desde?.let { LocalDate.parse(it).format(DIA) } ?: "—"}")
                 Text(
                     if (envio.activo) "Envío a la nube encendido: se guarda una copia para verla en la web."

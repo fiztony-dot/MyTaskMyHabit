@@ -59,6 +59,8 @@ class EjercicioViewModel(application: Application) : AndroidViewModel(applicatio
     private val app = application
     private val almacen = AlmacenEjercicio.de(app)
     val estado = almacen.estado
+    /** La lectura hecha antes de entrar: la pantalla vuelve a leer al abrirse y taparía la de fuera. */
+    val lecturaAnteriorMs: Long? = almacen.leer().ultimaLecturaMs
     val datosInventados = fuenteFalsaActiva(app)
     val envio = SincroEjercicio.almacen(app).estado
     /** false solo en un emulador sin servidor falso. */

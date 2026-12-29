@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.mistareasapp.core.backup.BackupScheduler
 import com.example.mistareasapp.core.health.EjercicioWorker
+import com.example.mistareasapp.core.health.LecturaPrimerPlano
 import com.example.mistareasapp.core.notifications.habits.HabitoAlertaNavigation
 import com.example.mistareasapp.core.notifications.habits.HabitoAlertaScheduler
 import com.example.mistareasapp.core.notifications.tasks.FaseAviso
@@ -63,6 +64,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Cada vez que la app pasa a primer plano, no solo al arrancar
+        LecturaPrimerPlano.lanzar(this)
     }
 
     override fun onNewIntent(intent: Intent) {
