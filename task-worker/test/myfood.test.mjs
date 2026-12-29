@@ -89,3 +89,18 @@ test('auth/me dice quién ve MyFood', async () => {
     assert.equal((await r.json()).user.myfood, ve)
   }
 })
+
+test('las correcciones: sin sesión o de otro usuario no se puede editar, cancelar ni deshacer', async () => {
+  pedidas.length = 0
+  const env = entorno()
+  const casos = [['/api/myfood/correcciones', 'GET'], ['/api/myfood/correcciones', 'POST'], ['/api/myfood/correcciones/1', 'DELETE'], ['/api/myfood/correcciones/1/deshacer', 'POST']]
+  for (const [ruta, metodo] of casos) {
+    assert.equal((await pedir(env, null, ruta, metodo)).status, 401)
+    assert.equal((await pedir(env, token('otra'), ruta, metodo)).status, 403)
+  }
+  assert.deepEqual(pedidas, [])
+  for (const [ruta, metodo] of casos) assert.equal((await pedir(env, token('yo'), ruta, metodo)).status, 200)
+  assert.deepEqual(pedidas, casos.map(([ruta, metodo]) => `${metodo} ${ruta.replace('/api/myfood', '')}`))
+  // confirmar es cosa del móvil, no de la PWA
+  assert.equal((await pedir(env, token('yo'), '/api/myfood/correcciones/1/confirmar', 'POST')).status, 404)
+})

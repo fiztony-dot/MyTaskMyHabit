@@ -335,3 +335,20 @@
 .mf-tarjeta-cambios .punto.p-hidratos { background: var(--hidratos); }
 .mf-tarjeta-cambios .punto.p-grasas { background: var(--grasas); }
 .mf-raiz .mf-borrar { align-self: flex-start; font-size: var(--rd-texto-s); }
+
+/* corregir un alimento desde la web */
+.mf-raiz .mf-editar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.mf-raiz td.mf-editar { display: table-cell; padding: 6px 0; }
+.mf-raiz .mf-pendiente { color: color-mix(in srgb, var(--rd-ambar) 45%, var(--rd-tinta)); font-size: var(--rd-texto-s); font-weight: 600; }
+.mf-raiz .mf-apunte { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--rd-linea); text-underline-offset: 3px; cursor: pointer; }
+.mf-raiz .mf-velo > .mf-ficha-editar { width: min(520px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.mf-ficha-editar label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--rd-texto-s); }
+.mf-raiz .mf-ficha-editar input:not([type='checkbox']), .mf-raiz .mf-ficha-editar select { width: 100%; min-width: 0; min-height: 38px; padding: 6px 10px; border: 1px solid var(--rd-trazo); border-radius: var(--rd-radio-s); background: var(--rd-superficie); color: var(--rd-tinta); font: inherit; font-size: var(--rd-texto); }
+.mf-raiz .mf-ficha-editar input[aria-invalid] { border: 2px solid var(--rd-baja); }
+.mf-valores { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.mf-raiz .mf-casilla { flex-direction: row; align-items: center; gap: 8px; font-size: var(--rd-texto); }
+.mf-raiz .mf-correcciones ul { list-style: none; margin: 0; padding: 0; }
+.mf-raiz .mf-correcciones li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--rd-linea); }
+.mf-raiz .mf-correcciones li:first-child { border-top: 0; }
+/* las cifras del día no se parten en el móvil */
+.mf-raiz table td:not(:first-child) { white-space: nowrap; }

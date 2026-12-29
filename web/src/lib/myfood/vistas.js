@@ -214,8 +214,15 @@ function detalleDia(d) {
       const l = r.apuntes.filter((a) => a.comida === i);
       if (!l.length) return '';
       return `<tbody><tr class="comida"><th scope="rowgroup">${nombre}</th><td>${cifra(l, 'kcal')} kcal</td><td>P ${cifra(l, 'proteinas')} g</td><td>H ${cifra(l, 'hidratos')} g</td><td>G ${cifra(l, 'grasas')} g</td></tr>
-        ${l.map((a) => `<tr><td>${esc(a.alimento.nombre)} <span class="gris">${decimal(a.cantidad)} ${a.alimento.ml ? 'ml' : 'g'}</span></td>
-          <td>${cifra([a], 'kcal')}</td><td>${cifra([a], 'proteinas')}</td><td>${cifra([a], 'hidratos')}</td><td>${cifra([a], 'grasas')}</td></tr>`).join('')}</tbody>`;
+        ${l.map((a) => {
+          const k = `${d}-${r.apuntes.indexOf(a)}`;
+          const texto = `${esc(a.alimento.nombre)} <span class="gris">${decimal(a.cantidad)} ${a.alimento.ml ? 'ml' : 'g'}</span>`;
+          const fichas = fichasDe([a]);
+          return `<tr><td>${fichas.length ? `<button class="mf-apunte" data-fila="${k}" aria-expanded="${vista.fila === k}">${texto}</button>` : texto}${
+            fichas.some((f) => datos.pendientes?.has(f.ref)) ? ' <span class="mf-pendiente">pendiente</span>' : ''}</td>
+          <td>${cifra([a], 'kcal')}</td><td>${cifra([a], 'proteinas')}</td><td>${cifra([a], 'hidratos')}</td><td>${cifra([a], 'grasas')}</td></tr>${
+            fichas.length && vista.fila === k ? `<tr><td colspan="5" class="mf-editar">${botonesEditar(fichas)}</td></tr>` : ''}`;
+        }).join('')}</tbody>`;
     }).join('')}</table>`);
 }
 
@@ -225,6 +232,11 @@ export const EXPLICA_ANADIDOS = 'Incluye los azúcares de miel, siropes y zumos.
 export const cantidadDe = (campo, v) => (v === null ? '–' : campo === 'kcal' ? `${entero(v)} kcal` : `${gramos(v)} g`);
 const veces = (n) => (n === 1 ? '1 vez' : `${n} veces`);
 const medida = (l) => `${entero(l.reduce((s, a) => s + a.cantidad, 0))} ${l.every((a) => a.alimento.ml) ? 'ml' : 'g'}`;
+
+/** Las fichas de mi lista a las que corresponden esos apuntes; solo donde se puede editar (la PWA). */
+const fichasDe = (apuntes) => (datos.editable ? (datos.fichas ?? []).filter((f) => apuntes.some((a) => f.en.includes(a.alimento.indice))) : []);
+const botonesEditar = (fichas) => fichas.map((f) => `<button class="mf-boton" data-editar="${esc(f.ref)}">Editar${fichas.length > 1 ? ` «${esc(f.nombre)}»` : ''}</button>${
+  datos.pendientes?.has(f.ref) ? '<span class="mf-pendiente">Pendiente de llegar al móvil</span>' : ''}`).join(' ');
 
 /** Los alimentos a los que les falta el dato en algún apunte, con cuánto se tomó de cada uno. */
 export function sinElDato(r, campo) {
@@ -273,6 +285,7 @@ function alimentosPantalla(r) {
   if (apuntes.length) {
     const dias = [...new Set(apuntes.map((a) => a.fecha))].sort().reverse();
     lado = tarjeta('lado', `<h2 class="titulo">${esc(apuntes.at(-1).alimento.nombre)}</h2><p class="gris">${veces(apuntes.length)}, ${medida(apuntes)} en total</p>
+      ${fichasDe(apuntes).length ? `<p class="mf-editar">${botonesEditar(fichasDe(apuntes))}</p>` : ''}
       <h2>Cuándo lo tomaste</h2>
       <ul class="dias-lista">${dias.map((d) => {
         const l = apuntes.filter((a) => a.fecha === d).sort((a, b) => a.comida - b.comida);
@@ -442,9 +455,10 @@ export function pulsar(v, d, pestana) {
   else if (d.nutriente) v.nutriente = d.nutriente;
   else if (d.nivel) v.nivel = v.nivel === d.nivel ? null : d.nivel;
   else if (d.alimento !== undefined) v.alimento = d.alimento;
+  else if (d.fila) v.fila = v.fila === d.fila ? null : d.fila;
   else if (d.ir) { v.dia = d.ir; v.ancla = d.ir; return 'diario'; }
   else return null;
-  return d.nivel ? `[data-nivel="${d.nivel}"]` : d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
+  return d.fila ? `[data-fila="${d.fila}"]` : d.nivel ? `[data-nivel="${d.nivel}"]` : d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
 }
 
 export function filtrar(raiz, buscar) {

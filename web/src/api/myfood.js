@@ -19,3 +19,8 @@ export function mensajeDe(error) {
     ? error.response.data.error
     : 'MyFood no responde. El resto de la app funciona con normalidad; vuelve a intentarlo en un momento.'
 }
+
+export const getCorrecciones = () => de(client.get('/api/myfood/correcciones', espera))
+export const corregir = (correccion) => de(client.post('/api/myfood/correcciones', correccion, espera))
+export const cancelarCorreccion = (id) => de(client.delete(`/api/myfood/correcciones/${id}`, espera))
+export const deshacerCorreccion = (id) => de(client.post(`/api/myfood/correcciones/${id}/deshacer`, {}, espera))

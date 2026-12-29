@@ -4,7 +4,8 @@ import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import CabeceraModulo from '../components/layout/CabeceraModulo'
 import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
-import { getDatos, mensajeDe } from '../api/myfood'
+import { getCorrecciones, getDatos, mensajeDe } from '../api/myfood'
+import { Editar, Pendientes } from '../components/myfood/Correcciones'
 import Informes from '../components/myfood/Informes'
 import * as C from '../lib/myfood/calc.js'
 import { resumenHtml } from '../lib/myfood/resumen.js'
@@ -26,13 +27,21 @@ function useDatos() {
   const actualizar = useCallback(async () => {
     setEstado((e) => ({ ...e, fallo: null, cargando: true }))
     try {
-      const crudo = await getDatos()
-      cargado = { datos: crudo ? C.preparar(crudo) : null, fallo: null, cargando: false }
+      const [crudo, correcciones] = await Promise.all([getDatos(), pedirCorrecciones()])
+      cargado = { ...montar(crudo, correcciones), fallo: null, cargando: false }
       setEstado(cargado)
     } catch (e) {
       cargado = null
       setEstado({ datos: null, fallo: mensajeDe(e), cargando: false })
     }
+  }, [])
+  // tras editar, cancelar o deshacer: solo cambian las correcciones
+  const corregido = useCallback(async () => {
+    const correcciones = await pedirCorrecciones()
+    setEstado((e) => {
+      cargado = { ...e, ...montar(e.crudo, correcciones) }
+      return cargado
+    })
   }, [])
   useEffect(() => {
     actualizar()
@@ -40,7 +49,19 @@ function useDatos() {
     document.addEventListener('visibilitychange', alVolver)
     return () => document.removeEventListener('visibilitychange', alVolver)
   }, [actualizar])
-  return { ...estado, actualizar }
+  return { ...estado, actualizar, corregido }
+}
+
+// si las correcciones fallan, lo demás se ve igual
+const pedirCorrecciones = () => getCorrecciones().then((r) => r.correcciones ?? []).catch(() => [])
+
+/** Los datos del móvil con lo que todavía va de camino puesto por encima. */
+function montar(crudo, correcciones) {
+  if (!crudo) return { crudo, correcciones, datos: null }
+  const datos = C.preparar(C.conCorrecciones(crudo, correcciones))
+  datos.editable = true
+  datos.pendientes = new Set(correcciones.filter((c) => c.estado === 'pendiente').map((c) => c.ficha))
+  return { crudo, correcciones, datos }
 }
 
 export default function MyFood() {
@@ -56,7 +77,8 @@ function Seccion() {
   const { vista: sub = 'resumen' } = useParams()
   const [menu, setMenu] = useState(false)
   const [, repintar] = useReducer((x) => x + 1, 0)
-  const { datos, fallo, cargando, actualizar } = useDatos()
+  const { datos, correcciones, fallo, cargando, actualizar, corregido } = useDatos()
+  const [editando, setEditando] = useState(null)
 
   const hoy = C.diaEnCurso(datos)
   const vista = useRef(null)
@@ -90,7 +112,8 @@ function Seccion() {
     if (!b) return
     if (b.tagName === 'A') e.preventDefault()
     // lo propio del Resumen: una semana o un mes abren su periodo; un alimento o una desviación, su pestaña
-    const { abre, t, verAlimento, ver } = b.dataset
+    const { abre, t, verAlimento, ver, editar } = b.dataset
+    if (editar) return setEditando(editar)
     if (abre) { Object.assign(vista.current, { periodo: abre, ancla: t }); return repintar() }
     if (verAlimento !== undefined) { Object.assign(vista.current, { alimento: verAlimento, buscar: '' }); return ir('alimentos') }
     if (ver) return ir(ver)
@@ -148,9 +171,13 @@ function Seccion() {
           {!cargando && !fallo && !datos && (
             <section className="tarjeta"><p className="nota">Todavía no ha llegado ningún envío. En el móvil: Ajustes → Enviar a la web.</p></section>
           )}
+          {datos && !enInformes && correcciones?.length > 0 && <Pendientes lista={correcciones} onCambio={corregido} />}
           {datos && enInformes && <Informes datos={datos} hoy={hoy} vista={vista.current} onDia={irADia} onAlimento={irAAlimento} />}
           {datos && !enInformes && <div key="datos" className="mf-contenido" ref={contenido} onClick={pulsado} onInput={escrito} dangerouslySetInnerHTML={{ __html: html }} />}
         </div>
+        {editando && datos?.fichas?.some((f) => f.ref === editando) && (
+          <Editar ficha={datos.fichas.find((f) => f.ref === editando)} pendiente={datos.pendientes.has(editando)} onCerrar={() => setEditando(null)} onGuardado={corregido} />
+        )}
       </main>
     </AppLayout>
   )

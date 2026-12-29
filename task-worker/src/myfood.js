@@ -15,6 +15,9 @@ const RUTAS = [
   [/^informes$/, ['GET', 'POST']],
   [/^informes\/previa$/, ['POST']],
   [/^informes\/\d{1,9}$/, ['GET', 'DELETE']],
+  [/^correcciones$/, ['GET', 'POST']],
+  [/^correcciones\/\d{1,9}$/, ['DELETE']],
+  [/^correcciones\/\d{1,9}\/deshacer$/, ['POST']],
 ]
 
 const sinCache = (cuerpo, status, tipo = 'application/json; charset=utf-8') =>

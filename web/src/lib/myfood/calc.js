@@ -60,8 +60,8 @@ export function diaEnCurso(datos, ahora = new Date()) {
 // ---- datos --------------------------------------------------------------------------------
 export function preparar(crudo) {
   // los envíos de antes de 1.18 no traen grupo, procesado ni omega 3: se quedan sin clasificar, nunca en cero
-  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha]) => ({
-    nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
+  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha], indice) => ({
+    indice, nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
   }));
   const apuntes = crudo.apuntes.map((a) => ({
     fecha: a[0], comida: a[1], alimento: alimentos[a[2]], cantidad: a[3],
@@ -572,4 +572,69 @@ export function balance(resumenDelPeriodo, periodo) {
       asegurar(r, 'omega_vegetal', 'Omega 3 vegetal (ALA)', omegaVegetal, (d) => (kcalMeta(d) * 0.005) / 9, g, true, 'la referencia'),
     ],
   };
+}
+
+// ---- correcciones desde la PWA ------------------------------------------------------------
+
+/** Lo que se puede corregir de un alimento: texto, cantidades por 100, ración y clasificación. */
+export const CORREGIBLES = ['nombre', 'marca', 'porMl', 'racion', ...CAMPOS, 'grupo', 'nova'];
+
+/** Por qué no vale un cambio, o null. */
+export function problemaCambios(cambios) {
+  if (!cambios || typeof cambios !== 'object' || Array.isArray(cambios)) return 'sin cambios';
+  const claves = Object.keys(cambios);
+  if (!claves.length) return 'sin cambios';
+  for (const k of claves) {
+    const v = cambios[k];
+    if (!CORREGIBLES.includes(k)) return `no se puede cambiar: ${k}`;
+    if (k === 'nombre' ? typeof v !== 'string' || !v.trim() || v.length > 120
+      : k === 'porMl' ? typeof v !== 'boolean'
+        : k === 'marca' ? v !== null && (typeof v !== 'string' || v.length > 60)
+          : k === 'grupo' ? v !== null && (typeof v !== 'string' || v.length > 30)
+            : k === 'nova' ? v !== null && ![1, 2, 3, 4].includes(v)
+              : v !== null && !(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 100000)) return `valor no válido: ${k}`;
+  }
+  return null;
+}
+
+/** El valor de un campo en la ficha que manda el móvil. */
+export const valorDeFicha = (f, k) => (CAMPOS.includes(k) ? f.n[CAMPOS.indexOf(k)] : f[k]) ?? null;
+
+export const normaliza = (t) => t.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().trim();
+
+/**
+ * El envío con las correcciones que el móvil aún no ha devuelto puestas por encima, en orden. El nombre y los
+ * valores de lo ya anotado solo cambian si se pidió; el grupo y el ultraprocesado son del alimento y valen siempre.
+ */
+export function conCorrecciones(crudo, correcciones) {
+  const poner = correcciones.filter((c) => c.superpuesta).sort((a, b) => a.id - b.id);
+  if (!crudo?.fichas || !poner.length) return crudo;
+  const alimentos = crudo.alimentos.map((a) => [...a]);
+  const apuntes = crudo.apuntes.map((a) => [...a]);
+  const fichas = crudo.fichas.map((f) => ({ ...f, n: [...f.n] }));
+  for (const c of poner) {
+    const f = fichas.find((x) => x.ref === c.ficha);
+    if (!f) continue;
+    for (const [k, v] of Object.entries(c.cambios)) {
+      if (CAMPOS.includes(k)) f.n[CAMPOS.indexOf(k)] = v; else f[k] = v;
+    }
+    for (const i of f.en) {
+      const a = alimentos[i];
+      if (!a) continue;
+      if (a.length > 4) {
+        if ('grupo' in c.cambios) { a[4] = c.cambios.grupo; a[6] = 0; }
+        if ('nova' in c.cambios) a[5] = c.cambios.nova;
+      }
+      if (!c.apuntes) continue;
+      if ('nombre' in c.cambios) { a[0] = c.cambios.nombre; a[1] = normaliza(c.cambios.nombre); }
+      if ('porMl' in c.cambios) a[2] = c.cambios.porMl;
+      for (const x of apuntes) {
+        if (x[2] !== i) continue;
+        CAMPOS.forEach((k, j) => {
+          if (k in c.cambios) x[4 + j] = c.cambios[k] === null ? null : (c.cambios[k] * x[3]) / 100;
+        });
+      }
+    }
+  }
+  return { ...crudo, alimentos, apuntes, fichas };
 }
