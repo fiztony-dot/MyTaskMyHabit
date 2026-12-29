@@ -1101,9 +1101,13 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
   ejercicio» (comido, ejercicio, neto, objetivo, diferencia y media al día) y una gráfica día a día: barra comido,
   punto neto, línea objetivo (`balanceKcal` en `calc.js`, copiado de MyFood; la app 1.24 hace las mismas cuentas).
   Solo días terminados, anotados y con objetivo. El objetivo va sin lo que el ejercicio suba el tope; un día sin
-  dato de ejercicio cuenta como 0 y se dice cuántos lo tienen. En rojo, solo lo que pasa el objetivo en más del 10 %.
+  dato de ejercicio cuenta como 0 y se dice cuántos lo tienen. En rojo, solo lo que pasa el objetivo en más del 5 %.
 - El envío puede traer `ejercicio: [[fecha, kcal, sumado]]`; lo sumado sube el objetivo de calorías de ese día.
-- La gráfica de calorías distingue «Por debajo» (azul) y «Por encima» (rojo).
+- El objetivo de calorías es un tope: un día cumple hasta un 5 % por encima (`cumplido` en `calc.js`); quedar por
+  debajo siempre cumple. Las gráficas solo distinguen cumplido y «Por encima» (rojo).
+- Macros del Resumen en «% | g» (de entrada %, se recuerda en `mf-macros`): parte de las calorías de cada macro frente
+  al reparto de los objetivos en gramos (`macrosEnPorcentaje`); en rojo si supera el suyo en más de un 10 %. La
+  comparación de proteínas con el periodo anterior sale en la vista g.
 
 ## MyMoments (B3, diciembre 2026)
 

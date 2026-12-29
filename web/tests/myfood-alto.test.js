@@ -137,6 +137,14 @@ test('el Resumen de MyFood se ve entero, sin scroll', { skip: !NAVEGADOR && 'no 
     await pulsar('[data-mover="-1"]')
     const lleno = await mirar(`${alto}-mes-completo`)
     assert.equal(lleno.filas, alto > 820 ? 5 : 3)
+    // los macros salen en %, y en gramos también cabe; la elección se recuerda
+    assert.equal(await js(`document.querySelectorAll('.mf-res-macros .mf-con-marca').length`), 3)
+    const suman = await js(`[...document.querySelectorAll('.mf-res-macros .macro b')].reduce((s, b) => s + parseInt(b.textContent), 0)`)
+    assert.equal(suman, 100)
+    await pulsar('[data-macros="g"]')
+    await mirar(`${alto}-macros-g`)
+    assert.equal(await js(`localStorage.getItem('mf-macros')`), 'g')
+    await pulsar('[data-macros="pct"]')
     await pulsar('[data-mover="1"]')
     await mirar(`${alto}-mes-en-curso`)
     for (const periodo of ['semana', 'trimestre', 'anio']) {

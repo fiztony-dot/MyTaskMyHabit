@@ -52,18 +52,16 @@ export function barras(datos, periodo, desde, hasta, hoy) {
 
 const atributos = (o) => Object.entries(o).map(([k, v]) => `data-${k}="${v}"`).join(' ')
 
-const claseFuera = (b) => (b.valor > b.marca ? 'por-encima' : 'por-debajo')
-
 function grafica(l, periodo) {
   const maximo = Math.max(1, ...l.map((b) => Math.max(b.valor ?? 0, b.marca ?? 0))) * 1.08
   const columnas = l.map((b, i) => {
-    const signo = b.fuera ? (b.valor > b.marca ? '▲' : '▼') : ''
+    const signo = b.fuera ? '▲' : ''
     const estado = b.valor === null ? 'sin anotar'
-      : `${entero(b.valor)} kcal${b.marca ? `, objetivo ${entero(b.marca)}${b.enCurso ? '' : b.fuera ? (b.valor > b.marca ? ', por encima' : ', por debajo') : ', dentro'}` : ''}`
+      : `${entero(b.valor)} kcal${b.marca ? `, objetivo ${entero(b.marca)}${b.enCurso ? '' : b.fuera ? ', por encima' : ', dentro'}` : ''}`
     const titulo = esc(`${b.nombre}${b.enCurso ? ', en curso' : ''}${b.futuro ? '' : `: ${estado}`}`)
     const lado = i < 2 ? ' izq' : i > l.length - 3 ? ' der' : ''
     const dentro = `<span class="zona">
-        ${b.valor === null ? '' : `<span class="barra ${!b.marca ? 'neutro' : b.fuera ? claseFuera(b) : 'dentro'}" style="height:${(b.valor / maximo) * 100}%">${signo ? `<i class="signo">${signo}</i>` : ''}</span>`}
+        ${b.valor === null ? '' : `<span class="barra ${!b.marca ? 'neutro' : b.fuera ? 'por-encima' : 'dentro'}" style="height:${(b.valor / maximo) * 100}%">${signo ? `<i class="signo">${signo}</i>` : ''}</span>`}
         ${b.marca ? `<span class="marca" style="bottom:${(b.marca / maximo) * 100}%"></span>` : ''}
         ${b.enCurso ? `<span class="en-curso-marca${lado}">en curso</span>` : ''}
       </span><small>${esc(b.etiqueta)}</small>`
@@ -76,9 +74,8 @@ function grafica(l, periodo) {
   const conBarra = l.filter((b) => b.valor !== null)
   const terminadas = conBarra.filter((b) => !b.enCurso)
   const leyenda = [
-    terminadas.some((b) => b.marca && !b.fuera) && '<span><i class="dentro"></i>Dentro (±10 %)</span>',
-    terminadas.some((b) => b.fuera && b.valor < b.marca) && '<span><i class="por-debajo"></i>Por debajo ▼</span>',
-    terminadas.some((b) => b.fuera && b.valor > b.marca) && '<span><i class="por-encima"></i>Por encima ▲</span>',
+    terminadas.some((b) => b.marca && !b.fuera) && '<span><i class="dentro"></i>Cumplido (hasta +5 %)</span>',
+    terminadas.some((b) => b.fuera) && '<span><i class="por-encima"></i>Por encima ▲</span>',
     conBarra.some((b) => !b.marca) && '<span><i class="neutro"></i>Sin objetivo</span>',
     l.some((b) => b.marca) && '<span>— Objetivo</span>',
     conBarra.some((b) => b.enCurso) && '<span><i class="dentro suave-hoy"></i>Hoy, en curso (más claro)</span>',
@@ -133,7 +130,7 @@ function comparacion(b) {
     <div class="mf-bal-grafica${b.dias > 60 ? ' junta' : ''}">${dias}</div>
     <p class="mf-bal-fechas"><span>${corta(primero)}</span><span>${ultimo === primero ? '' : corta(ultimo)}</span></p>
     <p class="mf-bal-lectura" aria-live="polite">Pasa o pulsa un día para ver sus cifras.</p>
-    <p class="mf-bal-leyenda"><span><i class="comido"></i>Comido</span><span><i class="neto"></i>Neto con ejercicio</span><span><i class="objetivo"></i>Objetivo</span><span><i class="comido pasa"></i>Pasa el objetivo en más de un 10 %</span></p></div>`
+    <p class="mf-bal-leyenda"><span><i class="comido"></i>Comido</span><span><i class="neto"></i>Neto con ejercicio</span><span><i class="objetivo"></i>Objetivo</span><span><i class="comido pasa"></i>Pasa el objetivo en más de un 5 %</span></p></div>`
 }
 
 /** El balance, con la comparación encima al pulsarlo: las mismas cuentas y textos que en la app. */
@@ -170,13 +167,27 @@ function cifras(datos, r, previo, referencia, esperando) {
 const MACROS = [['Proteínas', 'proteinas'], ['Hidratos', 'hidratos'], ['Grasas', 'grasas']]
 const relleno = (fraccion, clase) => `<div class="fina"><span class="${clase}" style="width:${Math.min(100, Math.max(0, fraccion * 100))}%"></span></div>`
 
-function macros(r, previo, referencia) {
+/** Qué parte de las calorías viene de cada macro, con la marca de su objetivo. */
+function macrosPct(r) {
+  const l = C.macrosEnPorcentaje(r)
+  if (!l) return '<p class="nota">Sin datos.</p>'
+  return l.map((m) => `<div class="macro"><div class="fila"><span class="crece">${m.nombre}</span><b>${m.pct} %</b>
+      <span class="gris">${m.objetivo === null ? '' : `objetivo ${m.objetivo} %`}</span></div>
+    <div class="mf-pct-barra"><div class="fina mf-con-marca"><span class="${m.pasa ? 'mf-pasa' : m.campo}" style="width:${m.pct}%"></span>${m.objetivo === null ? '' : `<i style="left:${m.objetivo}%"></i>`}</div>
+    <small class="${m.pasa ? 'mf-res-pasa' : 'gris'}">${m.texto}</small></div></div>`).join('')
+}
+
+/** La tarjeta de Macros, en % de las calorías (de entrada) o en gramos. */
+function macros(r, previo, referencia, vista) {
+  const enGramos = vista === 'g'
   const comparar = r.dias >= MINIMO_COMPARAR && previo.dias >= MINIMO_COMPARAR
-  return `<section class="tarjeta mf-res-macros"><div class="fila entre"><h2>Macros</h2><span class="gris">media diaria</span></div>
-    ${MACROS.map(([n, c]) => {
+  const boton = (v, texto) => `<button data-macros="${v}" aria-pressed="${(v === 'g') === enGramos}">${texto}</button>`
+  return `<section class="tarjeta mf-res-macros"><div class="fila mf-res-macros-titulo"><h2>Macros</h2><span class="gris">${enGramos ? 'media diaria' : 'de las calorías'}</span>
+      <div class="selector" role="group" aria-label="Ver los macros en">${boton('pct', '%')}${boton('g', 'g')}</div></div>
+    ${!enGramos ? macrosPct(r) : MACROS.map(([n, c]) => {
     const v = r.dias ? r.media(c) : null
     const m = r.dias ? r.objetivo(c) : null
-    const pasa = m > 0 && v !== null && v > m && !C.cumplido(v, m)
+    const pasa = m > 0 && v !== null && v > m && !C.macroDentro(v, m)
     const antes = c === 'proteinas' && comparar && v !== null ? previo.media(c) : null
     const notas = [
       pasa && `<span class="mf-res-pasa">${entero(Math.round(v) - Math.round(m))} g por encima</span>`,
@@ -200,7 +211,7 @@ function aportan(r, elegido) {
     <div class="mf-res-filas">${top.map((a) => `<button class="mf-fila-enlace" data-ver-alimento="${esc(a.clave)}"><span class="nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</span><span class="fina"><span style="width:${(a.valor / mayor) * 100}%"></span></span><b>${cantidadDe(campo, a.valor)}</b><span class="gris pct">${a.pct} %</span></button>`).join('') || '<p class="nota">Sin datos.</p>'}</div></section>`
 }
 
-/** Lo que se sale: calorías y macros por su media (±10 %) y, del periodo entero, los límites y la fibra
+/** Lo que se sale: calorías por encima de su tope (+5 %), macros por su media (±10 %) y, del periodo entero, los límites y la fibra
  * con las mismas cuentas que Análisis. De lo que más a lo que menos. */
 export function desviaciones(r, periodo = 'mes') {
   const l = []
@@ -210,7 +221,7 @@ export function desviaciones(r, periodo = 'mes') {
     const m = r.objetivo(campo)
     if (v === null || !(m > 0)) continue
     miradas.push(nombre.toLowerCase())
-    if (C.cumplido(v, m)) continue
+    if (campo === 'kcal' ? C.cumplido(v, m) : C.macroDentro(v, m)) continue
     const d = (v - m) / m
     l.push({ nombre, cuanto: Math.abs(d), texto: `${entero(Math.abs(Math.round(v) - Math.round(m)))} ${unidad} por ${d > 0 ? 'encima' : 'debajo'}`, de: `${entero(v)} de ${entero(m)} ${unidad}` })
   }
@@ -261,6 +272,6 @@ export function resumenHtml(datos, vista, hoy) {
       ${actual ? lineaHoy(datos, hoy) : ''}
       <div class="selector" role="group" aria-label="Periodo">${PERIODOS.map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>
     ${cifras(datos, r, previo, referencia, actual && !r.dias)}
-    <div class="mf-res-medio">${grafica(barras(datos, periodo, a, b, hoy), periodo)}${macros(r, previo, referencia)}</div>
+    <div class="mf-res-medio">${grafica(barras(datos, periodo, a, b, hoy), periodo)}${macros(r, previo, referencia, vista.macros)}</div>
     ${final}`
 }

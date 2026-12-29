@@ -76,7 +76,8 @@ function Seccion() {
   const hoy = C.diaEnCurso(datos)
   const vista = useRef(null)
   const hoyPintado = useRef(hoy)
-  vista.current ??= nuevaVista(hoy)
+  // los macros del Resumen, en % de entrada; se recuerda lo último elegido
+  vista.current ??= { ...nuevaVista(hoy), macros: localStorage.getItem('mf-macros') === 'g' ? 'g' : 'pct' }
   if (hoyPintado.current !== hoy) {
     if (vista.current.ancla === hoyPintado.current) vista.current.ancla = hoy
     hoyPintado.current = hoy
@@ -140,6 +141,11 @@ function Seccion() {
       b.disabled = true
       return Promise.all(ficha.split(' ').map((ref) => corregir({ ficha: ref, cambios: { completar: responder }, apuntes: false })))
         .then(corregido, (err) => { window.alert(mensajeDe(err)); return corregido() })
+    }
+    if (b.dataset.macros) {
+      vista.current.macros = b.dataset.macros
+      localStorage.setItem('mf-macros', b.dataset.macros)
+      return repintar()
     }
     if (abre) { Object.assign(vista.current, { periodo: abre, ancla: t }); return repintar() }
     if (verAlimento !== undefined) { Object.assign(vista.current, { alimento: verAlimento, buscar: '' }); return ir('alimentos') }

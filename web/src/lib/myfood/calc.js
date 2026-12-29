@@ -189,7 +189,7 @@ export function gastoDe(datos, dia) {
 
 // «3.598 por debajo». El mismo texto que Balance en domain/Ejercicio.kt.
 const porDondeKcal = (d) => (d > 0 ? `${enteros(d)} por debajo` : d < 0 ? `${enteros(-d)} por encima` : 'En el objetivo');
-// pasado del margen: por encima de más de un 10 %
+// no cumplido: por encima del objetivo en más de un 5 %
 const seExcede = (kcal, objetivo) => kcal > objetivo && !cumplido(kcal, objetivo);
 
 function lado(comido, ejercicio, objetivo, dias) {
@@ -245,7 +245,10 @@ const agrupar = (l, clave) => {
   for (const x of l) { const k = clave(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
   return m;
 };
-export const cumplido = (kcal, objetivo) => Math.abs(Math.round(kcal) - Math.round(objetivo)) <= Math.round(objetivo) * 0.1;
+// El objetivo de calorías es un tope: se cumple hasta un 5 % por encima; por debajo, siempre. Como en la app.
+export const cumplido = (kcal, objetivo) => Math.round(kcal) <= Math.round(objetivo) * 1.05 + 1e-9;
+/** Los gramos de un macro quedan cerca de su objetivo: a un 10 %, por arriba o por abajo. */
+export const macroDentro = (gramos, objetivo) => Math.abs(Math.round(gramos) - Math.round(objetivo)) <= Math.round(objetivo) * 0.1;
 
 export function resumen(datos, desde, hasta, hoy, incluirHoy = false) {
   const deUnDia = desde === hasta;
@@ -318,7 +321,33 @@ export function tramos(r, periodo) {
 
 export function reparto(hidratos, proteinas, grasas) {
   const t = 4 * hidratos + 4 * proteinas + 9 * grasas;
-  return t <= 0 ? null : { hidratos: Math.round((hidratos * 400) / t), proteinas: Math.round((proteinas * 400) / t), grasas: Math.round((grasas * 900) / t) };
+  if (t <= 0) return null;
+  // suman 100: lo que falta al truncar va a los de mayor resto (en empate, por este orden)
+  const exactos = [(hidratos * 400) / t, (proteinas * 400) / t, (grasas * 900) / t];
+  const partes = exactos.map((x) => Math.floor(x + 1e-9));
+  const orden = [0, 1, 2].sort((a, b) => (exactos[b] - partes[b]) - (exactos[a] - partes[a]) || a - b);
+  for (let i = 0, faltan = 100 - partes[0] - partes[1] - partes[2]; i < faltan; i++) partes[orden[i]]++;
+  return { hidratos: partes[0], proteinas: partes[1], grasas: partes[2] };
+}
+
+const MACROS_PCT = [['hidratos', 'Hidratos'], ['proteinas', 'Proteínas'], ['grasas', 'Grasas']];
+
+/**
+ * Qué parte de las calorías viene de cada macro, frente al reparto de los objetivos en gramos. Con las medias de la
+ * vista en gramos. `pasa`: supera su objetivo en más de un 10 %. `null` sin nada que repartir. Como en la app.
+ */
+export function macrosEnPorcentaje(r) {
+  const real = r.dias ? reparto(...MACROS_PCT.map(([c]) => r.media(c) ?? 0)) : null;
+  if (!real) return null;
+  const metas = MACROS_PCT.map(([c]) => r.objetivo(c) ?? 0);
+  const meta = metas.every((m) => m > 0) ? reparto(...metas) : null;
+  return MACROS_PCT.map(([campo, nombre]) => {
+    const pct = real[campo];
+    const objetivo = meta ? meta[campo] : null;
+    const d = meta ? pct - objetivo : null;
+    const texto = d === null ? 'sin objetivo' : d === 0 ? 'en el objetivo' : `${Math.abs(d)} ${Math.abs(d) === 1 ? 'punto' : 'puntos'} por ${d > 0 ? 'encima' : 'debajo'}`;
+    return { campo, nombre, pct, objetivo, texto, pasa: meta !== null && pct > objetivo * 1.1 + 1e-9 };
+  });
 }
 
 // ---- saturadas y azúcares -----------------------------------------------------------------

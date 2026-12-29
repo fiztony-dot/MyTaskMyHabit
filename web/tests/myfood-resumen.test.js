@@ -12,7 +12,7 @@ const datos = (dias, { pesos = [], metas = objetivos('2026-01-01', 2000) } = {})
   alimentos: [['Pan de prueba', 'pan de prueba', false, 2], ['<b>Queso</b>', 'queso', false, 2]],
   apuntes: dias.map(([f, kcal, p, a = 0]) => [f, 0, a, 100, ...n(kcal, p)]),
 })
-const pinta = (d, periodo = 'mes', ancla = HOY) => resumenHtml(d, { ...nuevaVista(HOY), periodo, ancla }, HOY)
+const pinta = (d, periodo = 'mes', ancla = HOY, macros = 'pct') => resumenHtml(d, { ...nuevaVista(HOY), periodo, ancla, macros }, HOY)
 const mes = (desde, cuantos, kcal = 2000, p = 120) => Array.from({ length: cuantos }, (_, i) => [C.masDias(desde, i), kcal, p])
 const lleno = datos([...mes('2026-11-01', 30, 1900, 110), ...mes('2026-12-01', 27, 2000, 120), [HOY, 987, 40]], { pesos: [['2026-12-02', 80], ['2026-12-20', 79]] })
 const PERIODOS = ['semana', 'mes', 'trimestre', 'anio']
@@ -38,7 +38,8 @@ test('mes completo: cifras sin hoy y comparadas con el anterior', () => {
   assert.match(html, /100 kcal más que en noviembre/)
   assert.match(html, /27 de 27/)
   assert.match(html, /100 % de los días; en noviembre, 100 %/)
-  assert.match(html, /10 g más que en noviembre/)
+  // la comparación en gramos sale en la vista g
+  assert.match(pinta(lleno, 'mes', HOY, 'g'), /10 g más que en noviembre/)
   assert.match(html, /−1 <span>kg/)
 })
 

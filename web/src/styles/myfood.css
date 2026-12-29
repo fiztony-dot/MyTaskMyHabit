@@ -137,9 +137,8 @@
 .mf-raiz .pildora.bien { background: var(--dentro-suave); }
 .mf-raiz .celda.elegido { border-color: var(--rd-tinta); }
 .mf-raiz .fuera { background: var(--ambar); }
-/* calorías: por debajo y por encima del objetivo */
-.mf-raiz .por-debajo { background: var(--proteinas); } .mf-raiz .por-encima { background: var(--rd-baja); }
-.mf-raiz .celda.por-debajo, .mf-raiz .leyenda i.por-debajo.suave { background: color-mix(in srgb, var(--proteinas) 18%, var(--rd-superficie)); border-color: transparent; }
+/* calorías: por encima del objetivo (quedar por debajo cumple) */
+.mf-raiz .por-encima { background: var(--rd-baja); }
 .mf-raiz .celda.por-encima, .mf-raiz .leyenda i.por-encima.suave { background: color-mix(in srgb, var(--rd-baja) 18%, var(--rd-superficie)); border-color: transparent; }
 .mf-raiz .celda.fuera, .mf-raiz .leyenda i.fuera.suave { background: var(--fuera-suave); }
 
@@ -200,6 +199,14 @@
 .mf-raiz .mf-res-vacio { margin: 0; color: var(--gris); }
 .mf-raiz .mf-res-macros { justify-content: flex-start; gap: 14px; }
 .mf-raiz .mf-res-pasa { color: var(--rd-baja); font-weight: 500; }
+.mf-raiz .mf-res-macros-titulo { align-items: center; gap: 10px; }
+.mf-raiz .mf-res-macros-titulo .selector { margin: -5px 0 -5px auto; flex: none; padding: 2px; }
+.mf-raiz .mf-res-macros-titulo .selector button { min-height: 22px; min-width: 40px; padding: 0 10px; font-size: var(--rd-texto-s); }
+.mf-raiz .fina.mf-con-marca { position: relative; overflow: visible; }
+.mf-raiz .fina.mf-con-marca i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--rd-tinta); }
+.mf-raiz .fina span.mf-pasa { background: var(--rd-baja); }
+.mf-raiz .mf-pct-barra { display: grid; grid-template-columns: minmax(0, 1fr) 11.5em; align-items: center; gap: 10px; }
+.mf-raiz .mf-pct-barra small { white-space: nowrap; text-align: right; }
 .mf-raiz .mf-res-grafica .grafica { flex: 1; height: auto; min-height: clamp(170px, 24vh, 300px); }
 .mf-raiz .mf-res-grafica button.col { border-radius: var(--rd-radio-s); }
 .mf-raiz .mf-res-grafica button.col:hover { background: var(--rd-activo); }
