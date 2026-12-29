@@ -1097,8 +1097,11 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
 
 ### Balance de calorías (MF13, app 1.20)
 
-- El Resumen enseña la diferencia en una cifra y, al pulsarla, objetivo, comidas, ejercicio y días que cuentan
-  (`balanceKcal` en `calc.js`, copiado de MyFood).
+- El Resumen enseña la diferencia en una cifra y, al pulsarla, se abre encima la comparación «Sin ejercicio / Con
+  ejercicio» (comido, ejercicio, neto, objetivo, diferencia y media al día) y una gráfica día a día: barra comido,
+  punto neto, línea objetivo (`balanceKcal` en `calc.js`, copiado de MyFood; la app 1.24 hace las mismas cuentas).
+  Solo días terminados, anotados y con objetivo. El objetivo va sin lo que el ejercicio suba el tope; un día sin
+  dato de ejercicio cuenta como 0 y se dice cuántos lo tienen. En rojo, solo lo que pasa el objetivo en más del 10 %.
 - El envío puede traer `ejercicio: [[fecha, kcal, sumado]]`; lo sumado sube el objetivo de calorías de ese día.
 - La gráfica de calorías distingue «Por debajo» (azul) y «Por encima» (rojo).
 

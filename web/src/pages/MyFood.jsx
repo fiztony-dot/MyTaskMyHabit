@@ -99,17 +99,25 @@ function Seccion() {
     foco.current = null
   })
 
-  // el desglose del balance se cierra al pulsar fuera o con Escape
+  // la comparación del balance se cierra al pulsar fuera o con Escape, y dice las cifras del día señalado
   useEffect(() => {
     const cerrar = (e) => {
       if (e.type === 'keydown' && e.key !== 'Escape') return
-      for (const d of document.querySelectorAll('.mf-res-balance[open]')) if (e.type === 'keydown' || !d.contains(e.target)) d.open = false
+      for (const d of document.querySelectorAll('.mf-res-balance[open]')) if (e.type === 'keydown' || !d.contains(e.target) || e.target.closest('.mf-bal-velo')) d.open = false
     }
+    const senalar = (e) => {
+      if (e.type === 'click' && e.target.closest?.('.mf-bal-cerrar')) e.target.closest('details').open = false
+      const dia = e.target.closest?.('.mf-bal-dia')
+      if (dia) dia.closest('.mf-res-desglose').querySelector('.mf-bal-lectura').textContent = dia.dataset.dicho
+    }
+    const senales = ['pointerover', 'focusin', 'click']
+    for (const s of senales) document.addEventListener(s, senalar)
     document.addEventListener('pointerdown', cerrar)
     document.addEventListener('keydown', cerrar)
     return () => {
       document.removeEventListener('pointerdown', cerrar)
       document.removeEventListener('keydown', cerrar)
+      for (const s of senales) document.removeEventListener(s, senalar)
     }
   }, [])
 

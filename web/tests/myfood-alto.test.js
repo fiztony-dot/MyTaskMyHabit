@@ -22,6 +22,8 @@ const ALIMENTOS = ['Pollo de ejemplo a la plancha', 'Pescado inventado', 'Frutos
 function envio(dias) {
   return {
     hoy, generado: new Date().toISOString(), metaKg: 75, comidas: [],
+    // un día sí y otro no, para que haya días sin dato
+    ejercicio: Array.from({ length: dias }, (_, d) => [antes(d), 300 + (d % 3) * 100, 0]).filter((_, d) => d % 2),
     pesos: dias > 1 ? [[antes(20), 80], [antes(1), 79]] : [[antes(0), 80]],
     objetivos: [1, 2, 3, 4, 5, 6, 7].map((dia) => ({ desde: '2000-01-01', dia, kcal: 2000, proteinas: 150, hidratos: 200, grasas: 67, fibra: 30, saturadas: null, sal: 5 })),
     alimentos: ALIMENTOS.map((n) => [n, n.toLowerCase(), false, 2]),
@@ -149,6 +151,19 @@ test('el Resumen de MyFood se ve entero, sin scroll', { skip: !NAVEGADOR && 'no 
     assert.equal(await arriba(), y)
     assert.ok(await js(`document.querySelector('.mf-res-desglose').getBoundingClientRect().bottom <= innerHeight`))
     await mirar(`${alto}-desglose`)
+    // cabe entero, con la tabla y la gráfica, y cada día dice sus cifras
+    assert.ok(await js(`(() => { const d = document.querySelector('.mf-res-desglose'); return d.scrollHeight <= d.clientHeight && d.getBoundingClientRect().top >= 0 })()`))
+    assert.equal(await js(`document.querySelectorAll('.mf-bal-tabla tbody tr').length`), 6)
+    await js(`document.querySelector('.mf-bal-dia').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
+    assert.match(await js(`document.querySelector('.mf-bal-lectura').textContent`), /Comido .* neto .* objetivo/)
+    await pulsar('.mf-bal-cerrar')
+    assert.equal(await js(`document.querySelector('.mf-res-balance').open`), false)
+    // el año entero también cabe
+    await pulsar('[data-periodo="anio"]')
+    await pulsar('.mf-res-balance summary')
+    assert.ok(await js(`(() => { const d = document.querySelector('.mf-res-desglose'); return d.scrollHeight <= d.clientHeight && d.scrollWidth <= d.clientWidth })()`))
+    await mirar(`${alto}-desglose-anio`)
+    await pulsar('[data-periodo="mes"]')
     await abrir(ancho, alto, 2)
     await mirar(`${alto}-un-dia`)
     await pulsar('[data-mover="-1"]')

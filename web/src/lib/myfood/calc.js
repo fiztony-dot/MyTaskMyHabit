@@ -187,26 +187,56 @@ export function gastoDe(datos, dia) {
   return e ? { kcal: e[1], sumado: e[2] } : null;
 }
 
-/** Objetivo, comidas y ejercicio de los días terminados y anotados con objetivo. Los mismos textos que la app. */
+// «3.598 por debajo». El mismo texto que Balance en domain/Ejercicio.kt.
+const porDondeKcal = (d) => (d > 0 ? `${enteros(d)} por debajo` : d < 0 ? `${enteros(-d)} por encima` : 'En el objetivo');
+// pasado del margen: por encima de más de un 10 %
+const seExcede = (kcal, objetivo) => kcal > objetivo && !cumplido(kcal, objetivo);
+
+function lado(comido, ejercicio, objetivo, dias) {
+  const neto = Math.round(comido) - Math.round(ejercicio);
+  const d = Math.round(objetivo) - neto;
+  return { neto, diferencia: porDondeKcal(d), media: porDondeKcal(Math.round(d / dias)), pasa: seExcede(neto, Math.round(objetivo)) };
+}
+
+/**
+ * El balance de los días terminados y anotados con objetivo, sin contar el ejercicio y contándolo, y día a día.
+ * El objetivo va siempre sin lo que el ejercicio suba el tope: si no, se restaría dos veces.
+ * Las mismas cuentas y textos que la app.
+ */
 export function balanceKcal(datos, r) {
-  const fechas = [...r.porDia.keys()].filter((d) => d < r.hoy && r.meta(d).kcal > 0);
+  const fechas = [...r.porDia.keys()].filter((d) => d < r.hoy && r.meta(d).kcal > 0).sort();
   if (!fechas.length) return null;
-  const objetivo = suma(fechas, (d) => r.meta(d).kcal);
-  const comidas = suma(fechas, (d) => r.kcalDe(d));
-  const conocidos = fechas.map((d) => gastoDe(datos, d)).filter(Boolean);
-  const ejercicio = conocidos.length ? suma(conocidos, (g) => g.kcal) : null;
+  const porDia = fechas.map((fecha) => {
+    const comido = r.kcalDe(fecha);
+    const gasto = gastoDe(datos, fecha);
+    const objetivo = r.meta(fecha).kcal - (r.meta(fecha).ejercicio ?? 0);
+    const uno = { sin: lado(comido, 0, objetivo, 1), con: lado(comido, gasto?.kcal ?? 0, objetivo, 1) };
+    return { fecha, comido, ejercicio: gasto ? gasto.kcal : null, neto: uno.con.neto, objetivo, pasa: uno.sin.pasa, pasaNeto: uno.con.pasa,
+      texto: `Comido ${enteros(comido)} · ejercicio ${gasto ? enteros(gasto.kcal) : 'sin dato'} · neto ${enteros(uno.con.neto)} · objetivo ${enteros(objetivo)} kcal. Sin ejercicio, ${uno.sin.diferencia.toLowerCase()}; con ejercicio, ${uno.con.diferencia.toLowerCase()}.` };
+  });
+  const dias = porDia.length;
+  const objetivo = suma(porDia, (d) => d.objetivo);
+  const comidas = suma(porDia, (d) => d.comido);
+  const conocidos = porDia.filter((d) => d.ejercicio !== null);
+  const conDato = conocidos.length;
+  const ejercicio = conDato ? suma(conocidos, (d) => d.ejercicio) : null;
   const sumado = suma(fechas, (d) => r.meta(d).ejercicio ?? 0);
   const diferencia = Math.round(objetivo) - Math.round(comidas);
   const titular = diferencia > 0 ? `${enteros(diferencia)} kcal por debajo` : diferencia < 0 ? `${enteros(-diferencia)} kcal por encima` : 'Justo en el objetivo';
   let conEjercicio = null;
   const e = ejercicio === null ? 0 : Math.round(ejercicio);
-  if (sumado === 0 && e > 0) {
+  if (e > 0) {
     const con = diferencia + e;
     const donde = con < 0 ? ' por encima' : diferencia < 0 ? ' por debajo' : '';
     conEjercicio = `${enteros(Math.abs(con))}${donde} si cuentas el ejercicio`;
   }
-  const cuantos = fechas.length === 1 ? '1 día terminado y anotado' : `${fechas.length} días terminados y anotados`;
-  return { dias: fechas.length, objetivo, comidas, ejercicio, sumado, titular, conEjercicio, cuantos };
+  const cuantos = dias === 1 ? '1 día terminado y anotado' : `${dias} días terminados y anotados`;
+  const notaEjercicio = conDato === 0 ? 'Sin datos de ejercicio: cuenta como 0.'
+    : conDato === dias ? (dias === 1 ? 'El día tiene dato de ejercicio.' : `Los ${dias} días tienen dato de ejercicio.`)
+      : `Ejercicio con dato en ${conDato} de ${dias} días; el resto cuenta como 0.`;
+  const notaTope = sumado > 0 ? 'El objetivo va sin lo que el ejercicio sube el tope, para no contarlo dos veces.' : null;
+  return { dias, objetivo, comidas, ejercicio, sumado, conDato, titular, conEjercicio, cuantos, notaEjercicio, notaTope,
+    sin: lado(comidas, 0, objetivo, dias), con: lado(comidas, ejercicio ?? 0, objetivo, dias), porDia };
 }
 
 const suma = (l, f) => l.reduce((s, x) => s + f(x), 0);

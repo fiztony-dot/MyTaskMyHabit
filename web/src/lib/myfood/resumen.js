@@ -108,18 +108,42 @@ function peso(datos, r) {
     [`último ${decimal(ultimo[1])} kg`, meta].filter(Boolean).join(' · '), `del ${corta(l[0][0])} al ${corta(ultimo[0])}`)
 }
 
-/** El balance, con su desglose encima al pulsarlo: los mismos textos que en la app. */
+/** La comparación con y sin ejercicio: la tabla del periodo y, debajo, día a día. */
+function comparacion(b) {
+  const rojo = (pasa) => (pasa ? ' class="mf-bal-pasa"' : '')
+  const fila = (nombre, sin, con, pasaSin, pasaCon) => `<tr><th scope="row">${nombre}</th><td${rojo(pasaSin)}>${sin}</td><td${rojo(pasaCon)}>${con}</td></tr>`
+  const maximo = Math.max(1, ...b.porDia.map((d) => Math.max(d.comido, d.objetivo, d.neto))) * 1.05
+  const alto = (v) => `${(Math.max(0, v) / maximo) * 100}%`
+  const dias = b.porDia.map((d) => {
+    const dicho = esc(`${corta(d.fecha)}: ${d.texto}`)
+    return `<button type="button" class="mf-bal-dia" data-dicho="${dicho}" aria-label="${dicho}"><i class="comido${d.pasa ? ' pasa' : ''}" style="height:${alto(d.comido)}"></i><i class="objetivo" style="bottom:${alto(d.objetivo)}"></i><i class="neto${d.pasaNeto ? ' pasa' : ''}" style="bottom:${alto(d.neto)}"></i></button>`
+  }).join('')
+  const primero = b.porDia[0].fecha
+  const ultimo = b.porDia.at(-1).fecha
+  return `<span class="mf-bal-velo"></span><div class="mf-res-desglose" role="dialog" aria-label="Balance con y sin ejercicio">
+    <div class="mf-res-titulo"><h2>Balance del periodo</h2><button type="button" class="mf-enlace mf-bal-cerrar">Cerrar</button></div>
+    <p class="nota">${b.cuantos}, sin contar hoy. ${b.notaEjercicio}${b.notaTope ? ` ${b.notaTope}` : ''}</p>
+    <table class="mf-bal-tabla"><thead><tr><td></td><th scope="col">Sin ejercicio</th><th scope="col">Con ejercicio</th></tr></thead><tbody>
+      ${fila('Comido', entero(b.comidas), entero(b.comidas))}
+      ${fila('Ejercicio', '—', b.ejercicio > 0 ? `−${entero(b.ejercicio)}` : '0')}
+      ${fila('Neto', entero(b.sin.neto), entero(b.con.neto))}
+      ${fila('Objetivo', entero(b.objetivo), entero(b.objetivo))}
+      ${fila('Diferencia', b.sin.diferencia, b.con.diferencia, b.sin.pasa, b.con.pasa)}
+      ${fila('Media al día', b.sin.media, b.con.media, b.sin.pasa, b.con.pasa)}</tbody></table>
+    <div class="mf-bal-grafica${b.dias > 60 ? ' junta' : ''}">${dias}</div>
+    <p class="mf-bal-fechas"><span>${corta(primero)}</span><span>${ultimo === primero ? '' : corta(ultimo)}</span></p>
+    <p class="mf-bal-lectura" aria-live="polite">Pasa o pulsa un día para ver sus cifras.</p>
+    <p class="mf-bal-leyenda"><span><i class="comido"></i>Comido</span><span><i class="neto"></i>Neto con ejercicio</span><span><i class="objetivo"></i>Objetivo</span><span><i class="comido pasa"></i>Pasa el objetivo en más de un 10 %</span></p></div>`
+}
+
+/** El balance, con la comparación encima al pulsarlo: las mismas cuentas y textos que en la app. */
 function cifraBalance(datos, r, falta) {
   const b = C.balanceKcal(datos, r)
   if (!b) return cifra('Balance', ...falta)
   const [, numero, resto] = b.titular.match(/^([\d.]+) (.*)$/) ?? [null, b.titular, '']
-  const fila = (nombre, v) => `<p class="mf-res-saldo"><span class="gris">${nombre}</span><b>${v}</b></p>`
   return `<details class="tarjeta mf-cifra mf-res-balance"><summary><h2>Balance</h2>
     <p class="valor">${numero}${resto ? ` <span>${resto}</span>` : ''}</p><p class="gris">${b.conEjercicio ?? b.cuantos}</p></summary>
-    <div class="mf-res-desglose">${fila('Objetivo', `${entero(b.objetivo)} kcal`)}${fila('Comidas', `${entero(b.comidas)} kcal`)}
-      ${b.ejercicio === null ? '' : fila('Ejercicio', `${entero(b.ejercicio)} kcal`)}${fila('Días que cuentan', b.dias)}
-      <p class="mf-res-total">${b.titular}</p>${b.conEjercicio ? `<p class="nota">${b.conEjercicio}</p>` : ''}
-      <p class="nota">${b.cuantos}.</p></div></details>`
+    ${comparacion(b)}</details>`
 }
 
 function cifras(datos, r, previo, referencia, esperando) {
