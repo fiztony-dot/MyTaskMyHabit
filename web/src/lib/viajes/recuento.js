@@ -20,3 +20,15 @@ export function agruparPorPais(lugares) {
   }
   return Object.values(grupos).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
+
+/** Los lugares ya visitados hasta [anio], nunca más allá del año en curso. Sin año también cuentan. */
+export function visitados(lugares, anio = new Date().getFullYear()) {
+  const tope = Math.min(anio, new Date().getFullYear())
+  return lugares.filter(l => l.anio == null || l.anio <= tope)
+}
+
+/** La cifra de países y ciudades de la cabecera, las tarjetas y el resumen de Inicio. */
+export function recuento(lugares, anio) {
+  const hechos = visitados(lugares, anio)
+  return { paises: agruparPorPais(hechos).length, ciudades: ciudadesContadas(hechos).length }
+}

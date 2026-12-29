@@ -5,7 +5,7 @@ import Rail from '../components/layout/Rail'
 import SidebarMyTravel from '../components/layout/SidebarMyTravel'
 import MapaMundi from '../components/mapa/MapaMundi'
 import { useLugares } from '../hooks/useLugares'
-import { agruparPorPais, ciudadesContadas } from '../lib/viajes/recuento'
+import { agruparPorPais, ciudadesContadas, recuento } from '../lib/viajes/recuento'
 import { useAuth } from '../hooks/useAuth'
 import { buscarLugar, traducirError } from '../api/lugares'
 import { PAISES, PAISES_POR_A2, PAISES_POR_CONT, CONTINENTES, TOTAL_PAISES } from '../data/paises'
@@ -1105,8 +1105,6 @@ export default function MyTravel() {
     paisesVisitadosSet.add(l.pais_codigo)
     if (l.anio != null) paisesConAnio.add(l.pais_codigo)
   }
-  const nPaises = paisesVisitadosSet.size
-  const nCiudades = ciudadesContadas(lugares).length
   const nPaisesSinAnio = [...paisesVisitadosSet].filter(a2 => !paisesConAnio.has(a2)).length
 
   // Stats que siguen el slider (año ≤ anioSel)
@@ -1115,7 +1113,7 @@ export default function MyTravel() {
     if (l.anio == null || l.anio <= anioSel) paisesHastaAnio.add(l.pais_codigo)
   }
   const nPaisesVisitados = paisesHastaAnio.size
-  const nCiudadesAno = ciudadesContadas(lugares, { anio: anioSel }).length
+  const nCiudadesAno = recuento(lugares, anioSel).ciudades
   const porcentajeMundo = (nPaisesVisitados / TOTAL_PAISES) * 100
 
   // Nuevos este año: primera visita = anioSel
@@ -1187,7 +1185,9 @@ export default function MyTravel() {
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
-  const pillBase = `${nPaises} ${nPaises === 1 ? 'país' : 'países'} · ${nCiudades} ${nCiudades === 1 ? 'ciudad' : 'ciudades'}`
+  // La cabecera cuenta lo visitado hasta hoy, con el control de año donde esté
+  const { paises, ciudades } = recuento(lugares)
+  const pillBase = `${paises} ${paises === 1 ? 'país' : 'países'} · ${ciudades} ${ciudades === 1 ? 'ciudad' : 'ciudades'}`
 
   const handleAnadirCiudad = useCallback((queryText) => {
     setForm({ tipo: 'ciudad', modo: 'crear', lugar: {}, queryInicial: queryText })
