@@ -1,0 +1,41 @@
+/* Inicio: un bloque por módulo. Solo escritorio. Los colores, siempre de los tokens. */
+.in-hoja { width: 100%; max-width: 1600px; margin: 0 auto; box-sizing: border-box; padding: 18px 40px 32px; color: var(--rd-tinta); font: 400 14px/1.45 var(--rd-sans); }
+.in-rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .in-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.in-bloque { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 210px; padding: 16px 18px; background: var(--rd-superficie); border: 1px solid var(--rd-linea); border-radius: 12px; }
+.in-tareas { grid-row: span 2; }
+/* Sin MyFood (es privado), Viajes ocupa su sitio y no queda hueco */
+.in-rejilla:not(:has(.in-myfood)) .in-viajes { grid-column: span 2; }
+.in-bloque p, .in-bloque h2, .in-lista { margin: 0; }
+.in-bloque header { display: flex; align-items: center; gap: 10px; }
+.in-bloque h2 { font: 500 20px/1.2 var(--rd-serif); color: var(--rd-tinta); }
+.in-bloque header a { margin-left: auto; display: inline-flex; align-items: center; min-height: 36px; font-size: 13px; color: var(--rd-acento-texto); text-decoration: none; }
+.in-bloque header a:hover { text-decoration: underline; }
+.in-bloque a:focus-visible, .in-fallo button:focus-visible { outline: 2px solid var(--rd-foco); outline-offset: 2px; }
+
+.in-cifra { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.in-cifra strong, .in-totales strong { font: 500 40px/1 var(--rd-serif); font-variant-numeric: tabular-nums; }
+.in-cifra span, .in-totales span, .in-nota { color: var(--rd-apagado); font-size: 13px; }
+.in-aviso { color: var(--rd-acento-texto); font-size: 13px; }
+.in-totales { display: flex; gap: 36px; }
+.in-totales p { display: flex; flex-direction: column; }
+.in-fallo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: var(--rd-baja); font-size: 13px; }
+.in-fallo button { padding: 6px 14px; border: 1px solid var(--rd-linea); border-radius: 8px; background: var(--rd-superficie); color: var(--rd-tinta); font: inherit; cursor: pointer; }
+
+.in-lista { list-style: none; padding: 0; }
+.in-lista li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--rd-linea); }
+.in-lista i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.in-lista span { flex: 1; min-width: 0; }
+.in-lista small { font-size: 13px; color: var(--rd-apagado); white-space: nowrap; }
+.in-lista .in-atrasada small { color: var(--rd-baja); }
+.in-corta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.in-barras { display: flex; flex-direction: column; gap: 7px; }
+.in-barra { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(40px, auto); align-items: center; gap: 10px; font-size: 13px; }
+.in-barra > span:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.in-pista { height: 9px; border-radius: 5px; background: var(--rd-hundido); overflow: hidden; }
+.in-pista i { display: block; height: 100%; }
+
+.in-semana { display: flex; align-items: flex-end; gap: 8px; }
+.in-semana > span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 84px; font-size: 12px; color: var(--rd-apagado); }
+.in-semana i { display: block; width: 100%; height: 3px; min-height: 3px; max-height: 64px; border-radius: 4px 4px 0 0; background: var(--rd-linea); }

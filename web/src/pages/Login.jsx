@@ -1,6 +1,6 @@
 import logo from '../assets/logo-entrada.webp'
 import { useEffect, useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import Spinner from '../components/Spinner'
 import Icono from '../components/layout/Icono'
@@ -12,6 +12,8 @@ import '../styles/marco.css'
 export default function Login() {
   const { login, isLoading, isAuthenticated } = useAuth()
   const navigate = useNavigate()
+  // Si se entró con un enlace a un módulo, se respeta; si no, Inicio
+  const destino = useLocation().state?.from ?? '/'
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -19,9 +21,9 @@ export default function Login() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      navigate('/tareas', { replace: true })
+      navigate(destino, { replace: true })
     }
-  }, [isLoading, isAuthenticated, navigate])
+  }, [isLoading, isAuthenticated, navigate, destino])
 
   if (isLoading) return <Spinner />
   if (isAuthenticated) return null
@@ -48,7 +50,7 @@ export default function Login() {
           <p>Tus tareas, viajes, hábitos y ejercicio en un solo sitio</p>
         </div>
         <ul className="entrada-modulos">
-          {MODULOS.filter((m) => !m.privado).map((m) => (
+          {MODULOS.filter((m) => !m.privado && !m.soloEscritorio).map((m) => (
             <li key={m.clave}><Icono nombre={m.clave} tam={28} /><span>{m.nombre}</span></li>
           ))}
         </ul>

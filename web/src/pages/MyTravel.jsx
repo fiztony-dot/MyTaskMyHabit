@@ -5,6 +5,7 @@ import Rail from '../components/layout/Rail'
 import SidebarMyTravel from '../components/layout/SidebarMyTravel'
 import MapaMundi from '../components/mapa/MapaMundi'
 import { useLugares } from '../hooks/useLugares'
+import { agruparPorPais, ciudadesContadas } from '../lib/viajes/recuento'
 import { useAuth } from '../hooks/useAuth'
 import { buscarLugar, traducirError } from '../api/lugares'
 import { PAISES, PAISES_POR_A2, PAISES_POR_CONT, CONTINENTES, TOTAL_PAISES } from '../data/paises'
@@ -628,26 +629,6 @@ function leerColapsados() {
     const v = JSON.parse(localStorage.getItem(CLAVE_COLAPSADOS))
     return Array.isArray(v) ? v : []
   } catch { return [] }
-}
-
-// Recuento único de ciudades. Con el control en el año actual no se descarta ninguna,
-// tampoco las guardadas con una fecha futura
-function ciudadesContadas(lugares, { anio = null, continente = null } = {}) {
-  const set = continente ? PAISES_POR_CONT[continente] : null
-  const sinTope = anio == null || anio >= new Date().getFullYear()
-  return lugares.filter(l => (l.tipo ?? 'ciudad') === 'ciudad'
-    && (!set || set.has(l.pais_codigo))
-    && (sinTope || l.anio == null || l.anio <= anio))
-}
-
-function agruparPorPais(lugares) {
-  const grupos = {}
-  for (const l of lugares) {
-    const g = grupos[l.pais_codigo] ??= { alpha2: l.pais_codigo, nombre: l.pais_nombre, ciudades: [], lugPais: null }
-    if ((l.tipo ?? 'ciudad') === 'ciudad') g.ciudades.push(l)
-    else g.lugPais = l
-  }
-  return Object.values(grupos).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 // ── Lista de países y ciudades ────────────────────────────────────────────────

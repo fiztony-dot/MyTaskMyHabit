@@ -49,18 +49,31 @@ Migración progresiva de la app Android "MyTaskMyHabit" (actualmente 100% local 
 | Shopping | ⬜ | ⬜ | ⬜ | ⬜ | Pendiente |
 | PWA | ✅ | — | — | — | Scaffolding completado (Iteración P1). Despliegue Cloudflare Pages pendiente primer setup manual. |
 
-## Módulos de la PWA: cómo añadir uno (Iteración B1.1)
+## Módulos de la PWA: cómo añadir uno (Iteración B1.1, ampliado en B1.2)
 
-El registro es `web/src/components/layout/modulos.jsx`. De ahí salen el menú, las cabeceras, el título de las barras laterales, la pantalla de entrada, la redirección de `/` y las rutas. Para añadir un módulo:
+El registro es `web/src/components/layout/modulos.jsx`. De ahí salen el menú, las cabeceras, el título de las barras laterales, Inicio, el título de la pestaña, la pantalla de entrada y las rutas. Para añadir un módulo:
 
 1. Crear su página en `web/src/pages/`, con `AppLayout`, `Rail` y `CabeceraModulo modulo="<clave>"`, como las demás.
 2. Añadir su entrada al registro: `clave`, `nombre`, `subtitulo`, `icono` (trazos SVG), `ruta` y `app` (lo que se guarda como último módulo abierto). `patron` si la ruta lleva parámetros y `privado: true` si solo lo ve su dueño (hace falta que el usuario traiga un campo con la misma `clave`).
 3. En `web/src/App.jsx`, apuntar su página en `PAGINAS` con la misma `clave`.
+4. Si sale en Inicio, su resumen (abajo).
 
-- **Orden:** el primero del registro es el módulo por defecto de `/`.
+- **Orden:** el del registro es el del menú: Inicio, MyTasks, MyHabits, MyExercise, MyFood, MyTravels.
 - **Fallos:** cada ruta de módulo va dentro de `ModuloSeguro`: si la página falla al pintarse, se ve el aviso con «Reintentar» y el menú sigue funcionando. No cubre un error al cargar el fichero (todo va en un solo paquete) ni los de peticiones o botones, que cada página trata por su cuenta.
+- **Barra lateral:** probada con ocho opciones a 1280×800; los botones encogen de 74 a 63 px (nunca menos de 44).
+- **Logo de la barra:** 68×68 px; la imagen `web/src/assets/logo-menu.webp` mide 204×204 (nítida a 2x).
 - **Barra inferior del móvil:** con cinco módulos queda justa; un sexto pedirá otro diseño.
 - **Nombre general:** `web/src/nombreApp.js` (pantallas de acceso, manifiesto, título y avisos).
+
+### Inicio
+
+`web/src/pages/Inicio.jsx` (`/inicio`, estilos en `styles/inicio.css`): un bloque por módulo, solo de consulta y solo de escritorio. En el móvil no sale en la barra, y `/` o `/inicio` abren el último módulo. En el escritorio `/` abre Inicio; si se entra con un enlace a un módulo, tras iniciar sesión se vuelve a ese enlace.
+
+**Cómo añade un módulo su resumen:** un componente sin propiedades en `web/src/components/inicio/`, y `resumen: <Componente>` en su entrada del registro. El título y el «Abrir» los pone Inicio. El componente:
+
+- carga lo suyo (`useCarga` de `comun.jsx`), y muestra `Cargando`, `Fallo` con «Reintentar» o una `Nota` si no hay datos (no ceros);
+- usa los mismos cálculos que su módulo, para que las cifras coincidan (si viven dentro de una página, se llevan a `web/src/lib/`);
+- no importa CSS ni nada de `components/layout/` (evita ciclos con el registro); sus estilos van en `inicio.css`, solo con tokens.
 
 ---
 

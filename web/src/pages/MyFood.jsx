@@ -9,6 +9,7 @@ import { corregir, getCorrecciones, getDatos, mensajeDe } from '../api/myfood'
 import { Editar, Pendientes } from '../components/myfood/Correcciones'
 import Informes from '../components/myfood/Informes'
 import * as C from '../lib/myfood/calc.js'
+import { montar } from '../lib/myfood/montar'
 import { resumenHtml } from '../lib/myfood/resumen.js'
 import { PESTANAS, avisosDatos, cuerpo, fechaDatos, filtrar, nuevaVista, pulsar } from '../lib/myfood/vistas.js'
 import { useAuth } from '../hooks/useAuth'
@@ -55,15 +56,6 @@ function useDatos() {
 
 // si las correcciones fallan, lo demás se ve igual
 const pedirCorrecciones = () => getCorrecciones().then((r) => r.correcciones ?? []).catch(() => [])
-
-/** Los datos del móvil con lo que todavía va de camino puesto por encima. */
-function montar(crudo, correcciones) {
-  if (!crudo) return { crudo, correcciones, datos: null }
-  const datos = C.preparar(C.conCorrecciones(crudo, correcciones))
-  datos.editable = true
-  datos.pendientes = new Set(correcciones.filter((c) => c.estado === 'pendiente').map((c) => c.ficha))
-  return { crudo, correcciones, datos }
-}
 
 export default function MyFood() {
   const { user } = useAuth()

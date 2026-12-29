@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import AvisoSesion from './components/AvisoSesion'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
@@ -12,12 +13,14 @@ import MyTravel from './pages/MyTravel'
 import Habitos from './pages/Habitos'
 import Ejercicio from './pages/Ejercicio'
 import MyFood from './pages/MyFood'
+import Inicio from './pages/Inicio'
+import { NOMBRE_APP } from './nombreApp'
 import ProtectedRoute from './components/ProtectedRoute'
 import ModuloSeguro from './components/layout/ModuloSeguro'
-import { MODULOS } from './components/layout/modulos'
+import { esMovil, MODULOS, moduloDeRuta, rutaUltimoModulo } from './components/layout/modulos'
 
 // La página de cada módulo del registro
-const PAGINAS = { tareas: Tareas, viajes: MyTravel, habitos: Habitos, ejercicio: Ejercicio, myfood: MyFood }
+const PAGINAS = { inicio: Inicio, tareas: Tareas, viajes: MyTravel, habitos: Habitos, ejercicio: Ejercicio, myfood: MyFood }
 
 // key: sin ella React reutiliza el aislamiento (y su fallo) al cambiar de módulo
 const enModulo = (clave, Pagina) => (
@@ -28,19 +31,23 @@ const enModulo = (clave, Pagina) => (
   </ProtectedRoute>
 )
 
+// En el escritorio se entra por Inicio; en el móvil, por el último módulo abierto
 function RootRedirect() {
-  let destino = MODULOS[0].ruta
-  try {
-    const app = localStorage.getItem('mtmh_app')
-    destino = MODULOS.find((m) => m.app === app)?.ruta ?? destino
-  } catch {}
-  return <Navigate to={destino} replace />
+  return <Navigate to={esMovil() ? rutaUltimoModulo() : '/inicio'} replace />
+}
+
+/** La pestaña del navegador lleva el nombre del módulo abierto. */
+function TituloPestana() {
+  const { pathname } = useLocation()
+  useEffect(() => { document.title = moduloDeRuta(pathname)?.nombre ?? NOMBRE_APP }, [pathname])
+  return null
 }
 
 function App() {
   return (
     <ThemeProvider>
       <AvisoSesion />
+      <TituloPestana />
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />

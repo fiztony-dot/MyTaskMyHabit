@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth'
 import Icono from './Icono'
 import logo from '../../assets/logo-menu.webp'
 import PanelTema from './PanelTema'
-import { MODULOS } from './modulos'
+import { MODULOS, moduloDeRuta, moduloPorClave } from './modulos'
 import '../../styles/marco.css'
 import '../../styles/rail.css'
 
@@ -17,8 +17,8 @@ export default function Rail({ onMenuOpen }) {
   const { logout, user } = useAuth()
   const modulos = MODULOS.filter((m) => !m.privado || user?.[m.clave])
 
-  // Lo que no es de otro módulo cuelga del primero
-  const activo = modulos.slice(1).find((m) => location.pathname.startsWith(m.ruta)) ?? modulos[0]
+  // Lo que no es de ningún módulo (cambiar contraseña) cuelga de Tareas
+  const activo = moduloDeRuta(location.pathname) ?? moduloPorClave('tareas')
 
   const botonActivo = useRef(null)
   useEffect(() => {
@@ -29,7 +29,8 @@ export default function Rail({ onMenuOpen }) {
 
   function switchApp(m, conTeclado) {
     enfocarActivo = conTeclado && m !== activo
-    try { localStorage.setItem('mtmh_app', m.app) } catch {}
+    // Inicio no se recuerda: en el móvil no existe
+    if (!m.soloEscritorio) try { localStorage.setItem('mtmh_app', m.app) } catch {}
     navigate(m.ruta)
   }
 
@@ -44,7 +45,7 @@ export default function Rail({ onMenuOpen }) {
         {modulos.map((m) => (
           <button
             key={m.clave}
-            className={`rail-app-btn${activo === m ? ' activo' : ''}`}
+            className={`rail-app-btn${activo === m ? ' activo' : ''}${m.soloEscritorio ? ' rail-escritorio' : ''}`}
             ref={activo === m ? botonActivo : undefined}
             onClick={(e) => switchApp(m, e.detail === 0)}
             aria-current={activo === m ? 'page' : undefined}

@@ -86,10 +86,9 @@ export function AuthProvider({ children }) {
       } catch {
         // Si /auth/me falla, continuamos con el usuario básico
       }
-
-      navigate('/tareas', { replace: true })
+      // A dónde ir lo decide la pantalla de entrada
     },
-    [navigate]
+    []
   )
 
   const updateToken = useCallback((newToken) => {

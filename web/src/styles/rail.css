@@ -31,6 +31,7 @@
   align-items: center;
   gap: 6px;
   flex: 1;
+  min-height: 0;
 }
 
 .rail-app-btn {
@@ -39,7 +40,9 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  flex: none;
+  /* Con muchos módulos y poca altura encogen, sin bajar de 44 px */
+  flex: 0 1 auto;
+  min-height: 44px;
   width: 84px;
   height: 74px;
   padding: 0;
@@ -170,6 +173,7 @@
   /* Con nombres largos y cinco módulos: letra menor y el botón de menú no se lleva un sexto */
   .rail-app-label { font-size: 11px; }
 
+  .rail-escritorio { display: none; }  /* Inicio es solo de escritorio */
   .rail-global { display: none; }
   .rail-logo { display: none; }  /* en el móvil va en la cabecera */
 
