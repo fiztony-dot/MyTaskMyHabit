@@ -69,3 +69,15 @@ test('sin nada guardado, con valores raros o sin almacenamiento: Papel y claro',
   assert.deepEqual(leerTema(con({ mtmh_theme: 'dark' })), { paleta: 'papel', oscuro: true })
   assert.deepEqual(leerTema(con({ mtmh_theme: 'light', mtmh_paleta: 'cielo' })), { paleta: 'cielo', oscuro: false })
 })
+
+test('el país visitado del mapa de Inicio se distingue del no visitado en las cinco paletas y en oscuro', () => {
+  const mezcla = (a, b, parte) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * parte + parseInt(b.slice(i, i + 2), 16) * (1 - parte)).toString(16).padStart(2, '0')).join('')
+  assert.match(tokens, /--mapa-visitado: color-mix\(in srgb, var\(--pal-acc\) 55%, var\(--pal-ink\)\);/)
+  for (const { id } of PALETAS) {
+    const p = paleta(id)
+    assert.ok(contraste(mezcla(p.acc, p.ink, 0.55), p.block) >= 3, `${id}: visitado sobre pendiente`)
+  }
+  const oscuro = tokens.slice(tokens.indexOf(':root[data-theme="dark"]'))
+  const color = (n) => oscuro.match(new RegExp(`--mapa-${n}: (#[0-9A-F]{6});`, 'i'))[1]
+  assert.ok(contraste(color('visitado'), color('pendiente')) >= 3, 'oscuro')
+})

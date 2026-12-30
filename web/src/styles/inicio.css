@@ -90,6 +90,8 @@
 .in-mapa { position: relative; flex: 1; min-width: 0; border-radius: 8px; background: var(--rd-papel); }
 .in-mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .in-mapa .mapa-pais, .in-mapa .mapa-pais:hover { opacity: 1; cursor: pointer; }
+.in-mapa .mapa-pais--visitado { fill: var(--mapa-visitado); }
+.in-mundo { fill: var(--rd-superficie); stroke: var(--rd-trazo); stroke-width: 1.5; }
 .in-viaje .in-totales { flex: none; flex-direction: column; justify-content: center; gap: 12px; }
 .in-viajes .in-nota strong { color: var(--rd-tinta); font-weight: 600; }
 

@@ -102,6 +102,7 @@
   --mapa-pendiente: var(--pal-block);
   --mapa-antes: color-mix(in srgb, var(--pal-acc) 55%, var(--pal-paper));
   --mapa-actual: var(--pal-acc);
+  --mapa-visitado: color-mix(in srgb, var(--pal-acc) 55%, var(--pal-ink));
   --mapa-ciudad: var(--pal-ink);
   --mapa-borde: #FFFFFF;
   --hb-cat-1: var(--pal-dep-nat);
@@ -272,6 +273,7 @@
   --mapa-pendiente: #2C2E34;
   --mapa-antes: #9A4A30;
   --mapa-actual: #FF8A63;
+  --mapa-visitado: #FF8A63;
   --mapa-ciudad: #F1EEE7;
   --mapa-borde: #1B1D27;
   --hb-cat-1: #338ced;

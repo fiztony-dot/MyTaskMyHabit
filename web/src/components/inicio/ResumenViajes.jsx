@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { getLugares } from '../../api/lugares'
 import { recuento } from '../../lib/viajes/recuento'
-import { cuandoEs, proximoOUltimo } from '../../lib/viajes/proximo'
+import { ultimoAnadido } from '../../lib/viajes/ultimo'
 import MiniMapa from './MiniMapa'
 import { Cargando, Fallo, Nota, useCarga } from './comun'
 
@@ -14,8 +14,7 @@ export function Vista({ datos, fallo, cargando, reintentar }) {
 
   // La misma cuenta que la cabecera y las tarjetas de MyTravels
   const { paises, ciudades } = recuento(datos)
-  const dato = proximoOUltimo(datos)
-  const cuando = dato?.proximo ? cuandoEs(dato.lugar) : ''
+  const ultimo = ultimoAnadido(datos)
   return (
     <>
       <div className="in-viaje">
@@ -25,10 +24,8 @@ export function Vista({ datos, fallo, cargando, reintentar }) {
           <p><strong>{ciudades}</strong><span>{ciudades === 1 ? 'ciudad' : 'ciudades'}</span></p>
         </div>
       </div>
-      {dato && (
-        <p className="in-nota in-corta">
-          {dato.proximo ? 'Próximo: ' : 'Último añadido: '}<strong>{dato.lugar.nombre || dato.lugar.pais_nombre}</strong>{cuando && `, ${cuando}`}
-        </p>
+      {ultimo && (
+        <p className="in-nota in-corta">Último añadido: <strong>{ultimo.nombre || ultimo.pais_nombre}</strong></p>
       )}
     </>
   )

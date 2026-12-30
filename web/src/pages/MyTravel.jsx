@@ -5,7 +5,7 @@ import Rail from '../components/layout/Rail'
 import SidebarMyTravel from '../components/layout/SidebarMyTravel'
 import MapaMundi from '../components/mapa/MapaMundi'
 import { useLugares } from '../hooks/useLugares'
-import { agruparPorPais, ciudadesContadas, recuento } from '../lib/viajes/recuento'
+import { agruparPorPais, avisoFuturo, ciudadesContadas, esFuturo, recuento } from '../lib/viajes/recuento'
 import { useAuth } from '../hooks/useAuth'
 import { buscarLugar, traducirError } from '../api/lugares'
 import { PAISES, PAISES_POR_A2, PAISES_POR_CONT, CONTINENTES, TOTAL_PAISES } from '../data/paises'
@@ -185,11 +185,11 @@ function FechaSelector({ precision, setPrecision, dia, setDia, mes, setMes, anio
         ))}
       </div>
       {precision === 'dia' && (
-        <input type="date" className="lugar-modal-input" value={dia}
+        <input type="date" className="lugar-modal-input" value={dia} max={new Date().toLocaleDateString('sv-SE')}
           onChange={e => setDia(e.target.value)} autoComplete="off" />
       )}
       {precision === 'mes' && (
-        <input type="month" className="lugar-modal-input" value={mes}
+        <input type="month" className="lugar-modal-input" value={mes} max={new Date().toLocaleDateString('sv-SE').slice(0, 7)}
           onChange={e => setMes(e.target.value)} autoComplete="off" />
       )}
       {precision === 'anio' && (
@@ -296,6 +296,8 @@ function LugarCiudadForm({ form, onClose, onGuardar, lugares }) {
     try {
       const sel = lugarSel || { nombre: lug.nombre, pais_codigo: lug.pais_codigo, pais_nombre: lug.pais_nombre, lat: null, lon: null }
       const { fecha_visita, anio: anioVal } = buildFechaParams(precision, dia, mes, anio)
+      const aviso = avisoFuturo({ fecha_visita, anio: anioVal })
+      if (aviso) { setError(aviso); return }
       const datos = {
         tipo: 'ciudad',
         nombre: sel.nombre,
@@ -512,6 +514,8 @@ function LugarPaisForm({ form, onClose, onGuardar, lugares }) {
     setGuardando(true); setError('')
     try {
       const { fecha_visita, anio: anioVal } = buildFechaParams(precision, dia, mes, anio)
+      const aviso = avisoFuturo({ fecha_visita, anio: anioVal })
+      if (aviso) { setError(aviso); return }
       let lat = lug.lat ?? null, lng = lug.lng ?? null
       if (!editando || lat == null) {
         const centro = await getCentroPais(paisSel.alpha2)
@@ -882,14 +886,11 @@ function VistaViajes({ lugares, anioSel, setAnioSel, playando, setPlayando, play
   const nOcultas = ciudadesContadas(lugares, { continente: continenteSel }).length - nCiudades
   const nSinAnio = contadas.filter(l => !l.anio).length
   const nSinUbicacion = contadas.filter(l => !coordsValidas(l.lat, l.lng)).length
-  // Cuentan, pero el control de año no llega hasta ellas y no salen en la lista
-  const futuras = contadas.filter(l => l.anio > maxAnio)
   const panelSubtitulo = !verCiudades ? '' : [
     `${nCiudades} ciudad${nCiudades !== 1 ? 'es' : ''}`,
     nOcultas > 0 && `${nOcultas} posterior${nOcultas !== 1 ? 'es' : ''} a ${anioSel}`,
     nSinAnio > 0 && `${nSinAnio} sin fecha`,
     nSinUbicacion > 0 && `${nSinUbicacion} sin ubicación`,
-    futuras.length > 0 && `${futuras.length} con fecha futura`,
   ].filter(Boolean).join(' · ')
 
   const verPais = useCallback(a2 => setPaisFocused(prev => prev === a2 ? null : a2), [])
@@ -978,8 +979,7 @@ function VistaViajes({ lugares, anioSel, setAnioSel, playando, setPlayando, play
           <div className="travel-panel-titulo-wrap">
             <span className="travel-panel-titulo">{panelTitulo}</span>
             {panelSubtitulo && (
-              <span className="travel-panel-subtitulo"
-                title={futuras.map(l => `${l.nombre} (${l.anio})`).join(', ') || undefined}>
+              <span className="travel-panel-subtitulo">
                 {panelSubtitulo}
               </span>
             )}
@@ -1036,7 +1036,9 @@ function VistaViajes({ lugares, anioSel, setAnioSel, playando, setPlayando, play
 
 export default function MyTravel() {
   const { logout } = useAuth()
-  const { lugares, cargando: cargandoLugares, crear, editar, eliminar } = useLugares()
+  const { lugares: guardados, cargando: cargandoLugares, crear, editar, eliminar } = useLugares()
+  // Las fichas con fecha futura siguen guardadas, pero ni se muestran ni cuentan
+  const lugares = guardados.filter(l => !esFuturo(l))
 
   const [anioSel, setAnioSel] = useState(new Date().getFullYear())
   const [playando, setPlayando] = useState(false)
@@ -1306,11 +1308,11 @@ export default function MyTravel() {
         {/* ── Formularios ── */}
         {form?.tipo === 'ciudad' && (
           <LugarCiudadForm form={form} onClose={() => setForm(null)}
-            onGuardar={handleGuardar} lugares={lugares} />
+            onGuardar={handleGuardar} lugares={guardados} />
         )}
         {form?.tipo === 'pais' && (
           <LugarPaisForm form={form} onClose={() => setForm(null)}
-            onGuardar={handleGuardar} lugares={lugares} />
+            onGuardar={handleGuardar} lugares={guardados} />
         )}
 
         {/* ── Confirmar eliminación ── */}
