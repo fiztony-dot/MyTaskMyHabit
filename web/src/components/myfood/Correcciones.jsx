@@ -97,7 +97,7 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
         </label>
         <label>Ultraprocesado
           <select value={x.nova} onChange={poner('nova')}>
-            <option value="">Sin clasificar</option><option value="si">Sí</option><option value="no">No</option>
+            <option value="">Sin saber</option><option value="si">Sí</option><option value="no">No</option>
           </select>
         </label>
         {mal.length > 0 && <p className="aviso-caja" role="alert">Escribe solo números, con coma o punto: {mal.map((k) => NOMBRES[k]).join(', ')}.</p>}
@@ -139,7 +139,7 @@ export function Editar({ ficha, pendiente, onCerrar, onGuardado }) {
 }
 
 const dicho = (k, v) => (v === null || v === undefined ? 'sin dato' : k === 'porMl' ? (v ? 'ml' : 'g')
-  : k === 'nova' ? (v === 4 ? 'sí' : 'no') : k === 'grupo' ? (C.GRUPOS.find(([c]) => c === v)?.[1] ?? v) : typeof v === 'number' ? escrito(v) : v)
+  : k === 'nova' ? (v === null || v === undefined ? 'sin saber' : v === 4 ? 'sí' : 'no') : k === 'grupo' ? (C.GRUPOS.find(([c]) => c === v)?.[1] ?? v) : typeof v === 'number' ? escrito(v) : v)
 const ORIGEN = { ...NOMBRES, ala: 'ALA (omega 3 vegetal)', epa: 'EPA', dha: 'DHA', nova: 'procesado' }
 const resumen = (c) => c.cambios.completar ? (c.cambios.completar === 'aceptar' ? 'datos propuestos aceptados' : 'marcado como «No lo sé»') : Object.keys(c.cambios).map((k) => `${NOMBRES[k]} ${dicho(k, c.antes[k])} → ${dicho(k, c.cambios[k])}`).join(', ')
 

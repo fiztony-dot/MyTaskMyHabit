@@ -231,7 +231,7 @@ export function desviaciones(r, periodo = 'mes') {
     const nombre = t.id === 'azucares' ? 'Azúcares añadidos' : t.nombre
     miradas.push(nombre.toLowerCase())
     if (t.estado === 'bien') continue
-    l.push({ nombre, cuanto: Math.abs(t.fraccion - 1), texto: t.lineas.find((x) => /por encima|faltan/i.test(x)), de: 'en el periodo' })
+    l.push({ nombre, cuanto: Math.abs(t.fraccion - 1), texto: t.lineas.find((x) => /faltan/i.test(x)) ?? t.etiqueta, de: 'en el periodo' })
   }
   return { miradas, lista: l.sort((a, b) => b.cuanto - a.cuanto).slice(0, 3) }
 }

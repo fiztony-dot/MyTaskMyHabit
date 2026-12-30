@@ -2,7 +2,7 @@
 // Las mismas cuentas que la app (domain/Estadisticas.kt, Analisis.kt y Aportaciones.kt).
 // pruebas/calc.test.mjs compara los resultados de las dos con los mismos datos.
 export const CAMPOS = ['kcal', 'grasas', 'saturadas', 'hidratos', 'azucares', 'fibra', 'proteinas', 'sal'];
-export const LIBRE = 1, PROPIO = 0, SIN = 2;
+export const LIBRE = 1, PROPIO = 0, SIN = 2, PARTE = 3;
 export const COMIDAS = ['Desayuno', 'Comida', 'Cena', 'Snacks'];
 
 // ---- fechas «AAAA-MM-DD» ------------------------------------------------------------------
@@ -139,15 +139,15 @@ const avisoRevisar = (nombres) => (nombres.length ? [`Dato por revisar en ${nomb
 const CALCULABLES = ['saturadas', 'fibra', 'azucares', 'sal', 'ala', 'epa', 'dha'];
 export function preparar(crudo) {
   // los envíos de antes de 1.18 no traen grupo, procesado ni omega 3: se quedan sin clasificar, nunca en cero
-  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha, aceptado, calculado], indice) => ({
-    indice, aceptado: !!aceptado, estimados: CALCULABLES.filter((c, i) => (calculado ?? 0) & (1 << i)), nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
+  const alimentos = crudo.alimentos.map(([nombre, clave, ml, clase, grupo, nova, estimado, ala, epa, dha, aceptado, calculado, parte], indice) => ({
+    indice, parte: parte ?? 1, aceptado: !!aceptado, estimados: CALCULABLES.filter((c, i) => (calculado ?? 0) & (1 << i)), nombre, clave, ml, clase, grupo: grupo ?? null, nova: nova ?? null, estimado: !!estimado, ala: ala ?? null, epa: epa ?? null, dha: dha ?? null,
   }));
   const apuntes = crudo.apuntes.map((a) => ({
     fecha: a[0], comida: a[1], alimento: alimentos[a[2]], cantidad: a[3],
     n: Object.fromEntries(CAMPOS.map((c, i) => [c, a[4 + i]])),
   }));
   for (const a of apuntes) {
-    a.n.anadidos = anadidos(a.alimento.clase, a.n.azucares);
+    a.n.anadidos = anadidos(a.alimento.clase, a.n.azucares, a.alimento.parte);
     const por100 = Object.fromEntries(CAMPOS.map((c) => [c, a.n[c] === null || !a.cantidad ? null : Math.round((a.n[c] * 1e5) / a.cantidad) / 1000]));
     a.revisar = dudosos(revisar(por100, a.alimento.nombre, a.alimento.grupo, a.alimento.ml), a.alimento.aceptado);
   }
@@ -155,14 +155,16 @@ export function preparar(crudo) {
 }
 
 /**
- * Los azúcares añadidos de un apunte (incluye miel, siropes y zumos): es una estimación por el tipo de
- * alimento. Lo propio del alimento no suma; sin clasificar y con azúcar no se sabe (salvo que casi no tenga).
+ * Los azúcares añadidos de un apunte (incluye miel, jarabes y zumos). La clase y, si es en parte, qué parte, las
+ * decide la app con los ingredientes. Si no se sabe, `null` (nunca el azúcar total), salvo que casi no tenga, que es 0.
  * Igual que Azucares.anadidos en la app.
  */
-export function anadidos(clase, azucares) {
+export function anadidos(clase, azucares, parte = 1) {
   if (clase === PROPIO) return 0;
   if (azucares === null) return null;
-  return clase === LIBRE || azucares < 0.5 ? azucares : null;
+  if (clase === LIBRE) return azucares;
+  if (clase === PARTE) return azucares * parte;
+  return azucares < 0.5 ? 0 : null;
 }
 
 /** Lo que se puede elegir para ordenar los alimentos; los mismos que «Ver por» en la app. */
@@ -380,7 +382,7 @@ function vigilar(r, kcalPorGramo, propio, valor) {
 export const saturadas = (r) => vigilar(r, 9, (m) => m.saturadas, fiable('saturadas'));
 export const libres = (r) => vigilar(r, 4, () => null, fiable('azucares', (a) => (a.alimento.clase === LIBRE ? a.n.azucares : 0)));
 export const porClase = (r) =>
-  [PROPIO, LIBRE, SIN].map((c) => (r.dias === 0 ? 0 : suma(r.apuntes.filter((a) => a.alimento.clase === c), (a) => a.n.azucares ?? 0) / r.dias));
+  [PROPIO, LIBRE, SIN, PARTE].map((c) => (r.dias === 0 ? 0 : suma(r.apuntes.filter((a) => a.alimento.clase === c), (a) => a.n.azucares ?? 0) / r.dias));
 
 export const EXPLICA_GRASAS = 'Las insaturadas se calculan restando las saturadas al total de grasas. Pueden incluir una pequeña parte de trans, que las etiquetas no indican.';
 
@@ -649,16 +651,21 @@ const DATOS = 8;
 const sinDatoTexto = (n) => (n === 1 ? 'A 1 alimento le falta este dato: puede ser más.' : `A ${n} alimentos les falta este dato: puede ser más.`);
 
 /** La base de una tarjeta: lo sumado, qué alimentos pesan más y cuáles no tienen el dato. */
-function medir(apuntes, campos, valor, formato) {
+function medir(apuntes, campos, valor, formato, conResto = false) {
   const con = apuntes.filter((a) => valor(a) !== null);
   const total = suma(con, valor);
+  const suyos = porAlimento(con, valor).filter((x) => x.v > 0);
+  const linea = (nombre, v, aprox) => ({ nombre, texto: `${aprox ? '≈ ' : ''}${formato(v)}${total > 0 ? ` · ${Math.round((v * 100) / total)} %` : ''}` });
+  const principales = suyos.slice(0, 5).map((x) => linea(x.nombre, x.v, con.some((a) => a.alimento.nombre === x.nombre && campos.some((c) => a.alimento.estimados?.includes(c)))));
+  // los que no caben en la lista van juntos, para que sume lo mismo que la tarjeta
+  const mas = suyos.length - principales.length;
+  if (conResto && mas > 0) principales.push(linea(mas === 1 ? '1 alimento más' : `${mas} alimentos más`, Math.max(0, red(red(total) - suma(suyos.slice(0, 5), (x) => red(x.v))))));
   const kcal = suma(apuntes, (a) => a.n.kcal ?? 0);
   const cobertura = kcal > 0 ? suma(con, (a) => a.n.kcal ?? 0) / kcal : apuntes.length ? con.length / apuntes.length : 0;
   return {
     total, hay: con.length > 0, suficiente: con.length > 0 && cobertura >= COBERTURA - 1e-9,
     sinDato: nombresDe(apuntes.filter((a) => valor(a) === null)),
-    principales: porAlimento(con, valor).filter((x) => x.v > 0).slice(0, 5)
-      .map((x) => ({ nombre: x.nombre, texto: `${formato(x.v)}${total > 0 ? ` · ${Math.round((x.v * 100) / total)} %` : ''}` })),
+    principales,
     falta: faltaDato(apuntes.filter((a) => valor(a) === null)),
     aprox: total > 0 && suma(con.filter((a) => campos.some((c) => a.alimento.estimados?.includes(c))), valor) >= total * PARTE_ESTIMADA,
   };
@@ -670,19 +677,19 @@ const porDias = (r, valor, limiteDe) => [...r.porDia.keys()].sort().map((d) => (
 function limitar(r, id, nombre, valorDe, limiteDe, campo = id) {
   const dudas = porRevisar(r, campo);
   const valor = fiable(campo, valorDe);
-  const m = medir(r.apuntes.filter((a) => !a.revisar?.has(campo)), [id], valor, g);
+  const m = medir(r.apuntes.filter((a) => !a.revisar?.has(campo)), [id], valor, g, true);
   const limite = suma([...r.porDia.keys()], limiteDe);
   const ap = m.aprox ? '≈ ' : '';
   const base = { id, nombre, principales: m.principales, sinDato: m.sinDato, porDia: porDias(r, valor, limiteDe), avisos: avisoRevisar(dudas), fraccion: null };
-  if (!m.hay) return { ...base, estado: 'sin', lineas: [dudas.length ? 'Dato por revisar.' : 'Ningún alimento tiene este dato.', cuentaDias(r)], corto: dudas.length ? 'Dato por revisar' : m.falta, etiqueta: 'Sin comparar' };
+  if (!m.hay) return { ...base, estado: 'sin', lineas: [dudas.length ? 'Dato por revisar.' : 'Ningún alimento tiene este dato.', `${cuentaDias(r)} · Sin comparar`], corto: dudas.length ? 'Dato por revisar' : m.falta, etiqueta: 'Sin comparar' };
   const encima = red(m.total) > red(limite);
   // pasarse se sabe aunque falten datos; quedarse dentro, no
-  if (!encima && !m.suficiente) return { ...base, estado: 'sin', lineas: [`${m.falta}.`, `Registrado: ${ap}${g(m.total)}.`, cuentaDias(r)], corto: m.falta, etiqueta: 'Sin comparar' };
-  const comparado = encima ? `${g(resta(m.total, limite))} por encima de tu límite de ${g(limite)}` : `Te quedan ${g(resta(limite, m.total))} de tu límite de ${g(limite)}`;
+  if (!encima && !m.suficiente) return { ...base, estado: 'sin', lineas: [`${ap}${g(m.total)} de ${g(limite)}`, `${cuentaDias(r)} · Faltan datos`, `${m.falta}: puede ser más.`], corto: `${ap}${solo(m.total)} de ${g(limite)}`, etiqueta: 'Faltan datos' };
+  const etiqueta = encima ? `Te pasas ${g(resta(m.total, limite))}` : 'Dentro del límite';
   return {
     ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? m.total / limite : null,
-    lineas: [`${ap}${g(m.total)} en total`, comparado, cuentaDias(r)], avisos: [...(m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : []), ...avisoRevisar(dudas)],
-    corto: `${ap}${solo(m.total)} de ${g(limite)}`, etiqueta: encima ? 'Por encima' : 'Dentro',
+    lineas: [`${ap}${g(m.total)} de ${g(limite)}`, `${cuentaDias(r)} · ${etiqueta}`], avisos: [...(m.sinDato.length ? [sinDatoTexto(m.sinDato.length)] : []), ...avisoRevisar(dudas)],
+    corto: `${ap}${solo(m.total)} de ${g(limite)}`, etiqueta,
   };
 }
 
@@ -691,22 +698,20 @@ function azucares(r, limiteDe) {
   const valor = fiable('azucares', (a) => a.n.anadidos);
   const fiables = r.apuntes.filter((a) => !a.revisar?.has('azucares'));
   const todos = medir(fiables, ['azucares'], (a) => a.n.azucares, g);
-  const anad = medir(fiables, ['azucares'], valor, g);
+  const anad = medir(fiables, ['azucares'], valor, g, true);
   const limite = suma([...r.porDia.keys()], limiteDe);
   const ap = anad.aprox ? '≈ ' : '';
-  const base = { id: 'azucares', nombre: 'Azúcares añadidos', principales: anad.principales, sinDato: todos.sinDato, porDia: porDias(r, valor, limiteDe), avisos: avisoRevisar(dudas), fraccion: null };
-  if (!todos.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene el dato de azúcares.', cuentaDias(r)], corto: todos.falta, etiqueta: 'Sin comparar' };
-  const propios = suma(fiables.filter((a) => a.alimento.clase === PROPIO), (a) => a.n.azucares ?? 0);
-  const dudosos = resta(resta(todos.total, propios), anad.total);
+  const base = { id: 'azucares', nombre: 'Azúcares añadidos', principales: anad.principales, sinDato: anad.sinDato, porDia: porDias(r, valor, limiteDe), avisos: avisoRevisar(dudas), fraccion: null };
+  if (!todos.hay) return { ...base, estado: 'sin', lineas: ['Ningún alimento tiene el dato de azúcares.', `${cuentaDias(r)} · Sin comparar`], corto: todos.falta, etiqueta: 'Sin comparar' };
+  // el resto de azúcares no tiene límite; de ellos, los que no se sabe si son añadidos
+  const otros = resta(todos.total, anad.total);
+  const sinSaber = red(suma(fiables.filter((a) => valor(a) === null), (a) => a.n.azucares ?? 0));
+  const resto = [...(otros >= 0.5 ? [`El resto de azúcares: ${g(otros)}, sin límite`] : []), ...(sinSaber >= 0.5 ? [`De ellos, ${g(sinSaber)} sin saber si son añadidos`] : [])];
   const encima = red(anad.total) > red(limite);
-  const suficiente = todos.suficiente;
-  const comparado = encima ? `${g(resta(anad.total, limite))} por encima de tu límite de ${g(limite)}`
-    : suficiente ? `te quedan ${g(resta(limite, anad.total))} de tu límite de ${g(limite)}` : todos.falta[0].toLowerCase() + todos.falta.slice(1);
-  const lineas = [`${g(todos.total)} en total`, `${g(propios)} de fruta, leche y otros alimentos: sin límite`,
-    ...(dudosos >= 0.5 ? [`${g(dudosos)} sin clasificar: no se sabe si son añadidos`] : []), `${ap}${g(anad.total)} añadidos: ${comparado}`, cuentaDias(r)];
-  const avisos = [...(todos.sinDato.length ? [sinDatoTexto(todos.sinDato.length)] : []), ...avisoRevisar(dudas)];
-  if (!encima && !suficiente) return { ...base, estado: 'sin', lineas, avisos, corto: todos.falta, etiqueta: 'Sin comparar' };
-  return { ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? anad.total / limite : null, lineas, avisos, corto: `${ap}${solo(anad.total)} de ${g(limite)}`, etiqueta: encima ? 'Por encima' : 'Dentro' };
+  const avisos = [...(anad.sinDato.length ? [sinDatoTexto(anad.sinDato.length)] : []), ...avisoRevisar(dudas)];
+  if (!encima && !anad.suficiente) return { ...base, estado: 'sin', lineas: [`${ap}${g(anad.total)} de ${g(limite)}`, `${cuentaDias(r)} · Faltan datos`, `${anad.falta}: puede ser más.`, ...resto], corto: `${ap}${solo(anad.total)} de ${g(limite)}`, etiqueta: 'Faltan datos' };
+  const etiqueta = encima ? `Te pasas ${g(resta(anad.total, limite))}` : 'Dentro del límite';
+  return { ...base, estado: encima ? 'encima' : 'bien', fraccion: limite > 0 ? anad.total / limite : null, lineas: [`${ap}${g(anad.total)} de ${g(limite)}`, `${cuentaDias(r)} · ${etiqueta}`, ...resto], avisos, corto: `${ap}${solo(anad.total)} de ${g(limite)}`, etiqueta };
 }
 
 /** Un nutriente que se asegura. */

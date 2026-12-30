@@ -227,7 +227,7 @@ function detalleDia(d) {
 }
 
 // ---- Alimentos ----------------------------------------------------------------------------
-export const EXPLICA_ANADIDOS = 'Incluye los azúcares de miel, siropes y zumos. Es una estimación por el tipo de alimento: la etiqueta solo da los azúcares totales.';
+export const EXPLICA_ANADIDOS = 'Son los que se añaden al elaborar un alimento, más los de miel, jarabes y zumos. Fruta, verdura, carne, pescado, huevo, arroz, legumbres, leche y yogur natural tienen 0. En los elaborados se miran los ingredientes; si además tienen azúcar propio, la parte añadida es una estimación (≈). Sin ingredientes ni forma de saberlo, queda sin dato.';
 
 export const cantidadDe = (campo, v) => (v === null ? '–' : campo === 'kcal' ? `${entero(v)} kcal` : `${gramos(v)} g`);
 const veces = (n) => (n === 1 ? '1 vez' : `${n} veces`);
@@ -455,7 +455,8 @@ function analisisPantalla(r) {
   if (vista.completar && datos.editable) return completarPantalla();
   const b = C.balance(r, vista.periodo);
   if (!b.dias) return tarjeta('', nota('No hay nada anotado en este periodo.'));
-  const una = (t, minimo, extra = '') => tarjeta('limite', `<div class="fila entre"><h2>${t.nombre} ${b.cuando}</h2>${pildora(t)}</div>${cuerpoTarjeta(r, t, minimo)}${extra}`);
+  // las de «A limitar» dicen en la segunda línea si estoy dentro: título corto y sin fechas
+  const una = (t, minimo, extra = '') => tarjeta('limite', `${minimo ? `<div class="fila entre"><h2>${t.nombre} ${b.cuando}</h2>${pildora(t)}</div>` : `<h2>${t.nombre}</h2>`}${cuerpoTarjeta(r, t, minimo)}${extra}`);
   const [fibra, pescado, vegetal] = b.asegurar;
   const omega = tarjeta('limite', `<h2>Omega 3 ${b.cuando}</h2>
     ${[[pescado, 'De pescado (EPA y DHA)'], [vegetal, 'Vegetal (ALA)']].map(([t, n]) => `<div class="fila entre"><h3>${n}</h3>${pildora(t)}</div>${cuerpoTarjeta(r, t, true)}`).join('')}`);
