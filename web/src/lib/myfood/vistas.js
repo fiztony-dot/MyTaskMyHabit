@@ -347,27 +347,28 @@ function porDias(r, t, nombre) {
   const barras = l.map((x) => {
     const dias = [...valores.keys()].filter((d) => d >= x.t && (vista.periodo === 'semana' || vista.periodo === 'mes' ? d === x.t : d < C.mover(vista.periodo === 'anio' ? 'mes' : 'semana', x.t, 1)));
     const v = media(dias.map((d) => valores.get(d).valor));
-    const limite = media(dias.map((d) => valores.get(d).limite));
-    const pasa = v !== null && !t.minimo && v > limite;
+    const limite = media(dias.map((d) => valores.get(d).limite).filter((x) => x !== null));
+    const pasa = v !== null && !t.minimo && limite !== null && v > limite;
     return {
       partes: v === null ? [] : [[v, pasa ? 'fuera' : 'dentro']], marca: limite, etiqueta: x.etiqueta, signo: pasa ? '▲' : '', enCurso: x.t === r.hoy,
-      titulo: `${x.titulo}: ${v === null ? 'sin anotar' : `${unidad(v)}, ${t.unidad === 'rac' ? 'recomendado' : t.minimo ? 'mínimo' : 'límite'} ${unidad(limite)}`}`,
+      titulo: `${x.titulo}: ${v === null ? 'sin anotar' : `${unidad(v)}${limite === null ? '' : `, ${t.unidad === 'rac' ? 'recomendado' : t.minimo ? 'mínimo' : 'límite'} ${unidad(limite)}`}`}`,
     };
   });
   const porTramo = vista.periodo === 'anio' || vista.periodo === 'trimestre';
-  return desplegable('Ver por días', `${grafica(barras, `${nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}La línea marca ${t.unidad === 'rac' ? 'lo recomendado' : t.minimo ? 'el mínimo' : 'el límite'} de cada día.</p>`);
+  const linea = t.porDia.every((d) => d.limite === null) ? 'Raciones de cada día; lo recomendado es a la semana.'
+    : `La línea marca ${t.unidad === 'rac' ? 'lo recomendado' : t.minimo ? 'el mínimo' : 'el límite'} de cada día.`;
+  return desplegable('Ver por días', `${grafica(barras, `${nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}${linea}</p>`);
 }
 
 const colorEstado = (e) => (e === 'bien' ? 'bien' : e === 'sin' ? 'sin' : 'encima');
 const REFERENCIAS = 'Referencias: raciones de la AESAN (2022); azúcares añadidos, saturadas y sal, de la OMS. Es orientativo, no un consejo médico.';
 
 /** Cifra, barra, una línea, lo que más aporta y los días: igual para filas y niveles. */
-function cuerpoDetalle(r, d, nombre, partes = null) {
+function cuerpoDetalle(r, d, nombre) {
   const completar = d.sinDato && datos.editable ? ' · <button class="mf-enlace" data-completar="si">Completar ›</button>' : '';
   return `${d.titulo ? `<h3>${d.titulo}</h3>` : ''}<p class="destacado">${d.cifra}</p>
     ${d.fraccion === null ? '' : `<div class="medida ${colorEstado(d.estado)}" role="img" aria-label="${Math.round(d.fraccion * 100)} %"><span style="width:${Math.min(100, d.fraccion * 100)}%"></span></div>`}
     <p class="an-estado-linea">${d.linea}${completar}</p>
-    ${(partes ?? []).map((t) => `<p class="nota">${t}</p>`).join('')}
     ${d.avisos.map((a) => `<p class="nota">${esc(a)}</p>`).join('')}
     ${d.principales.length ? lista(d.principales) : ''}
     ${d.porDia.length > 1 ? porDias(r, d, nombre) : ''}`;
@@ -382,7 +383,7 @@ function detalle(r, b) {
   const cuerpoHtml = a
     ? a.partes.map((d) => `<div class="an-parte">${cuerpoDetalle(r, d, d.titulo || nombre)}</div>`).join('')
       + (a.id === 'azucares' ? desplegable('Qué son los azúcares añadidos', nota(EXPLICA_ANADIDOS) + a.extras.map((t) => `<p>${t}</p>`).join('')) : '')
-    : cuerpoDetalle(r, n.detalle, nombre, n.partes) + nota(n.nota);
+    : cuerpoDetalle(r, n.detalle, nombre) + nota(n.nota);
   return `<button class="mf-velo" data-cerrar="1" tabindex="-1" aria-label="Cerrar el detalle"></button>
     <div class="mf-detalle" role="dialog" aria-modal="true" aria-label="${esc(nombre)}">
     <div class="fila entre"><h2 class="titulo">${nombre}</h2><button class="mf-boton mf-detalle-cerrar" data-cerrar="1">Cerrar</button></div>${cuerpoHtml}</div>`;
@@ -395,8 +396,11 @@ function analisisPantalla(r) {
   if (!b.dias) return tarjeta('', nota(b.vacio));
   const completos = datos.editable && b.completos < C.COMPLETOS_BASTA
     ? `<p class="an-completos"><span title="De cada alimento se miran ocho datos; el porcentaje pesa cada uno por sus calorías.">Datos completos ${b.completos}&nbsp;%</span> · <button class="mf-enlace" data-completar="si">Completar ›</button></p>` : '';
-  const niveles = b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}">
-    ${porcion(i, b.niveles.length, n.estado)}<span class="texto"><b>${n.nombre}</b><span class="an-pildora ${n.estado}">${n.etiqueta}</span><span class="an-cifra">${n.detalle.cifra}</span></span></button>`).join('');
+  // una línea por nivel; el estado lo dice el color y, escrito, el detalle y la etiqueta accesible
+  const linea = (f) => `<span class="an-linea"><b>${f.nombre}</b><span class="an-media">${f.media}</span><span class="an-rec">${f.recomendado}</span></span>`;
+  const niveles = `<div class="an-cabecera" aria-hidden="true"><span></span><span class="an-linea"><span>Nivel</span><span>Tu media</span><span>Recomendado</span></span></div>`
+    + b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}" aria-label="${esc(`${n.nombre}${n.etiqueta ? `, ${n.etiqueta}` : ''}. ${n.detalle.cifra}`)}">
+    ${porcion(i, b.niveles.length, n.estado)}<span class="texto">${n.filas.map(linea).join('')}</span></button>`).join('');
   const filas = b.apartados.map((a) => `<button class="an-fila" data-detalle="${a.id}"><b>${a.nombre}</b><span class="an-pildora ${colorEstado(a.estado)}">${a.etiqueta}</span><span class="an-cifra">${a.cifra}</span></button>`).join('');
   return `${completos}<div class="an-dos">
     <section class="tarjeta an-piramide"><div class="fila entre"><h2>Tu pirámide</h2><span class="nota">${b.subtitulo}</span></div><div class="niveles">${niveles}</div></section>

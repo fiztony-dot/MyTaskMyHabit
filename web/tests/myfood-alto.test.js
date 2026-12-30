@@ -203,10 +203,15 @@ test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !
         assert.ok(m.sobra <= 0 && m.ancho <= 0 && m.pie <= 0, `${donde}: ${JSON.stringify(m)}`)
         assert.deepEqual([m.niveles, m.filas], [9, 6], donde)
         // cada nivel dice su cifra entera, sin montarse con el de al lado
-        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel .texto')].filter((t) => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1 || !t.querySelector('.an-cifra').textContent).length`), 0, donde)
+        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel .texto')].filter((t) => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1 || !t.querySelector('.an-media').textContent).length`), 0, donde)
         // ni el texto de un nivel se sale de su franja
         assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel')].filter((n) => { const c = n.getBoundingClientRect()
-          return [...n.querySelectorAll('.texto > *')].some((e) => { const r = e.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 }) }).length`), 0, donde)
+          return [...n.querySelectorAll('.an-linea > *')].some((e) => { const r = e.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 }) }).length`), 0, donde)
+        // ni una columna sobre otra
+        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .an-linea > *')].filter((e) => e.scrollWidth > e.clientWidth + 1).length`), 0, donde)
+        // el estado no se escribe en la pirámide, pero sí se dice
+        assert.equal(await js(`document.querySelectorAll('.an-piramide .an-pildora').length`), 0, donde)
+        assert.match(await js(`document.querySelector('.an-piramide .nivel').getAttribute('aria-label')`), /, (Bien|Poco|Por encima)\./)
         if (process.env.CAPTURAS && dias === 400 && periodo === 'semana') {
           await pulsar('[data-mover="-1"]')
           const { data } = await cdp('Page.captureScreenshot', { format: 'png' })
