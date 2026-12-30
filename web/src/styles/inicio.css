@@ -36,14 +36,18 @@
 
 .in-lista { list-style: none; padding: 0; }
 .in-lista li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--rd-linea); }
-/* MyTasks: las tareas que no caben enteras pasan a una columna de al lado, que queda fuera de la vista. La lista no
-   cuenta para el alto del bloque, así no estira las filas */
-.in-tareas .in-lista { display: flex; flex-flow: column wrap; column-gap: 40px; flex: 1; min-height: 220px; overflow: hidden; contain: size; }
-.in-tareas .in-lista li { width: 100%; box-sizing: border-box; }
+/* MyTasks: se enseñan las filas que entran enteras (ResumenTareas). La caja no cuenta para el alto del bloque,
+   así no estira las filas */
+.in-grupos { flex: 1; min-height: 220px; overflow: hidden; contain: size; }
+.in-grupos [hidden] { display: none; }
+.in-grupos h3 { margin: 0; padding: 10px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--rd-apagado); }
+.in-grupos section:first-child h3 { padding-top: 0; }
+.in-grupos .in-lista li { padding: 9px 0; }
+.in-grupos .in-atrasada h3, .in-grupos .in-atrasada small { color: var(--rd-baja); }
+.in-grupos .in-mas { padding: 8px 0 0; font-size: 13px; color: var(--rd-apagado); border-top: 1px solid var(--rd-linea); }
 .in-lista i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .in-lista span { flex: 1; min-width: 0; }
 .in-lista small { font-size: 13px; color: var(--rd-apagado); white-space: nowrap; }
-.in-lista .in-atrasada small { color: var(--rd-baja); }
 .in-corta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .in-barras { display: flex; flex-direction: column; gap: 5px; }
