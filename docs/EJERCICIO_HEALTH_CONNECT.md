@@ -691,7 +691,7 @@ Si `/natacion` falla (404 o red), la pantalla funciona solo con Health Connect, 
 - **Emulador** (datos inventados, sin red): crear e importar; repetir y reimportar sin cambios; etiquetar; exportar y restaurar con el mismo contenido; base dañada conservada, con aviso, y recuperada al restaurar. Las tablas de `tareas_db` tienen los mismos recuentos y huellas antes y después.
 - **Móvil real** (tras `installDebug`), comprobado desde el PC leyendo solo recuentos: coincide con E1a (1.4), con 9 sesiones en 30 días (5 de natación, 1 de senderismo y 3 de «Entrenamiento libre»), 7 días de pasos y 7 de frecuencia en reposo; las 5 nataciones tienen tramos guardados. Las tablas de `tareas_db` tienen los mismos recuentos y huellas antes y después de instalar.
 - **Móvil real**, confirmado por el usuario: la importación se repite sin cambios (misma lista de sesiones); la etiqueta se conserva tras volver a importar; «Verificar sin subir» de hábitos dice «Verificación correcta»; «Exportar a archivo» pregunta por el segundo archivo, el de ejercicio, con el aviso de que no va cifrado.
-- **Sin probar:** la lectura en segundo plano, el tema claro y TalkBack. Tampoco consta que en el móvil se hayan visto los tramos en pantalla, restaurado una copia, cambiado el objetivo de pasos ni usado «Guardar fuera».
+- **Sin probar:** el tema claro y TalkBack (la lectura en segundo plano se comprobó el 30 dic, ver 16.6). Tampoco consta que en el móvil se hayan visto los tramos en pantalla, restaurado una copia, cambiado el objetivo de pasos ni usado «Guardar fuera».
 - **Para E2b:** cambiar una etiqueta no toca la fila de la sesión; el envío tiene que detectarlo comparando las dos tablas (ver 13.6).
 
 ### 16.5 «Empezar de cero» con la base dañada (E1c)
@@ -730,7 +730,7 @@ Tras leer se envía lo nuevo, si el envío está encendido. La pantalla muestra 
 
 **Por qué un ejercicio puede tardar en llegar con la app cerrada:** la tarea de segundo plano solo pasa cada 4 h, así que dos horas de espera entran en lo normal aunque funcione. Hasta ahora, además, abrir la app no leía.
 
-**Segundo plano en el móvil: pendiente de comprobar** (permiso, tarea programada, última ejecución y ahorro de batería). El 29 dic el PC no detectaba el móvil.
+**Segundo plano en el móvil (30 dic 2026): funciona.** Permiso concedido; `EjercicioWorker` encolado cada 4 h; app exenta del ahorro de batería de Android (grupo «EXEMPTED», lista blanca) y con el inicio automático de MIUI permitido. La última lectura antes de instalar (07:07) coincide con la vuelta anterior de la tarea, según `dumpsys jobscheduler`. No consta por qué el 29 dic no se había leído a las 22:30 más allá del intervalo de 4 h: no quedaba registro de esas horas.
 
 ---
 
