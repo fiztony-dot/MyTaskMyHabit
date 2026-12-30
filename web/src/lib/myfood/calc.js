@@ -512,7 +512,9 @@ export function diasTexto(total, conHoy) {
   if (conHoy) return n === 0 ? 'Solo hoy, en curso' : `${n} ${n === 1 ? 'día' : 'días'} y hoy, en curso`;
   return `${n} ${n === 1 ? 'día anotado' : 'días anotados'}`;
 }
-const cuentaDias = (r) => diasTexto(r.dias, r.enCurso && r.porDia.has(r.hoy));
+/** Los días que cuenta Análisis: terminados y anotados. Con [conHoy], hoy es del periodo y se dice que no entra. */
+export const diasContados = (dias, conHoy) => `${dias} ${dias === 1 ? 'día anotado' : 'días anotados'}${conHoy ? ', sin hoy' : ''}`;
+const cuentaDias = (r) => diasContados(r.porDia.size, r.desde <= r.hoy && r.hoy <= r.hasta);
 
 /** «en diciembre», «del 21 al 27 de diciembre», «en 2026». */
 export function enPeriodo(periodo, desde, hasta, hoy) {
@@ -586,30 +588,32 @@ function nivel(def, r, dias, cuenta, sinGrupo) {
   let minimo = false;
   let estado, fraccion, cifra;
   let marca; // lo que marca la línea de cada día en «Ver por días»
-  const de = (meta) => `${numero(n)} de ${raciones(meta)}`;
+  // lo tomado y, detrás, lo recomendado para los días contados
+  const frente = (tomado, recomendado) => `${raciones(tomado)} · recomendado ${recomendado}`;
   if (def.id === 'DUL') {
     const t = decima(hay);
-    [estado, fraccion, cifra, marca] = [t > 0 ? 'encima' : 'bien', t > 0 ? 1 : 0, `${raciones(t)} · cuanto menos, mejor`, 0];
+    [estado, fraccion, cifra, marca] = [t > 0 ? 'encima' : 'bien', t > 0 ? 1 : 0, frente(t, 'cuanto menos, mejor'), 0];
   } else if (def.id === 'FV') {
     const hor = medias(total(['HOR']));
     const fru = medias(total(['FRU']));
     const sinV = Math.max(0, 3 * d - hor);
     const sinF = Math.max(0, 2 * d - fru);
     [estado, fraccion, minimo, marca] = [sinV + sinF === 0 ? 'bien' : 'poco', (Math.min(hor, 3 * d) + Math.min(fru, 2 * d)) / (5 * d), true, 5];
-    cifra = `Verdura ${numero(hor)} de ${3 * d} · fruta ${numero(fru)} de ${2 * d} a ${3 * d}`;
+    cifra = `Verdura: ${frente(hor, `${numero(3 * d)} o más`)}\nFruta: ${frente(fru, `de ${numero(2 * d)} a ${numero(3 * d)}`)}`;
     partes = [`Verdura: ${raciones(hor)}, al menos ${3 * d}${sinV ? `: ${faltanN(sinV)}` : ''}`, `Fruta: ${raciones(fru)}, de ${2 * d} a ${3 * d}${sinF ? `: ${faltanN(sinF)}` : ''}`];
   } else if (def.dia) {
     const [min, max] = [def.dia[0] * d, def.dia[1] * d];
-    [estado, fraccion, cifra] = [n < min ? 'poco' : n > max ? 'encima' : 'bien', Math.min(1, n / min), `${numero(n)} de ${min} a ${max} raciones`];
+    [estado, fraccion, cifra] = [n < min ? 'poco' : n > max ? 'encima' : 'bien', Math.min(1, n / min), frente(n, `de ${numero(min)} a ${numero(max)}`)];
     [minimo, marca] = [n <= max, def.dia[n > max ? 1 : 0]];
   } else if (def.min) {
     const meta = medias((def.min * d) / 7);
     [estado, fraccion, minimo, marca] = [n < meta ? 'poco' : 'bien', meta > 0 ? Math.min(1, n / meta) : 1, true, def.min / 7];
-    // el nivel de «Aceite y frutos secos» solo cuenta los frutos secos, y lo dice
-    cifra = def.mide ? `Frutos secos ${de(meta)}` : de(meta);
+    // «Aceite y frutos secos» se mide con los frutos secos; el aceite se enseña aparte y no suma raciones
+    const suya = frente(n, `${numero(meta)} o más`);
+    cifra = def.mide ? `Frutos secos: ${suya}\nAceite de oliva: ${raciones(medias(total(['ACE'])))}` : suya;
   } else {
     const meta = def.maxDia ? def.maxDia * d : medias((def.max * d) / 7);
-    [estado, fraccion, cifra, marca] = [n > meta ? 'encima' : 'bien', meta > 0 ? Math.min(1, n / meta) : 0, `${raciones(n)} · máximo ${numero(meta)}`, def.maxDia ?? def.max / 7];
+    [estado, fraccion, cifra, marca] = [n > meta ? 'encima' : 'bien', meta > 0 ? Math.min(1, n / meta) : 0, frente(n, `de 0 a ${numero(meta)}`), def.maxDia ?? def.max / 7];
   }
   const e = dias === 0 ? 'sin' : estado;
   const etiqueta = ETIQUETA_NIVEL[e];
@@ -745,10 +749,16 @@ function omega(r, kcalMeta) {
   return { id: 'omega', nombre: 'Omega 3', cifra: `Pescado ${pescado.cifra} · Vegetal ${vegetal.cifra}`, estado, etiqueta, partes, extras: [] };
 }
 
-/** Todo lo de Análisis, con lo de hoy dentro. [r] es el resumen del periodo. */
-export function balance(resumenDelPeriodo, periodo) {
-  const r = resumenDelPeriodo.conHoy();
-  const dias = r.dias;
+/** Todo lo de Análisis, solo con días terminados: hoy no cuenta. */
+export function balance(resumen, periodo) {
+  const { desde, hasta, hoy, meta } = resumen;
+  // en la vista de día el resumen trae hoy: aquí se quita igual
+  const porDia = new Map([...resumen.porDia].filter(([d]) => d < hoy));
+  const r = { desde, hasta, hoy, meta, porDia, apuntes: resumen.apuntes.filter((a) => a.fecha < hoy) };
+  const dias = porDia.size;
+  const vacio = dias > 0 ? ''
+    : desde >= hoy ? 'Este periodo aún no tiene ningún día terminado. Hoy no cuenta.'
+      : hoy <= hasta ? 'No hay nada anotado en los días terminados de este periodo. Hoy no cuenta.' : 'No hay nada anotado en este periodo.';
   // los límites que salen de las calorías usan el objetivo sin el ejercicio
   const kcalMeta = (d) => (r.meta(d).kcal > 0 ? r.meta(d).kcal - (r.meta(d).ejercicio ?? 0) : KCAL_REFERENCIA);
   const propio = (campo, si) => (d) => (r.meta(d)[campo] > 0 ? r.meta(d)[campo] : si(d));
@@ -759,7 +769,7 @@ export function balance(resumenDelPeriodo, periodo) {
   const completos = kcalTotal <= 0 ? 100 : Math.floor((suma(r.apuntes, (a) => ((a.n.kcal ?? 0) * conocidos(a)) / DATOS) * 100) / kcalTotal + 1e-9);
   const orientativo = dias < DIAS_COMPARAR;
   return {
-    completos, porCompletar: nombresDe(r.apuntes.filter((a) => conocidos(a) < DATOS)).length,
+    vacio, completos, porCompletar: nombresDe(r.apuntes.filter((a) => conocidos(a) < DATOS)).length,
     dias, cuando: enPeriodo(periodo, r.desde, r.hasta, r.hoy), avisos, orientativo,
     subtitulo: `Recomendaciones de la AESAN · ${cuentaDias(r)}${orientativo ? ' · orientativo' : ''}`,
     niveles: NIVELES.map((def) => nivel(def, r, dias, cuentaDias(r), sinGrupo.length)),

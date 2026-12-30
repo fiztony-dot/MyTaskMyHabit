@@ -182,13 +182,19 @@ test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !
   }
   // Análisis: la pirámide y las seis filas, a la vista y sin scroll; el detalle se abre encima y dice lo mismo que la fila
   for (const [ancho, alto] of [[1887, 906], [1280, 720]]) {
-    for (const dias of [400, 1]) {
+    // solo hoy anotado: no hay día terminado, se dice y no se dan estados
+    await abrir(ancho, alto, 1)
+    await js(`[...document.querySelectorAll('.mf-pestanas button')].find((b) => b.textContent === 'Análisis').click()`)
+    await hasta(`document.body.innerText.includes('días terminados') || document.body.innerText.includes('día terminado')`)
+    assert.equal(await js(`document.querySelectorAll('.an-pildora, .an-piramide').length`), 0)
+    for (const dias of [400, 2]) {
       await abrir(ancho, alto, dias)
       await js(`[...document.querySelectorAll('.mf-pestanas button')].find((b) => b.textContent === 'Análisis').click()`)
-      await hasta(`!!document.querySelector('.an-dos')`)
       await espera(200)
       for (const periodo of ['semana', 'mes', 'anio']) {
         await pulsar(`[data-periodo="${periodo}"]`)
+        // en lunes o en día 1 el periodo en curso aún no tiene días terminados
+        if (!(await js(`!!document.querySelector('.an-dos')`))) await pulsar('[data-mover="-1"]')
         const m = await js(`(() => { const r = document.querySelector('.mf-raiz'); return {
           sobra: r.scrollHeight - r.clientHeight, ancho: r.scrollWidth - r.clientWidth,
           pie: document.querySelector('.an-pie').getBoundingClientRect().bottom - innerHeight,
@@ -198,6 +204,9 @@ test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !
         assert.deepEqual([m.niveles, m.filas], [9, 6], donde)
         // cada nivel dice su cifra entera, sin montarse con el de al lado
         assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel .texto')].filter((t) => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1 || !t.querySelector('.an-cifra').textContent).length`), 0, donde)
+        // ni el texto de un nivel se sale de su franja
+        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel')].filter((n) => { const c = n.getBoundingClientRect()
+          return [...n.querySelectorAll('.texto > *')].some((e) => { const r = e.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 }) }).length`), 0, donde)
         if (process.env.CAPTURAS && dias === 400 && periodo === 'semana') {
           await pulsar('[data-mover="-1"]')
           const { data } = await cdp('Page.captureScreenshot', { format: 'png' })

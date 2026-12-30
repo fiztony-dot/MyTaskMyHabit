@@ -351,11 +351,11 @@ function porDias(r, t, nombre) {
     const pasa = v !== null && !t.minimo && v > limite;
     return {
       partes: v === null ? [] : [[v, pasa ? 'fuera' : 'dentro']], marca: limite, etiqueta: x.etiqueta, signo: pasa ? '▲' : '', enCurso: x.t === r.hoy,
-      titulo: `${x.titulo}: ${v === null ? 'sin anotar' : `${unidad(v)}, ${t.minimo ? 'mínimo' : 'límite'} ${unidad(limite)}`}`,
+      titulo: `${x.titulo}: ${v === null ? 'sin anotar' : `${unidad(v)}, ${t.unidad === 'rac' ? 'recomendado' : t.minimo ? 'mínimo' : 'límite'} ${unidad(limite)}`}`,
     };
   });
   const porTramo = vista.periodo === 'anio' || vista.periodo === 'trimestre';
-  return desplegable('Ver por días', `${grafica(barras, `${nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}La línea marca ${t.minimo ? 'el mínimo' : 'el límite'} de cada día.</p>`);
+  return desplegable('Ver por días', `${grafica(barras, `${nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}La línea marca ${t.unidad === 'rac' ? 'lo recomendado' : t.minimo ? 'el mínimo' : 'el límite'} de cada día.</p>`);
 }
 
 const colorEstado = (e) => (e === 'bien' ? 'bien' : e === 'sin' ? 'sin' : 'encima');
@@ -392,7 +392,7 @@ function detalle(r, b) {
 function analisisPantalla(r) {
   if (vista.completar && datos.editable) return completarPantalla();
   const b = C.balance(r, vista.periodo);
-  if (!b.dias) return tarjeta('', nota('No hay nada anotado en este periodo.'));
+  if (!b.dias) return tarjeta('', nota(b.vacio));
   const completos = datos.editable && b.completos < C.COMPLETOS_BASTA
     ? `<p class="an-completos"><span title="De cada alimento se miran ocho datos; el porcentaje pesa cada uno por sus calorías.">Datos completos ${b.completos}&nbsp;%</span> · <button class="mf-enlace" data-completar="si">Completar ›</button></p>` : '';
   const niveles = b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}">
@@ -466,6 +466,9 @@ export function avisosDatos(d, dia) {
   return l;
 }
 
+/** Los días anotados ya terminados, que son los que cuenta Análisis. */
+const terminados = (r) => [...r.porDia.keys()].filter((d) => d < hoy).length;
+
 /** La barra del periodo y la pestaña [p]. [v] es la vista (se completa al pintar) y [dia] el día en curso. */
 export function cuerpo(d, v, dia, p) {
   datos = d;
@@ -478,7 +481,7 @@ export function cuerpo(d, v, dia, p) {
   const barra = `<div class="periodo">
       <button class="flecha" data-mover="-1" aria-label="Periodo anterior">‹</button><h2>${tituloPeriodo(periodo, vista.ancla)}</h2>
       <button class="flecha" data-mover="1" aria-label="Periodo siguiente" ${b >= hoy ? 'disabled' : ''}>›</button>
-      <span class="gris">${C.textoFechas(a, b, hoy)} · ${C.recuento(r)}</span>
+      <span class="gris">${C.textoFechas(a, b, hoy)} · ${p !== 'analisis' ? C.recuento(r) : terminados(r) ? C.diasContados(terminados(r), r.desde <= hoy && hoy <= r.hasta) : 'ningún día terminado que contar'}</span>
       <div class="selector" role="group" aria-label="Periodo">${PERIODOS.filter(([k]) => !enDiario || k === 'semana' || k === 'mes').map(([k, n]) => `<button data-periodo="${k}" aria-pressed="${k === periodo}">${n}</button>`).join('')}</div></div>`;
   if (p === 'resumen') {
     const [x, y] = C.rango(periodo, C.mover(periodo, vista.ancla, -1));

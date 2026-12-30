@@ -408,6 +408,10 @@
 .mf-raiz ul.aportan li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--borde); }
 .mf-raiz ul.aportan b { white-space: nowrap; font-weight: 500; }
 .mf-raiz .destacado { font-size: 1.15em; font-weight: 700; }
+/* la pirámide escribe en dos líneas fruta y verdura, y frutos secos y aceite */
+.mf-raiz .an-piramide .an-cifra, .mf-raiz .mf-detalle .destacado { white-space: pre-line; }
+/* el nivel de dos líneas crece lo que pida su texto en vez de montarse con el siguiente */
+.mf-raiz .niveles button.nivel { flex: 1 0 auto; }
 .mf-raiz .medida { height: 8px; border-radius: 4px; background: var(--pista); overflow: hidden; margin: 6px 0; }
 .mf-raiz .medida span { display: block; height: 100%; background: var(--verde); }
 .mf-raiz .medida.encima span { background: var(--ambar); }
