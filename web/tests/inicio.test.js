@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 const ruta = (r) => fileURLToPath(new URL(`../node_modules/${r}`, import.meta.url))
 let vite
 const vistas = {}
-let C, recuento, Router
+let C, T, recuento, Router
 
 before(async () => {
   vite = await createServer({
@@ -23,6 +23,7 @@ before(async () => {
   for (const n of ['Tareas', 'Habitos', 'Food', 'Ejercicio', 'Viajes'])
     vistas[n] = (await vite.ssrLoadModule(`/src/components/inicio/Resumen${n}.jsx`)).Vista
   C = await vite.ssrLoadModule('/src/lib/myfood/calc.js')
+  T = await vite.ssrLoadModule('/src/lib/tareasInicio.js')
   Router = (await vite.ssrLoadModule('react-router-dom')).MemoryRouter
   recuento = (await vite.ssrLoadModule('/src/lib/viajes/recuento.js')).recuento
 })
@@ -49,22 +50,49 @@ test('error: aviso con Reintentar en cada resumen', () => {
 })
 
 test('sin datos: un texto breve, sin cifras', () => {
-  assert.equal(texto('Tareas', carga([[], []])), 'No tienes tareas pendientes.')
+  assert.equal(texto('Tareas', carga([[], []])), 'Nada pendiente para hoy ni mañana')
   assert.equal(texto('Food', carga(null)), 'Todavía no ha llegado ningún envío del móvil.')
   assert.equal(texto('Ejercicio', carga({ p: { desde: dia(0), hasta: dia(6), dias: [] }, sesiones: [], deportes: {} })), 'Sin entrenamientos esta semana.')
   assert.equal(texto('Viajes', carga([])), 'Todavía no has añadido lugares.')
   assert.match(texto('Habitos', { habitos: [], definiciones: { categorias: [] }, hoy: dia(0), desde: dia(-30) }), /Todavía no hay datos/)
 })
 
-test('tareas: hoy y atrasadas, sin completadas ni bandeja, y las atrasadas delante', () => {
-  const t = (id, n, extra = {}) => ({ id, titulo: `Tarea ${id}`, fecha_limite: dia(n), prioridad: 'MEDIA', ...extra })
-  const tareas = [t(1, 0), t(2, -1), t(3, 0), t(4, 1), t(5, 2), t(6, 3), t(7, 9), t(8, 0, { esta_completada: true }), t(9, 0, { pendiente_clasificar: true })]
+const tarea = (id, fecha, extra = {}) => ({ id, titulo: `Tarea ${id}`, fecha_limite: fecha, prioridad: 'MEDIA', ...extra })
+const resumen = (grupos) => grupos.map((g) => `${g.titulo}: ${g.tareas.map((t) => t.id).join(',')}`)
+
+test('tareas: tres grupos por fecha y hora, nada posterior, sin completadas, bandeja ni sin fecha', () => {
+  const tareas = [
+    tarea(1, dia(0), { hora_limite: '18:00' }), tarea(2, dia(-1)), tarea(3, dia(0), { hora_limite: '09:30' }), tarea(4, dia(1)),
+    tarea(5, dia(2)), tarea(6, dia(-9)), tarea(7, dia(40)), tarea(8, dia(0), { esta_completada: true }),
+    tarea(9, dia(0), { pendiente_clasificar: true }), tarea(10, null),
+  ]
   const s = texto('Tareas', carga([tareas, []]))
-  assert.match(s, /^2 para hoy y 1 atrasada Tarea 2 Ayer Tarea 1 Hoy/)
-  assert.match(s, /Tarea 7/)
-  assert.doesNotMatch(s, /Tarea [89]/)
-  const muchas = Array.from({ length: 50 }, (_, i) => t(100 + i, 0))
-  assert.equal(texto('Tareas', carga([muchas, []])).match(/Tarea \d+/g).length, 30)
+  assert.match(s, /^2 para hoy y 2 atrasadas Atrasadas Tarea 6 [\d/]+ Tarea 2 Ayer Hoy Tarea 3 09:30 Tarea 1 18:00 Mañana Tarea 4$/)
+})
+
+test('tareas: un grupo sin tareas no se muestra, y no hay tope de filas en los datos', () => {
+  assert.equal(texto('Tareas', carga([[tarea(1, dia(1))], []])), 'Nada para hoy ni atrasado. Mañana Tarea 1')
+  const muchas = Array.from({ length: 50 }, (_, i) => tarea(100 + i, dia(0)))
+  const s = texto('Tareas', carga([muchas, []]))
+  assert.equal(s.match(/Tarea \d+/g).length, 50)
+  assert.doesNotMatch(s, /Atrasadas|Mañana/)
+})
+
+test('tareas: sin nada para estos días se dice en una frase', () => {
+  assert.equal(texto('Tareas', carga([[tarea(1, dia(5)), tarea(2, null)], []])), 'Nada pendiente para hoy ni mañana')
+})
+
+test('tareas: «mañana» al cambiar de mes y de año', () => {
+  const tareas = ['2027-01-31', '2027-02-01', '2027-02-02'].map((f, i) => tarea(i + 1, f))
+  assert.deepEqual(resumen(T.agrupar(tareas, new Date(2027, 0, 31, 23, 50))), ['Hoy: 1', 'Mañana: 2'])
+  const fin = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'].map((f, i) => tarea(i + 1, f))
+  assert.deepEqual(resumen(T.agrupar(fin, new Date(2026, 11, 31, 12))), ['Atrasadas: 1', 'Hoy: 2', 'Mañana: 3'])
+})
+
+test('tareas: solo filas enteras, con sitio para «y N más»', () => {
+  assert.equal(T.cuantasCaben([40, 80, 120], 120, 30), 3)
+  assert.equal(T.cuantasCaben([40, 80, 120, 160], 130, 30), 2)
+  assert.equal(T.cuantasCaben([], 100, 30), 0)
 })
 
 test('MyFood: datos de otro día se dicen como tales', () => {
