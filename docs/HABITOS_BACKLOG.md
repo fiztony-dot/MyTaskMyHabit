@@ -67,16 +67,23 @@ No está en ninguna fase. Un móvil nuevo crea categorías y hábitos de ejemplo
 - Redondeo: un global que caiga justo en .5 podría redondearse distinto en Android y en la PWA; no visto en la práctica.
 - Alertas con una pausa que empieza a mitad de semana o de mes: los «días que quedan» aún cuentan los posteriores al inicio de la pausa, así que el aviso de último día posible podría no saltar.
 
-## 7. Tareas por voz (Android, `VozTaskParser.kt`)
+## 7. Tareas por voz (`VozTaskParser.kt`)
 
-Vistos al copiar las reglas a la PWA (30 dic 2026). Android no se ha tocado y la PWA hace lo mismo salvo el primero.
+Vistos al copiar las reglas a la PWA (30 dic 2026). Android no se ha tocado.
 
-- «ya» da prioridad alta también dentro de otra palabra («playa», «proyecto»). En la PWA solo como palabra suelta.
-- «mañana por la mañana» pone **hoy**, no mañana.
-- «a las 9 de la mañana» pone mañana y deja «de la» en el título; «por la mañana» deja «por la».
+**Pendiente solo en Android** (la PWA ya lo hace bien):
+
+- «ya» da prioridad alta también dentro de otra palabra («playa», «proyecto»).
 - El título sale sin tildes ni eñes («reunión» → «Reunion», «año» → «Ano»).
-- «el viernes» deja «el» en el título.
-- Cualquier «a la…» o «a las…» sale del título aunque no sea una hora: «ir a la playa» → «Ir», «llamar a las niñas» → «Llamar».
-- Una hora sin día se guarda sin fecha.
+- Cualquier «a la…» o «a las…» sale del título aunque no sea una hora: «ir a la playa» → «Ir».
+- «mañana por la mañana» pone hoy, y deja «por la» en el título.
 
-Si se corrige alguno, cambiarlo a la vez en `task-worker/src/voz-tarea.js` y en sus pruebas.
+**Pendiente en Android y en la PWA** (la PWA lo copia):
+
+- «mañana por la tarde» y «mañana por la noche» ponen **hoy**.
+- «por la mañana» deja «por la» en el título, y «de la mañana», «de la»; «a las 9 de la mañana» pone mañana.
+- «el viernes» deja «el» en el título.
+- Una hora en letra detrás de otro «a la…» no se reconoce («ir a la playa a las cinco»). La PWA la deja en el título.
+- Una hora sin día se guarda sin fecha (en la PWA el formulario pide el día).
+
+La PWA está en `task-worker/src/voz-tarea.js` y sus pruebas.

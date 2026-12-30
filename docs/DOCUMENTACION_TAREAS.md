@@ -101,7 +101,7 @@ Botón de micrófono en la cabecera de MyTasks. Muestra «Escuchando…» y el t
 
 - **Reconocimiento:** el del navegador (Web Speech API, `es-ES`). La app no graba ni guarda audio. Chrome manda el audio a los servidores de Google, Edge a los de Microsoft y Safari usa el dictado de Apple. Firefox no lo admite; otros navegadores basados en Chromium pueden fallar.
 - **Interpretación:** `POST /api/tareas/voz` `{ "texto": "…" }` (máximo 300 caracteres) → `{ data: { titulo, fecha_limite, hora_limite, prioridad } }`. En `task-worker/src/voz-tarea.js`, traducción de `VozTaskParser.kt` con la hora de Europe/Madrid. No guarda nada y el texto no va a los logs.
-- **Diferencias con Android:** «ya» solo como palabra suelta. El formulario no admite hora sin día: avisa para elegir la fecha. No se marca «pendiente de clasificar» ni se rellena la descripción.
+- **Diferencias con Android:** «ya» solo como palabra suelta; el título conserva tildes y eñes; «a la…» solo sale del título si es una hora reconocida; «mañana por la mañana» es mañana. El formulario no admite hora sin día: avisa para elegir la fecha. No se marca «pendiente de clasificar» ni se rellena la descripción.
 - **Rarezas heredadas:** `HABITOS_BACKLOG.md`, sección 7.
 - **Despliegue:** primero el Worker; hasta entonces la ventana lo dice. Sin SQL.
 

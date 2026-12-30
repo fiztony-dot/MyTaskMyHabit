@@ -1,4 +1,5 @@
-// Frases inventadas. Los resultados esperados son los de VozTaskParser.kt con la misma hora.
+// Frases inventadas. Los resultados esperados son los de VozTaskParser.kt con la misma hora, salvo
+// las diferencias que se indican.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
@@ -19,7 +20,7 @@ const casos = [
   ['dentista el 31', 'Dentista', '2026-12-31', null, 'MEDIA'],
   ['renovar el carnet el quince de mayo', 'Renovar el carnet', '2027-05-15', null, 'MEDIA'],
   ['enviar la factura 15/02', 'Enviar la factura', '2027-02-15', null, 'MEDIA'],
-  ['reunión el viernes a las cinco y media', 'Reunion el', '2027-01-01', '05:30', 'MEDIA'],
+  ['reunión el viernes a las cinco y media', 'Reunión el', '2027-01-01', '05:30', 'MEDIA'],
   ['yoga el miércoles a las 9', 'Yoga el', '2027-01-06', '09:00', 'MEDIA'],
   ['cenar a las nueve por la noche', 'Cenar', '2026-12-30', '21:00', 'MEDIA'],
   ['ordenar el trastero a las 8', 'Ordenar el trastero', null, '08:00', 'MEDIA'],
@@ -27,9 +28,8 @@ const casos = [
   ['llamar ya al fontanero', 'Llamar al fontanero', null, null, 'ALTA'],
   ['Ya, pedir cita', ', pedir cita', null, null, 'ALTA'],
   ['pintar la valla sin prisa', 'Pintar la valla sin prisa', null, null, 'BAJA'],
-  ['ir a la playa el sábado', 'Ir el', '2027-01-02', null, 'MEDIA'], // «playa» no es «ya»; «a la…» sale del título, como en Android
+  ['ir a la playa el sábado', 'Ir a la playa el', '2027-01-02', null, 'MEDIA'], // «playa» no es «ya» ni una hora
   ['ver el proyecto de yayo cuando puedas', 'Ver el proyecto de yayo cuando puedas', null, null, 'BAJA'],
-  ['llamar mañana por la mañana', 'Llamar por la', '2026-12-30', '09:00', 'MEDIA'], // rareza de Android
   ['mañana', 'Mañana', '2026-12-31', null, 'MEDIA'],
 ]
 
@@ -38,6 +38,42 @@ test('fecha, hora, prioridad y título como en Android', () => {
     assert.deepEqual(interpretar(frase, AHORA), { titulo, fecha_limite, hora_limite, prioridad }, frase)
   }
 })
+
+const comprobar = (lista) => {
+  for (const [frase, titulo, fecha_limite, hora_limite, prioridad = 'MEDIA'] of lista) {
+    assert.deepEqual(interpretar(frase, AHORA), { titulo, fecha_limite, hora_limite, prioridad }, frase)
+  }
+}
+
+test('el título conserva las tildes y las eñes dictadas', () => comprobar([
+  ['Revisar la dirección del albañil mañana', 'Revisar la dirección del albañil', '2026-12-31', null],
+  ['pedir el PIÑÓN de la bici el miércoles urgente', 'Pedir el piñón de la bici el', '2026-12-30', null, 'ALTA'],
+  ['felicitar el año a Begoña a las 8', 'Felicitar el año a begoña', null, '08:00'],
+  ['Ñoquis para la cena', 'Ñoquis para la cena', null, null],
+  ['cambiar la bombilla del salón'.normalize('NFD'), 'Cambiar la bombilla del salón', null, null],
+]))
+
+test('«a la…» solo sale del título si es una hora', () => comprobar([
+  ['ir a la piscina', 'Ir a la piscina', null, null],
+  ['llevar la merienda a las niñas', 'Llevar la merienda a las niñas', null, null],
+  ['llamar a la una', 'Llamar', null, '01:00'],
+  ['llamar a las 8', 'Llamar', null, '08:00'],
+  ['salir a las ocho y media', 'Salir', null, '08:30'],
+  ['ir a la oficina a las 17:30', 'Ir a la oficina', null, '17:30'],
+  ['comprar entradas a las 30', 'Comprar entradas a las 30', null, null],
+  ['fichar a las 9:75', 'Fichar a las 9:75', null, null],
+  // Como en Android, una hora en letra detrás de otro «a la…» no se reconoce: se queda en el título
+  ['ir a la piscina a las cinco', 'Ir a la piscina a las cinco', null, null],
+]))
+
+test('«mañana por la mañana» es mañana', () => comprobar([
+  ['llamar al gestor mañana por la mañana', 'Llamar al gestor', '2026-12-31', '09:00'],
+  ['mañana por la mañana a las 11 regar', 'Regar', '2026-12-31', '11:00'],
+  // Lo demás, como estaba
+  ['regar por la mañana', 'Regar por la', '2026-12-30', '09:00'],
+  ['regar esta mañana', 'Regar esta', '2026-12-30', '09:00'],
+  ['regar mañana por la tarde', 'Regar', '2026-12-30', '17:00'],
+]))
 
 test('la hora es la de España, en invierno y en verano', () => {
   assert.equal(horaLocal(new Date('2026-12-31T23:30:00Z')).toISOString(), '2027-01-01T00:30:00.000Z')

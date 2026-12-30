@@ -1,6 +1,7 @@
-// Tarea dictada en la PWA. Traducción de app/.../core/voice/VozTaskParser.kt: mismas reglas y
-// mismos resultados, también sus rarezas (ver docs/HABITOS_BACKLOG.md). La única diferencia es
-// que «ya» solo da prioridad alta como palabra suelta. El texto dictado no va a los logs.
+// Tarea dictada en la PWA. Traducción de app/.../core/voice/VozTaskParser.kt. Se aparta de Android
+// en cuatro cosas: «ya» solo da prioridad alta como palabra suelta, el título conserva tildes y eñes,
+// «a la…» solo sale del título si es una hora y «mañana por la mañana» es mañana. El resto, rarezas
+// incluidas, igual (ver docs/HABITOS_BACKLOG.md, sección 7). El texto dictado no va a los logs.
 
 export const MAX_TEXTO = 300 // el mismo límite que ComandoTarea en Android
 export const ZONA = 'Europe/Madrid'
@@ -32,6 +33,12 @@ export function horaLocal(ahora = new Date()) {
 
 const normalizar = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]+/g, '').replace(/\s+/g, ' ').trim()
 const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+
+// Letra a letra, para que cada posición del texto sin tildes sea la misma del texto dictado.
+const sinTilde = (c) => {
+  const base = c.normalize('NFD').replace(/\p{Mn}/gu, '')
+  return base.length === c.length ? base : c
+}
 
 function franjaDia(t) {
   const hay = (f) => t.includes(`esta ${f}`) || t.includes(`por la ${f}`) || t.includes(`de la ${f}`)
@@ -80,6 +87,7 @@ function diaSemana(t, ahora, hoy, hora) {
 function fechaExplicita(t, ahora, hora) {
   const hoy = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()))
   if (/\bpasado\s+manana\b/.test(t)) return sumarDias(hoy, 2)
+  if (/\bmanana\s+por\s+la\s+manana\b/.test(t)) return sumarDias(hoy, 1)
   if (/\besta\s+(manana|tarde|noche)\b/.test(t) || /\bpor\s+la\s+(manana|tarde|noche)\b/.test(t)) return hoy
   if (/\bmanana\b/.test(t)) return sumarDias(hoy, 1)
   if (/\bhoy\b/.test(t)) return hoy
@@ -93,6 +101,13 @@ function segunFranja(h, franja) {
   return h
 }
 
+/** La hora (0 a 23) que dice una palabra, o null si la palabra no es una hora. */
+function horaEnLetra(palabra) {
+  const extra = { una: 1, veintiuna: 21, medianoche: 0, mediodia: 12 }
+  const h = Object.hasOwn(extra, palabra) ? extra[palabra] : NUMEROS.indexOf(palabra)
+  return h >= 0 && h <= 23 ? h : null
+}
+
 function horaExplicita(t, franja) {
   const n = t.match(/\ba\s+las?\s+(\d{1,2})(?::(\d{2}))?(?:\s*horas?)?\b/)
   if (n) {
@@ -102,9 +117,8 @@ function horaExplicita(t, franja) {
   }
   const p = t.match(/\ba\s+las?\s+([a-z]+)(?:\s+y\s+(media|cuarto))?\b/)
   if (!p) return null
-  const extra = { una: 1, veintiuna: 21, medianoche: 0, mediodia: 12 }
-  const h = Object.hasOwn(extra, p[1]) ? extra[p[1]] : NUMEROS.indexOf(p[1])
-  if (h < 0 || h > 23) return null
+  const h = horaEnLetra(p[1])
+  if (h === null) return null
   return { h: segunFranja(h, franja), m: p[2] === 'media' ? 30 : p[2] === 'cuarto' ? 15 : 0 }
 }
 
@@ -114,9 +128,12 @@ function prioridad(t) {
   return 'MEDIA'
 }
 
-// El orden importa: es el de Android.
+// El orden importa: es el de Android. Los dos de «a las…» solo borran si lo que sigue es una hora.
+const HORA_CIFRA = /\ba\s+las?\s+(\d{1,2})(?::(\d{2}))?(?:\s*horas?)?\b/g
+const HORA_LETRA = /\ba\s+las?\s+([a-z]+)(?:\s+y\s+(media|cuarto))?\b/g
 const PATRONES_TITULO = [
   /\bpasado\s+manana\b/g,
+  /\bmanana\s+por\s+la\s+manana\b/g,
   /\bmanana\b/g,
   /\bhoy\b/g,
   /\besta\s+(manana|tarde|noche)\b/g,
@@ -127,10 +144,29 @@ const PATRONES_TITULO = [
   /\bel\s+\d{1,2}\b/g,
   /\blunes\b|\bmartes\b|\bmiercoles\b|\bjueves\b|\bviernes\b|\bsabado\b|\bdomingo\b/g,
   /\ben\s+\d+\s+(minuto|minutos|hora|horas)\b/g,
-  /\ba\s+las?\s+\d{1,2}(?::\d{2})?(?:\s*horas?)?\b/g,
-  /\ba\s+las?\s+[a-z]+(?:\s+y\s+(media|cuarto))?\b/g,
+  HORA_CIFRA,
+  HORA_LETRA,
   /\burgente\b|\bimportante\b|\bprioritario\b|\bcuanto antes\b|\bya\b/g,
 ]
+
+/**
+ * Quita del texto dictado (en minúsculas) lo que ya está en otros campos. Se busca sin tildes y se
+ * recorta el original. `hayHora`: si no se ha reconocido ninguna hora, «a las…» se queda.
+ */
+function limpiarTitulo(original, hayHora) {
+  let texto = original.toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim()
+  let plano = Array.from(texto.split(''), sinTilde).join('')
+  for (const patron of PATRONES_TITULO) {
+    for (const m of [...plano.matchAll(patron)].reverse()) {
+      if (patron === HORA_CIFRA && !(hayHora && Number(m[1]) <= 23 && Number(m[2] ?? 0) <= 59)) continue
+      if (patron === HORA_LETRA && !(hayHora && horaEnLetra(m[1]) !== null)) continue
+      const fin = m.index + m[0].length
+      plano = `${plano.slice(0, m.index)} ${plano.slice(fin)}`
+      texto = `${texto.slice(0, m.index)} ${texto.slice(fin)}`
+    }
+  }
+  return mayuscula(texto.replace(/\s+/g, ' ').trim())
+}
 
 /** `ahora` es la fecha «de pared» de horaLocal(). Devuelve los campos con los nombres de la API de tareas. */
 export function interpretar(original, ahora = horaLocal()) {
@@ -141,7 +177,7 @@ export function interpretar(original, ahora = horaLocal()) {
   const fecha = relativa ?? fechaExplicita(t, ahora, explicita)
   const porFranja = franja ? { manana: { h: 9, m: 0 }, tarde: { h: 17, m: 0 }, noche: { h: 21, m: 0 } }[franja] : null
   const hora = relativa ? { h: relativa.getUTCHours(), m: relativa.getUTCMinutes() } : explicita ?? porFranja
-  const limpio = mayuscula(PATRONES_TITULO.reduce((s, p) => s.replace(p, ' '), t).replace(/\s+/g, ' ').trim())
+  const limpio = limpiarTitulo(original, explicita !== null)
   return {
     titulo: limpio || mayuscula(original.trim()),
     fecha_limite: fecha ? iso(fecha) : null,
