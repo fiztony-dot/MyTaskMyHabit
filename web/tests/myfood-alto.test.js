@@ -203,9 +203,13 @@ test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !
         assert.ok(m.sobra <= 0 && m.ancho <= 0 && m.pie <= 0, `${donde}: ${JSON.stringify(m)}`)
         assert.deepEqual([m.niveles, m.filas], [9, 6], donde)
         // cada bloque lleva su nombre entero y, a su altura, sus cifras, sin salirse ni montarse
-        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .an-bloque, .an-piramide .an-media, .an-piramide .an-rec')].filter((e) => !e.textContent || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).length`), 0, donde)
+        assert.equal(await js(`JSON.stringify([...document.querySelectorAll('.an-piramide .an-bloque, .an-piramide .an-media, .an-piramide .an-rec')].filter((e) => !e.textContent || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => [e.textContent, e.scrollWidth, e.clientWidth, e.scrollHeight, e.clientHeight]))`), '[]', donde)
         assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel')].filter((n) => { const c = n.getBoundingClientRect()
           return [...n.querySelectorAll('.an-bloque, .an-valores > *')].some((e) => { const r = e.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 }) }).length`), 0, donde)
+        // cada cifra de los niveles de dos líneas dice de qué es, en una sola línea
+        const rotulos = await js(`[...document.querySelectorAll('.an-piramide .an-rec')].map((e) => [e.textContent, e.getClientRects().length, e.offsetHeight < 1.8 * parseFloat(getComputedStyle(e).lineHeight)])`)
+        for (const t of ['frutos secos, 3 o más /semana', 'aceite, al día', 'verdura, 3 o más /día', 'fruta, de 2 a 3 /día']) assert.ok(rotulos.some(([x]) => x === t), `${donde} falta ${t}`)
+        assert.ok(rotulos.every(([, , una]) => una), `${donde} ${JSON.stringify(rotulos)}`)
         // escalonada: de la mitad del ancho de la base a la base
         const anchos = await js(`[...document.querySelectorAll('.an-piramide .an-bloque')].map((e) => e.getBoundingClientRect().width)`)
         assert.ok(anchos.every((a, i) => i === 0 || a > anchos[i - 1]) && Math.abs(anchos[0] / anchos[8] - 0.5) < 0.02, `${donde} ${anchos}`)

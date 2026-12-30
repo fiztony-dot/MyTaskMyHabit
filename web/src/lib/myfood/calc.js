@@ -651,7 +651,10 @@ function nivel(def, r, dias, cuenta, sinGrupo) {
     porDia: [...r.porDia.keys()].sort().map((dia) => ({ fecha: dia, valor: total(medidos, r.porDia.get(dia).filter((a) => def.grupos.includes(a.alimento.grupo))), limite: marca })),
     minimo, unidad: 'rac', avisos: [],
   };
-  return { id: def.id, nombre: def.nombre, estado: e, etiqueta, nota: def.nota, detalle, filas };
+  // en los niveles de dos líneas, lo recomendado dice de qué es cada cifra
+  const rotuladas = filas.length === 1 ? filas
+    : filas.map((f) => ({ ...f, recomendado: f.recomendado === '/día' ? 'aceite, al día' : `${f.nombre.toLowerCase()}, ${f.recomendado}` }));
+  return { id: def.id, nombre: def.nombre, estado: e, etiqueta, nota: def.nota, detalle, filas: rotuladas };
 }
 
 /**

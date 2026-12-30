@@ -357,9 +357,9 @@
 .mf-raiz .niveles button.nivel, .mf-raiz .an-cabecera { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: stretch; text-align: left; }
 .mf-raiz .niveles button.nivel { flex: 1 0 auto; min-height: 36px; }
 .mf-raiz .an-bloque { justify-self: center; width: var(--ancho); display: flex; align-items: center; justify-content: center; padding: 2px 6px; border-radius: 8px; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.15; }
-.mf-raiz .an-valores { display: grid; grid-template-columns: 60px 150px; gap: 2px 14px; align-content: center; font-size: 15px; line-height: 1.3; }
+.mf-raiz .an-valores { display: grid; grid-template-columns: 56px 224px; gap: 2px 12px; align-content: center; font-size: 15px; line-height: 1.3; }
 .mf-raiz .an-media { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.mf-raiz .an-rec { text-align: left; color: var(--gris); }
+.mf-raiz .an-rec { text-align: left; color: var(--gris); white-space: nowrap; }
 .mf-raiz .an-cabecera .an-valores { font-size: 12px; }
 .mf-raiz .an-cabecera .an-media { font-weight: 400; color: var(--gris); white-space: nowrap; }
 /* un fondo suave y el texto en el tono del mismo color, en cualquier paleta y en oscuro */
