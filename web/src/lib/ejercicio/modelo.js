@@ -316,16 +316,22 @@ export function tiempoSesion(s) {
     const nado = b.nadoEfectivoSeg ?? total - pausa - descanso
     partes = [{ clase: 'nado', seg: nado }, { clase: 'descanso', seg: descanso }, { clase: 'pausa', seg: pausa }].filter((t) => t.seg > 0)
   }
-  const de = (clase) => partes.filter((t) => t.clase === clase).reduce((t, x) => t + x.seg, 0)
+  const suma1 = (clase) => partes.filter((t) => t.clase === clase).reduce((t, x) => t + x.seg, 0)
+  // Con el tiempo activo del reloj, las cifras salen de él: entre tramos quedan huecos de segundos
+  const delReloj = s.tramos.length > 0 && s.activoSeg != null && s.totalSeg != null
+  const cifra = delReloj
+    ? { nado: s.activoSeg, descanso: suma1('descanso'), pausa: Math.max(0, s.totalSeg - s.activoSeg - suma1('descanso')) }
+    : { nado: suma1('nado'), descanso: suma1('descanso'), pausa: suma1('pausa') }
+  const de = (clase) => cifra[clase]
   return {
     partes: partes.map((t) => ({ clase: t.clase, pct: (t.seg / total) * 100 })),
-    texto: [`Total ${reloj(total)}`, ...['nado', 'descanso', 'pausa'].filter((c) => de(c) > 0).map((c) => `${NOMBRE_TRAMO[c]} ${reloj(de(c))}`)].join(' · '),
+    texto: [`Total ${reloj(delReloj ? s.totalSeg : total)}`, ...['nado', 'descanso', 'pausa'].filter((c) => de(c) > 0).map((c) => `${NOMBRE_TRAMO[c]} ${reloj(de(c))}`)].join(' · '),
   }
 }
 
 function detalle(todas, s) {
   const nat = s.sp === 'nat'
-  const cifras = [{ v: duracion(s.durSeg), l: 'duración' }]
+  const cifras = [{ v: duracion(s.durSeg), l: s.totalSeg > s.durSeg ? 'tiempo activo' : 'duración' }]
   if (s.distM > 0) cifras.push({ v: distanciaSesion(s), l: 'distancia' })
   if (nat) cifras.push({ v: ritmo(s.bit?.ritmoMedioSeg100m), l: 'ritmo medio' }, { v: s.bit?.swolf != null ? String(s.bit.swolf) : SIN, l: 'SWOLF' })
   if (s.fc) cifras.push({ v: `${s.fc} ppm`, l: 'pulso medio' })

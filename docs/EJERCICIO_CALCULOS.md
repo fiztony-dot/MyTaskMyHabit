@@ -11,7 +11,7 @@ Solo análisis: no se ha cambiado código, datos ni SQL. Sin cifras reales de se
 | `duracionSeg` | `salud_db`, nube y API | De inicio a fin, con las paradas |
 | `activoSeg` | `salud_db`, nube y API | De inicio a fin menos pausas (39) y descansos (44) |
 
-La PWA usa `duracionSeg` (`lib/ejercicio/sesiones.js`, `unir`) e ignora `activoSeg`.
+La PWA usaba `duracionSeg` (`lib/ejercicio/sesiones.js`, `unir`). **Corregido el 30 dic 2026:** usa `activoSeg` y, si falta, `duracionSeg`.
 
 Comprobado en una natación en piscina y una carrera (solo esas dos):
 
@@ -21,7 +21,7 @@ Comprobado en una natación en piscina y una carrera (solo esas dos):
 - Sumar solo los tramos de ejercicio queda algo por debajo (hay huecos de segundos sin tramo).
 - El tipo de tramo de ejercicio depende del deporte (carrera, estilo de nado).
 
-**Cambio para enseñar lo mismo que Zepp:** en `unir`, `durSeg: s.activoSeg ?? s.duracionSeg ?? b?.tiempoSeg ?? null`. No depende de la ventana de pegado, ni de Android, Worker o SQL. Afecta a totales, barras, comparativas y marcas, que pasan todos a tiempo activo. La barra «Tiempo de la sesión» sigue enseñando el total y las pausas. La PWA redondea a minutos; para ver minutos y segundos en la sesión, usar `reloj`.
+**Cambio hecho para enseñar lo mismo que Zepp:** en `unir`, `durSeg: s.activoSeg ?? s.duracionSeg ?? b?.tiempoSeg ?? null`. No depende de la ventana de pegado, ni de Android, Worker o SQL. Afecta a totales, barras, comparativas y marcas, que pasan todos a tiempo activo. La barra «Tiempo de la sesión» sigue enseñando el total y las pausas. La PWA redondea a minutos; para ver minutos y segundos en la sesión, usar `reloj`.
 
 ### Pulso medio
 
@@ -76,7 +76,7 @@ Bajar la bitácora al móvil: una descarga paginada al actualizar la app, con `(
 
 **Recomendación: opción 1**, con la ventana de pegado en la PWA. Orden propuesto:
 
-1. Tiempo activo en la PWA (una línea, ya).
+1. Tiempo activo en la PWA (hecho).
 2. Trasladar los cálculos al Worker.
 3. Ventana de pegado y su ruta `POST`.
 4. Aparte, pulso sin paradas en Android, si la prueba confirma que coincide con Zepp.

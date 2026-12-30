@@ -22,7 +22,10 @@ export function unir(hc, bitacora = []) {
     const b = sp === 'nat' ? porDia.get(s.fecha)?.shift() ?? null : null
     return {
       fecha: s.fecha, inicio: s.inicio, sp, deReloj: true,
-      durSeg: s.duracionSeg ?? b?.tiempoSeg ?? null,
+      // El tiempo que enseña Zepp: sin pausas ni descansos. [totalSeg] es de inicio a fin
+      durSeg: s.activoSeg ?? s.duracionSeg ?? b?.tiempoSeg ?? null,
+      activoSeg: s.activoSeg ?? null,
+      totalSeg: s.duracionSeg ?? null,
       distM: s.distanciaM ?? b?.distanciaM ?? null,
       kcal: s.kcalActivas ?? b?.kcal ?? null,
       fc: s.fcMedia ?? b?.pulsoMedio ?? null,

@@ -626,6 +626,7 @@ El estado va en la dirección (`vista`, `periodo`, `deporte`, `desplazamiento`, 
 
 - **Deportes:** Natación, Fuerza, Pádel, Senderismo, Spinning y Entrenamiento libre (`lib/ejercicio/deportes.js`). Manda la etiqueta manual sobre el tipo.
 - **Los valores del reloj no se recalculan** (ritmo, SWOLF, brazadas…). Una natación que solo está en Health Connect muestra el ritmo como «—».
+- **Tiempo:** el activo (`activoSeg`, sin pausas ni descansos) en sesiones, totales, medias, comparativas y marcas; sin él, la duración de inicio a fin. La barra «Tiempo de la sesión» enseña el total de inicio a fin, el activo y las paradas. Ritmo y SWOLF son los anotados del reloj.
 - **Ausentes:** `null` no suma como 0; los campos vacíos de «Técnica» se omiten.
 - **Gráficas:** «más arriba = mejor», salvo cadencia y brazadas por largo (menos es mejor y lo dice la ayuda).
 - **Objetivo semanal:** 4 entrenamientos, constante fija (`OBJETIVO_SEMANAL`).

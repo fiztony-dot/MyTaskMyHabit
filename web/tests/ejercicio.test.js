@@ -249,3 +249,21 @@ test('las respuestas de ejercicio no se guardan en la caché del service worker'
   const url = (ruta) => new URL(ruta, 'https://api.myafiappdomain.com')
   for (const r of ['/api/ejercicio/sesiones', '/api/ejercicio/diario', '/api/ejercicio/natacion?desde=2026-01-01']) assert.equal(seGuarda(url(r)), false, r)
 })
+
+test('con pausas se enseña el tiempo activo en sesiones, totales y comparativas', () => {
+  const t = (tipo, de, a) => ({ tipo, inicio: `${HOY}T08:${de}Z`, fin: `${HOY}T08:${a}Z` })
+  // 20 min de inicio a fin, 3 de pausa; entre tramos, 1 s sin clasificar
+  const conPausas = nado(HOY, { duracionSeg: 1200, activoSeg: 1020, segmentos: [t(62, '00:00', '10:00'), t(39, '10:01', '13:01'), t(62, '13:01', '20:00')] })
+  const sinActivo = hc('2026-12-22', { tipo: 74, duracionSeg: 1800 })
+  const datos = unir([conPausas, sinActivo])
+  assert.deepEqual(datos.sesiones.map((s) => s.durSeg), [1800, 1020])
+  const s = datos.sesiones[1]
+  assert.equal(m.tiempoSesion(s).texto, 'Total 20:00 · nadando 17:00 · pausado en el borde 3:00')
+  const semana = per.periodo('semana', 0, HOY)
+  assert.equal(m.resumen(datos, semana, HOY).heroe.cifras[0].v, '47 min')
+  const vista = m.deporte(datos, 'nat', semana, HOY)
+  assert.deepEqual([vista.cifras[0].v, vista.marcas[0].v], ['47 min', '30 min'])
+  assert.ok(m.comparaConMedia(s, datos.sesiones).includes('Duración: ▼ −7 min'))
+  const dia = m.deporte(datos, 'nat', per.periodo('dia', 0, HOY), HOY)
+  assert.deepEqual([dia.cifras[0].v, dia.cifras[0].l], ['17 min', 'tiempo activo'])
+})
