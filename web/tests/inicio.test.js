@@ -119,26 +119,39 @@ test('viajes: ni países ni ciudades con fecha futura', () => {
   assert.deepEqual(recuento(lugares), { paises: 2, ciudades: 2 })
   assert.deepEqual(recuento(lugares, anio + 5), { paises: 2, ciudades: 2 })
   assert.deepEqual(recuento(lugares, anio - 1), { paises: 1, ciudades: 1 })
-  assert.match(texto('Viajes', carga(lugares)), /^2 países 2 ciudades Próximo: /)
+  assert.equal(texto('Viajes', carga(lugares)), '2 países 2 ciudades Último añadido: Uno')
 })
 
-test('próximo viaje: el futuro más cercano, con el detalle de fecha que haya', async () => {
-  const { proximoOUltimo, cuandoEs } = await vite.ssrLoadModule('/src/lib/viajes/proximo.js')
-  const l = (id, nombre, a, fecha_visita = null) => ({ id, nombre, anio: a, fecha_visita, tipo: 'ciudad' })
-  const lugares = [l(1, 'Pasada', 2025), l(2, 'Lejana', 2029), l(3, 'Cercana', 2027, '2027-05-12'), l(4, 'Mes', 2027, '2027-08-01')]
-  assert.equal(proximoOUltimo(lugares, '2026-06-15').lugar.nombre, 'Cercana')
-  assert.equal(proximoOUltimo(lugares, '2027-06-15').lugar.nombre, 'Mes')
-  assert.equal(proximoOUltimo([l(5, 'EsteMes', 2026, '2026-06-20')], '2026-06-15').proximo, true)
-  assert.equal(cuandoEs(lugares[1]), '2029')
-  assert.equal(cuandoEs(lugares[2]), '12 de mayo de 2027')
-  assert.equal(cuandoEs(lugares[3]), 'agosto de 2027')
+test('futuro: por año, mes o día; hoy y este año sin fecha completa no lo son', async () => {
+  const { esFuturo, avisoFuturo, visitados } = await vite.ssrLoadModule('/src/lib/viajes/recuento.js')
+  const hoy = '2026-12-30'
+  for (const f of [{ anio: 2027 }, { fecha_visita: '2027-01-01', anio: 2027 }, { fecha_visita: '2026-12-31', anio: 2026 }]) {
+    assert.equal(esFuturo(f, hoy), true, JSON.stringify(f))
+    assert.match(avisoFuturo(f, hoy), /solo van lugares visitados/)
+  }
+  for (const f of [{}, { anio: null }, { anio: 2026 }, { fecha_visita: '2026-12-30', anio: 2026 }, { fecha_visita: '2026-12-01', anio: 2026 }])
+    assert.equal(avisoFuturo(f, hoy), null, JSON.stringify(f))
+  assert.deepEqual(visitados([{ anio: anio + 1 }, { anio }]), [{ anio }])
 })
 
-test('sin viajes futuros: el último añadido', async () => {
-  const { proximoOUltimo } = await vite.ssrLoadModule('/src/lib/viajes/proximo.js')
-  const l = (id, nombre, extra = {}) => ({ id, nombre, anio: 2020, tipo: 'ciudad', ...extra })
-  assert.deepEqual(proximoOUltimo([l(2, 'Vieja', { created_at: '2026-01-01' }), l(1, 'Nueva', { created_at: '2026-03-01' })], '2026-06-15'), { proximo: false, lugar: l(1, 'Nueva', { created_at: '2026-03-01' }) })
-  assert.equal(proximoOUltimo([l(1, 'A'), l(10, 'B'), l(9, 'C')], '2026-06-15').lugar.nombre, 'B')
-  assert.equal(proximoOUltimo([], '2026-06-15'), null)
-  assert.match(texto('Viajes', carga([{ ...l(1, 'Nueva'), pais_codigo: 'PT', pais_nombre: 'Portugal' }])), /Último añadido: Nueva$/)
+test('último añadido: solo lugares visitados, el más reciente, y las ciudades antes que los países', async () => {
+  const { ultimoAnadido } = await vite.ssrLoadModule('/src/lib/viajes/ultimo.js')
+  const l = (id, nombre, extra = {}) => ({ id, nombre, tipo: 'ciudad', anio: 2020, ...extra })
+  assert.equal(ultimoAnadido([l(2, 'Vieja', { creado_en: '2026-01-01' }), l(1, 'Nueva', { creado_en: '2026-03-01' }), l(3, 'Futura', { creado_en: '2026-05-01', anio: anio + 1 })]).nombre, 'Nueva')
+  assert.equal(ultimoAnadido([l(1, 'A'), l(10, 'B'), l(9, 'C'), l(11, 'País', { tipo: 'pais' })]).nombre, 'B')
+  assert.equal(ultimoAnadido([l(1, 'País', { tipo: 'pais' })]).nombre, 'País')
+  assert.equal(ultimoAnadido([l(1, 'Futura', { anio: anio + 1 })]), null)
 })
+
+test('mapa de Inicio: Europa entera queda dentro y a la derecha del recuadro del mundo', async () => {
+  const M = await vite.ssrLoadModule('/src/lib/viajes/miniMapa.js')
+  const { europa } = M.proyecciones({ type: 'Sphere' })
+  const { oeste, este, sur, norte } = M.EUROPA
+  // Islandia, al oeste del encuadre, tampoco queda bajo el recuadro
+  assert.ok(europa([-24, 65])[0] > M.RECUADRO.x + M.RECUADRO.ancho)
+  for (let lon = oeste; lon <= este; lon += 5) for (let lat = sur; lat <= norte; lat += 4) {
+    const [x, y] = europa([lon, lat])
+    assert.ok(x > M.RECUADRO.x + M.RECUADRO.ancho && x < M.ANCHO && y > 0 && y < M.ALTO, `${lon},${lat}`)
+  }
+})
+
