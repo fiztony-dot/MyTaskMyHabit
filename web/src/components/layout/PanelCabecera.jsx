@@ -13,6 +13,7 @@ export default function PanelCabecera({
   onSort,
   onExpandirTodas,
   onNuevaTarea,
+  onDictar,
 }) {
   const boton = (icono, etiqueta, onClick, activo) => (
     <button type="button" className={`cm-boton${activo ? ' activo' : ''}`} onClick={onClick} aria-label={etiqueta} title={etiqueta}>
@@ -29,6 +30,7 @@ export default function PanelCabecera({
         {boton(searchOpen ? 'close' : 'search', searchOpen ? 'Cerrar búsqueda' : 'Buscar', onSearch, searchOpen)}
         {boton('swap_vert', 'Ordenar y agrupar', onSort, sortActive)}
         {boton(expandirCtrl?.open ? 'unfold_less' : 'unfold_more', expandirCtrl?.open ? 'Colapsar todas' : 'Expandir todas', onExpandirTodas)}
+        {boton('mic', 'Dictar tarea', onDictar)}
         {boton('add', 'Nueva tarea', onNuevaTarea)}
       </span>
     </CabeceraModulo>

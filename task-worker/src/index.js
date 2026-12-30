@@ -1,6 +1,7 @@
 import { PREFIJO, esDueno, handleMyFood } from './myfood.js'
 import { handleHabitos } from './habitos.js'
 import { handleEjercicio } from './ejercicio.js'
+import { handleVozTarea } from './voz-tarea.js'
 import bcrypt from 'bcryptjs'
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -2032,6 +2033,7 @@ async function dispatch(request, env, ctx) {
   // Tareas
   if (pathname === '/api/tareas' && method === 'GET')  return handleGetTareas(request, env)
   if (pathname === '/api/tareas' && method === 'POST') return handlePostTarea(request, env)
+  if (pathname === '/api/tareas/voz' && method === 'POST') return handleVozTarea(request, env, { json, requireAuth })
   if (p[0]==='api' && p[1]==='tareas' && p[2]) {
     if (p[3]==='completar' && p.length===4 && method==='PATCH')
       return handlePatchCompletar(request, env, p[2])

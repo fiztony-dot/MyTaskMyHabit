@@ -59,9 +59,24 @@ No está en ninguna fase. Un móvil nuevo crea categorías y hábitos de ejemplo
 
 ## 6. Ideas y decisiones abiertas
 
+- Registrar o crear hábitos por voz en la PWA: interesa, sin decidir.
 - Decidir si se quita o no el Ranking del Resumen de Hábitos (se dejó porque dije que me gustaba).
 - Tira de días del hábito en el Resumen (idea aparcada; hoy está la vista «Por día» del mapa de calor en «Por hábito»).
 - Hábitos por voz con MyListener: aparcado desde el 29/11 por complejidad (cantidad, máximo, subtareas).
 - Diferencia de cálculo entre Android (siempre todo el historial) y la PWA (rango elegido): documentada, sin decidir si se cambia.
 - Redondeo: un global que caiga justo en .5 podría redondearse distinto en Android y en la PWA; no visto en la práctica.
 - Alertas con una pausa que empieza a mitad de semana o de mes: los «días que quedan» aún cuentan los posteriores al inicio de la pausa, así que el aviso de último día posible podría no saltar.
+
+## 7. Tareas por voz (Android, `VozTaskParser.kt`)
+
+Vistos al copiar las reglas a la PWA (30 dic 2026). Android no se ha tocado y la PWA hace lo mismo salvo el primero.
+
+- «ya» da prioridad alta también dentro de otra palabra («playa», «proyecto»). En la PWA solo como palabra suelta.
+- «mañana por la mañana» pone **hoy**, no mañana.
+- «a las 9 de la mañana» pone mañana y deja «de la» en el título; «por la mañana» deja «por la».
+- El título sale sin tildes ni eñes («reunión» → «Reunion», «año» → «Ano»).
+- «el viernes» deja «el» en el título.
+- Cualquier «a la…» o «a las…» sale del título aunque no sea una hora: «ir a la playa» → «Ir», «llamar a las niñas» → «Llamar».
+- Una hora sin día se guarda sin fecha.
+
+Si se corrige alguno, cambiarlo a la vez en `task-worker/src/voz-tarea.js` y en sus pruebas.

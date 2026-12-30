@@ -14,6 +14,7 @@ import BuscadorTareas from '../components/tareas/BuscadorTareas'
 import SeccionVencimiento from '../components/tareas/SeccionVencimiento'
 import TareaItem from '../components/tareas/TareaItem'
 import TareaForm from '../components/tareas/TareaForm'
+import DictarTarea from '../components/tareas/DictarTarea'
 import Spinner from '../components/Spinner'
 import '../styles/tareas.css'
 import '../styles/layout.css'
@@ -65,6 +66,8 @@ export default function Tareas() {
   const [searchOpen,     setSearchOpen]     = useState(false)
   const [textoBusqueda,  setTextoBusqueda]  = useState('')
   const [formTarea,      setFormTarea]      = useState(null)
+  const [dictando,       setDictando]       = useState(false)
+  const [dictado,        setDictado]        = useState(undefined)
   const [expandirCtrl,   setExpandirCtrl]   = useState(null)
   const [fadingIds,      setFadingIds]      = useState(new Set())
   const [ordenMenuOpen,  setOrdenMenuOpen]  = useState(false)
@@ -219,6 +222,7 @@ export default function Tareas() {
           onSort={() => setOrdenMenuOpen((v) => !v)}
           onExpandirTodas={handleExpandirTodas}
           onNuevaTarea={() => setFormTarea(false)}
+          onDictar={() => setDictando(true)}
         />
         {ordenMenuOpen && (
           <>
@@ -366,14 +370,22 @@ export default function Tareas() {
         <span className="material-icons">add</span>
       </button>
 
+      {dictando && (
+        <DictarTarea
+          onCerrar={() => setDictando(false)}
+          onListo={(campos) => { setDictando(false); setDictado(campos); setFormTarea(false) }}
+        />
+      )}
+
       {/* ── Modal crear/editar ── */}
       {formTarea !== null && (
         <TareaForm
           tarea={formTarea || null}
+          inicial={dictado}
           categorias={categorias}
           onGuardar={handleGuardar}
           onEliminar={eliminar}
-          onCerrar={() => setFormTarea(null)}
+          onCerrar={() => { setFormTarea(null); setDictado(undefined) }}
         />
       )}
     </AppLayout>

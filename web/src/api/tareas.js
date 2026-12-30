@@ -10,6 +10,12 @@ export async function crearTarea(body) {
   return data.data
 }
 
+/** Los campos de una frase dictada, para rellenar el formulario. No guarda nada. */
+export async function interpretarVoz(texto) {
+  const { data } = await client.post('/api/tareas/voz', { texto })
+  return data.data
+}
+
 export async function editarTarea(id, body) {
   const { data } = await client.put(`/api/tareas/${id}`, body)
   return data.data

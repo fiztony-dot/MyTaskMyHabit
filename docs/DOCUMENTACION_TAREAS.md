@@ -95,6 +95,16 @@ Describir el funcionamiento actual del módulo de tareas (sin IA remota), sus co
 - Completar tarea y verificar cancelación de notificación.
 - Reiniciar app/dispositivo y comprobar reprogramación de pendientes.
 
+## Dictar una tarea en la PWA (30 dic 2026)
+
+Botón de micrófono en la cabecera de MyTasks. Muestra «Escuchando…» y el texto reconocido; se cancela con «Cancelar», la ✕ o Escape. Al terminar de hablar (o con «Listo») abre «Nueva tarea» ya relleno. No se guarda nada hasta pulsar «Crear tarea»; la categoría se elige ahí.
+
+- **Reconocimiento:** el del navegador (Web Speech API, `es-ES`). La app no graba ni guarda audio. Chrome manda el audio a los servidores de Google, Edge a los de Microsoft y Safari usa el dictado de Apple. Firefox no lo admite; otros navegadores basados en Chromium pueden fallar.
+- **Interpretación:** `POST /api/tareas/voz` `{ "texto": "…" }` (máximo 300 caracteres) → `{ data: { titulo, fecha_limite, hora_limite, prioridad } }`. En `task-worker/src/voz-tarea.js`, traducción de `VozTaskParser.kt` con la hora de Europe/Madrid. No guarda nada y el texto no va a los logs.
+- **Diferencias con Android:** «ya» solo como palabra suelta. El formulario no admite hora sin día: avisa para elegir la fecha. No se marca «pendiente de clasificar» ni se rellena la descripción.
+- **Rarezas heredadas:** `HABITOS_BACKLOG.md`, sección 7.
+- **Despliegue:** primero el Worker; hasta entonces la ventana lo dice. Sin SQL.
+
 ## Última actualización
-2026-05-01
+2026-12-30
 

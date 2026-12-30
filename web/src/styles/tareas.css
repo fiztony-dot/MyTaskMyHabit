@@ -313,6 +313,15 @@
 .t-fab:hover { background: var(--color-acento-hover); box-shadow: 0 6px 18px color-mix(in srgb, var(--color-sombra-acento) 55%, transparent); }
 .t-fab .material-icons { font-size: 26px; }
 
+/* ── Dictado de tareas (prefijo dt-) ── */
+.dt-micro { font-size: 40px; color: var(--color-acento); display: block; text-align: center; }
+.dt-micro.escuchando { animation: dt-pulso 1.2s ease-in-out infinite; }
+@keyframes dt-pulso { 50% { transform: scale(1.18); opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .dt-micro.escuchando { animation: none; } }
+.dt-estado { text-align: center; margin: .5rem 0; font-weight: 600; }
+.dt-texto { text-align: center; min-height: 2.5rem; margin: 0 0 .75rem; overflow-wrap: anywhere; }
+.m-aviso { font-size: .8125rem; margin: 0 0 .75rem; color: var(--texto-tenue); }
+
 /* ── Modal Tarea (prefijo m-) — usado por TareaForm ── */
 .m-overlay {
   position: fixed;

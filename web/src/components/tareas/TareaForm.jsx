@@ -54,17 +54,17 @@ function formToBody(form) {
   }
 }
 
-export default function TareaForm({ tarea, categorias, onGuardar, onEliminar, onCerrar }) {
+export default function TareaForm({ tarea, inicial, categorias, onGuardar, onEliminar, onCerrar }) {
   const esEdicion = Boolean(tarea)
-  const [form, setForm] = useState(esEdicion ? tareaToForm(tarea) : FORM_VACIO)
+  const [form, setForm] = useState(esEdicion ? tareaToForm(tarea) : { ...FORM_VACIO, ...inicial })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const adjuntosRef = useRef(null)
 
   useEffect(() => {
-    setForm(tarea ? tareaToForm(tarea) : FORM_VACIO)
+    setForm(tarea ? tareaToForm(tarea) : { ...FORM_VACIO, ...inicial })
     setError('')
-  }, [tarea])
+  }, [tarea, inicial])
 
   function set(field) {
     return (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }))
@@ -207,6 +207,10 @@ export default function TareaForm({ tarea, categorias, onGuardar, onEliminar, on
               />
             </div>
           </div>
+
+          {form.hora_limite && !form.fecha_limite && (
+            <p className="m-aviso">Hay una hora ({form.hora_limite}) sin día: elige la fecha o la hora no se guardará.</p>
+          )}
 
           <div className="m-field">
             <label className="m-label" htmlFor="tf-rep">Repetición</label>
