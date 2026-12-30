@@ -1085,7 +1085,8 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
   El Diario solo ofrece Semana y Mes.
 - Alimentos: botones por nutriente, alimentos sin el dato y cuándo se tomó cada uno. Resumen, «Lo que más aporta», igual.
 - Análisis (app 1.27): en una pantalla, pirámide AESAN a la izquierda y seis filas a la derecha; el detalle se abre
-  encima (`Escape` o «Cerrar»). Sale de `balance` en `calc.js` (copiado de MyFood);
+  encima (`Escape` o «Cerrar»). Cada nivel de la pirámide va de un color (verde, ámbar o rojo, en cualquier paleta) con
+  la cifra del periodo y lo recomendado. Sale de `balance` en `calc.js` (copiado de MyFood);
   «En qué te desvías» del Resumen usa las mismas cuentas. El límite de azúcares añadidos sale del objetivo de calorías.
   Los añadidos los decide la app (app 1.26) con los ingredientes y llegan en el envío como clase y parte; cada fila
   dice «X de Y» y «Dentro», «Te pasas N g», «Faltan N g», «Cumplido» o «Faltan datos».

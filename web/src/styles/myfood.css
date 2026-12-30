@@ -353,13 +353,19 @@
 /* análisis: pirámide y tarjetas */
 .mf-raiz .bloque { margin: 6px 0 0; }
 .mf-raiz .niveles { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; }
-.mf-raiz .niveles button.nivel { display: grid; grid-template-columns: minmax(96px, 52%) 1fr; gap: 12px; align-items: stretch; flex: 1; min-height: 36px; text-align: left; }
+.mf-raiz .niveles button.nivel { display: grid; grid-template-columns: minmax(72px, 36%) 1fr; gap: 12px; align-items: stretch; flex: 1; min-height: 36px; text-align: left; }
 .mf-raiz .nivel .forma { position: relative; }
 .mf-raiz .nivel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mf-raiz .nivel .texto { display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 0 8px; min-width: 0; line-height: 1.25; }
-.mf-raiz .nivel polygon.bien, .mf-raiz .nivel polygon.lleno { fill: var(--verde); }
-.mf-raiz .nivel polygon.poco { fill: color-mix(in srgb, var(--verde) 24%, var(--tarjeta)); }
-.mf-raiz .nivel polygon.encima { fill: var(--ambar); }
+/* verde, ámbar y rojo en cualquier paleta: el ámbar y el rojo fijan el tono a partir de sus variables */
+.mf-raiz .niveles { --n-ambar: oklch(from var(--rd-ambar) 0.78 0.15 75); --n-rojo: oklch(from var(--rd-baja) 0.57 0.2 28); }
+.mf-raiz .nivel polygon.bien { fill: var(--verde); }
+.mf-raiz .nivel polygon.poco { fill: var(--n-ambar); }
+.mf-raiz .nivel polygon.encima { fill: var(--n-rojo); }
+.mf-raiz .nivel .an-pildora.bien { color: var(--verde); background: var(--dentro-suave); }
+.mf-raiz .nivel .an-pildora.poco { color: color-mix(in srgb, var(--n-ambar) 55%, var(--rd-tinta)); background: color-mix(in srgb, var(--n-ambar) 22%, var(--rd-superficie)); }
+.mf-raiz .nivel .an-pildora.encima { color: color-mix(in srgb, var(--n-rojo) 75%, var(--rd-tinta)); background: color-mix(in srgb, var(--n-rojo) 16%, var(--rd-superficie)); }
+.mf-raiz .nivel .an-cifra { flex-basis: 100%; font-size: var(--rd-texto-s, 13px); color: var(--gris); }
 .mf-raiz .nivel polygon.sin { fill: var(--pista); }
 
 /* Análisis en una pantalla: la pirámide a la izquierda y las filas a la derecha */

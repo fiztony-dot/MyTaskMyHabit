@@ -26,7 +26,7 @@ function envio(dias) {
     ejercicio: Array.from({ length: dias }, (_, d) => [antes(d), 300 + (d % 3) * 100, 0]).filter((_, d) => d % 2),
     pesos: dias > 1 ? [[antes(20), 80], [antes(1), 79]] : [[antes(0), 80]],
     objetivos: [1, 2, 3, 4, 5, 6, 7].map((dia) => ({ desde: '2000-01-01', dia, kcal: 2000, proteinas: 150, hidratos: 200, grasas: 67, fibra: 30, saturadas: null, sal: 5 })),
-    alimentos: ALIMENTOS.map((n) => [n, n.toLowerCase(), false, 2]),
+    alimentos: ALIMENTOS.map((n, i) => [n, n.toLowerCase(), false, 2, ['CAR', 'PES', 'SEC', 'CER', 'HOR', 'LAC'][i], 1]),
     apuntes: Array.from({ length: dias }, (_, d) => ALIMENTOS.map((_, a) =>
       [antes(d), 0, a, 100, ...[420 - a * 50 + (d % 5) * 20, 20, 6, 22, 5, 3, 21, 1]])).flat(),
   }
@@ -196,6 +196,14 @@ test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !
         const donde = `Análisis ${alto}, ${dias} días, ${periodo}`
         assert.ok(m.sobra <= 0 && m.ancho <= 0 && m.pie <= 0, `${donde}: ${JSON.stringify(m)}`)
         assert.deepEqual([m.niveles, m.filas], [9, 6], donde)
+        // cada nivel dice su cifra entera, sin montarse con el de al lado
+        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel .texto')].filter((t) => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1 || !t.querySelector('.an-cifra').textContent).length`), 0, donde)
+        if (process.env.CAPTURAS && dias === 400 && periodo === 'semana') {
+          await pulsar('[data-mover="-1"]')
+          const { data } = await cdp('Page.captureScreenshot', { format: 'png' })
+          writeFileSync(join(process.env.CAPTURAS, `analisis-${ancho}x${alto}.png`), Buffer.from(data, 'base64'))
+          await pulsar('[data-mover="1"]')
+        }
       }
       const fila = await js(`document.querySelector('[data-detalle="saturadas"] .an-cifra').textContent`)
       await pulsar('[data-detalle="saturadas"]')

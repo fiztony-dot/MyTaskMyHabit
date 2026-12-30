@@ -320,16 +320,12 @@ function alimentosPantalla(r) {
 // ---- Análisis -----------------------------------------------------------------------------
 const ALTO = 100;
 
-/** La porción [i] de la pirámide: conserva siempre su forma y se llena de izquierda a derecha. */
-function porcion(i, total, estado, fraccion) {
+/** La porción [i] de la pirámide, entera y de un solo color según su estado. */
+function porcion(i, total, estado) {
   const ancho = (k) => 6 + (94 * k) / total;
   const [a, b] = [ancho(i), ancho(i + 1)];
   const puntos = `${50 - a / 2},0 ${50 + a / 2},0 ${50 + b / 2},${ALTO} ${50 - b / 2},${ALTO}`;
-  const corte = 50 - b / 2 + Math.max(0, Math.min(1, fraccion)) * b;
-  const x = (izq, w) => Math.max(izq, Math.min(corte, izq + w));
-  const lleno = estado === 'poco' && fraccion > 0
-    ? `<polygon class="lleno" points="${50 - a / 2},0 ${x(50 - a / 2, a)},0 ${x(50 - b / 2, b)},${ALTO} ${50 - b / 2},${ALTO}"/>` : '';
-  return `<span class="forma"><svg viewBox="0 0 100 ${ALTO}" preserveAspectRatio="none" aria-hidden="true"><polygon class="${estado}" points="${puntos}"/>${lleno}</svg></span>`;
+  return `<span class="forma"><svg viewBox="0 0 100 ${ALTO}" preserveAspectRatio="none" aria-hidden="true"><polygon class="${estado}" points="${puntos}"/></svg></span>`;
 }
 
 const lista = (l) => `<ul class="aportan">${l.map((x) => `<li><span>${esc(x.nombre)}</span><b>${x.texto}</b></li>`).join('')}</ul>`;
@@ -400,7 +396,7 @@ function analisisPantalla(r) {
   const completos = datos.editable && b.completos < C.COMPLETOS_BASTA
     ? `<p class="an-completos"><span title="De cada alimento se miran ocho datos; el porcentaje pesa cada uno por sus calorías.">Datos completos ${b.completos}&nbsp;%</span> · <button class="mf-enlace" data-completar="si">Completar ›</button></p>` : '';
   const niveles = b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}">
-    ${porcion(i, b.niveles.length, n.estado, n.fraccion)}<span class="texto"><b>${n.nombre}</b><span class="an-pildora ${colorEstado(n.estado)}">${n.etiqueta}</span></span></button>`).join('');
+    ${porcion(i, b.niveles.length, n.estado)}<span class="texto"><b>${n.nombre}</b><span class="an-pildora ${n.estado}">${n.etiqueta}</span><span class="an-cifra">${n.detalle.cifra}</span></span></button>`).join('');
   const filas = b.apartados.map((a) => `<button class="an-fila" data-detalle="${a.id}"><b>${a.nombre}</b><span class="an-pildora ${colorEstado(a.estado)}">${a.etiqueta}</span><span class="an-cifra">${a.cifra}</span></button>`).join('');
   return `${completos}<div class="an-dos">
     <section class="tarjeta an-piramide"><div class="fila entre"><h2>Tu pirámide</h2><span class="nota">${b.subtitulo}</span></div><div class="niveles">${niveles}</div></section>

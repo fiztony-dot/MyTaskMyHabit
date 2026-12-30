@@ -579,41 +579,42 @@ function nivel(def, r, dias, cuenta, sinGrupo) {
   const suyos = r.apuntes.filter((a) => def.grupos.includes(a.alimento.grupo));
   const medidos = def.mide ?? def.grupos;
   const total = (grupos, l = suyos) => suma(l.filter((a) => grupos.includes(a.alimento.grupo)), racionesDe);
-  const diario = def.id === 'FV' || def.id === 'CER' || def.id === 'LAC';
+  // todo es el total de los días anotados, también en los grupos que la AESAN da por día
   const hay = total(medidos);
-  const n = medias(diario ? hay / d : hay);
-  const alDia = diario ? ' al día' : '';
+  const n = medias(hay);
   let partes = null;
   let minimo = false;
   let estado, fraccion, cifra;
   let marca; // lo que marca la línea de cada día en «Ver por días»
-  const de = (meta) => `${numero(n)} de ${raciones(meta)}${alDia}`;
+  const de = (meta) => `${numero(n)} de ${raciones(meta)}`;
   if (def.id === 'DUL') {
-    [estado, fraccion, cifra, marca] = [hay > 0 ? 'encima' : 'bien', hay > 0 ? 1 : 0, hay > 0 ? raciones(decima(hay)) : 'Ninguna ración', 0];
+    const t = decima(hay);
+    [estado, fraccion, cifra, marca] = [t > 0 ? 'encima' : 'bien', t > 0 ? 1 : 0, `${raciones(t)} · cuanto menos, mejor`, 0];
   } else if (def.id === 'FV') {
-    const hor = medias(total(['HOR']) / d);
-    const fru = medias(total(['FRU']) / d);
-    const sinV = Math.max(0, 3 - hor);
-    const sinF = Math.max(0, 2 - fru);
-    [estado, fraccion, cifra, minimo, marca] = [sinV + sinF === 0 ? 'bien' : 'poco', (Math.min(hor, 3) + Math.min(fru, 2)) / 5, `${numero(hor + fru)} de 5 raciones al día`, true, 5];
-    partes = [`Verdura: ${raciones(hor)} al día, al menos 3${sinV ? `: ${faltanN(sinV)}` : ''}`, `Fruta: ${raciones(fru)} al día, de 2 a 3${sinF ? `: ${faltanN(sinF)}` : ''}`];
+    const hor = medias(total(['HOR']));
+    const fru = medias(total(['FRU']));
+    const sinV = Math.max(0, 3 * d - hor);
+    const sinF = Math.max(0, 2 * d - fru);
+    [estado, fraccion, minimo, marca] = [sinV + sinF === 0 ? 'bien' : 'poco', (Math.min(hor, 3 * d) + Math.min(fru, 2 * d)) / (5 * d), true, 5];
+    cifra = `Verdura ${numero(hor)} de ${3 * d} · fruta ${numero(fru)} de ${2 * d} a ${3 * d}`;
+    partes = [`Verdura: ${raciones(hor)}, al menos ${3 * d}${sinV ? `: ${faltanN(sinV)}` : ''}`, `Fruta: ${raciones(fru)}, de ${2 * d} a ${3 * d}${sinF ? `: ${faltanN(sinF)}` : ''}`];
   } else if (def.dia) {
-    const [min, max] = def.dia;
-    [estado, fraccion, cifra] = [n < min ? 'poco' : n > max ? 'encima' : 'bien', Math.min(1, n / min), `${numero(n)} de ${min} a ${max} raciones al día`];
-    [minimo, marca] = [n <= max, n > max ? max : min];
+    const [min, max] = [def.dia[0] * d, def.dia[1] * d];
+    [estado, fraccion, cifra] = [n < min ? 'poco' : n > max ? 'encima' : 'bien', Math.min(1, n / min), `${numero(n)} de ${min} a ${max} raciones`];
+    [minimo, marca] = [n <= max, def.dia[n > max ? 1 : 0]];
   } else if (def.min) {
     const meta = medias((def.min * d) / 7);
-    [estado, fraccion, cifra, minimo, marca] = [n < meta ? 'poco' : 'bien', meta > 0 ? Math.min(1, n / meta) : 1, de(meta), true, def.min / 7];
+    [estado, fraccion, minimo, marca] = [n < meta ? 'poco' : 'bien', meta > 0 ? Math.min(1, n / meta) : 1, true, def.min / 7];
+    // el nivel de «Aceite y frutos secos» solo cuenta los frutos secos, y lo dice
+    cifra = def.mide ? `Frutos secos ${de(meta)}` : de(meta);
   } else {
-    const meta = def.maxDia ?? medias((def.max * d) / 7);
-    [estado, fraccion, cifra, marca] = [n > meta ? 'encima' : 'bien', meta > 0 ? Math.min(1, n / meta) : 0, de(meta), def.maxDia ?? def.max / 7];
+    const meta = def.maxDia ? def.maxDia * d : medias((def.max * d) / 7);
+    [estado, fraccion, cifra, marca] = [n > meta ? 'encima' : 'bien', meta > 0 ? Math.min(1, n / meta) : 0, `${raciones(n)} · máximo ${numero(meta)}`, def.maxDia ?? def.max / 7];
   }
   const e = dias === 0 ? 'sin' : estado;
   const etiqueta = ETIQUETA_NIVEL[e];
-  // en los niveles diarios cada alimento se dice al día, como la cifra
   const por = porAlimento(suyos, racionesDe);
-  if (diario) for (const x of por) x.v /= d;
-  const lista = cincoYResto(por, suma(por, (x) => x.v), decima, (nombre, v) => ({ nombre, texto: `${decima(v) === 0 ? 'menos de 0,1 raciones' : raciones(decima(v))}${alDia}` }));
+  const lista = cincoYResto(por, suma(por, (x) => x.v), decima, (nombre, v) => ({ nombre, texto: decima(v) === 0 ? 'menos de 0,1 raciones' : raciones(decima(v)) }));
   const detalle = {
     titulo: '', cifra: dias === 0 ? 'Sin datos' : cifra, fraccion: dias === 0 ? null : fraccion, estado: e, etiqueta,
     linea: [cuenta, etiqueta].filter(Boolean).join(' · ') + sinDatoCorto(sinGrupo, 'sin clasificar'),
@@ -621,7 +622,7 @@ function nivel(def, r, dias, cuenta, sinGrupo) {
     porDia: [...r.porDia.keys()].sort().map((dia) => ({ fecha: dia, valor: total(medidos, r.porDia.get(dia).filter((a) => def.grupos.includes(a.alimento.grupo))), limite: marca })),
     minimo, unidad: 'rac', avisos: [],
   };
-  return { id: def.id, nombre: def.nombre, estado: e, etiqueta, fraccion: dias === 0 ? 0 : fraccion, nota: def.nota, detalle, partes };
+  return { id: def.id, nombre: def.nombre, estado: e, etiqueta, nota: def.nota, detalle, partes };
 }
 
 function ultraprocesados(r, cuenta) {
