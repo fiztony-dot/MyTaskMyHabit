@@ -318,15 +318,6 @@ function alimentosPantalla(r) {
 }
 
 // ---- Análisis -----------------------------------------------------------------------------
-const ALTO = 100;
-
-/** La porción [i] de la pirámide, entera y de un solo color según su estado. */
-function porcion(i, total, estado) {
-  const ancho = (k) => 6 + (94 * k) / total;
-  const [a, b] = [ancho(i), ancho(i + 1)];
-  const puntos = `${50 - a / 2},0 ${50 + a / 2},0 ${50 + b / 2},${ALTO} ${50 - b / 2},${ALTO}`;
-  return `<span class="forma"><svg viewBox="0 0 100 ${ALTO}" preserveAspectRatio="none" aria-hidden="true"><polygon class="${estado}" points="${puntos}"/></svg></span>`;
-}
 
 const lista = (l) => `<ul class="aportan">${l.map((x) => `<li><span>${esc(x.nombre)}</span><b>${x.texto}</b></li>`).join('')}</ul>`;
 const desplegable = (titulo, cuerpoHtml) => `<details><summary>${titulo}</summary>${cuerpoHtml}</details>`;
@@ -396,14 +387,16 @@ function analisisPantalla(r) {
   if (!b.dias) return tarjeta('', nota(b.vacio));
   const completos = datos.editable && b.completos < C.COMPLETOS_BASTA
     ? `<p class="an-completos"><span title="De cada alimento se miran ocho datos; el porcentaje pesa cada uno por sus calorías.">Datos completos ${b.completos}&nbsp;%</span> · <button class="mf-enlace" data-completar="si">Completar ›</button></p>` : '';
-  // una línea por nivel; el estado lo dice el color y, escrito, el detalle y la etiqueta accesible
-  const linea = (f) => `<span class="an-linea"><b>${f.nombre}</b><span class="an-media">${f.media}</span><span class="an-rec">${f.recomendado}</span></span>`;
-  const niveles = `<div class="an-cabecera" aria-hidden="true"><span></span><span class="an-linea"><span>Nivel</span><span>Tu media</span><span>Recomendado</span></span></div>`
-    + b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}" aria-label="${esc(`${n.nombre}${n.etiqueta ? `, ${n.etiqueta}` : ''}. ${n.detalle.cifra}`)}">
-    ${porcion(i, b.niveles.length, n.estado)}<span class="texto">${n.filas.map(linea).join('')}</span></button>`).join('');
+  // un bloque por nivel, cada vez más ancho; el estado lo dice el color y, escrito, el detalle y la etiqueta accesible
+  const valores = (filas) => `<span class="an-valores">${filas.map((f) => `<span class="an-media">${f.media}</span><span class="an-rec">${f.recomendado}</span>`).join('')}</span>`;
+  const niveles = `<div class="an-cabecera" aria-hidden="true"><span></span>${valores([{ media: 'Tu media', recomendado: 'Recomendado' }])}</div>`
+    + b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}" style="--ancho: ${50 + (50 * i) / (b.niveles.length - 1)}%" aria-label="${esc(`${n.nombre}${n.etiqueta ? `, ${n.etiqueta}` : ''}. ${n.detalle.cifra}`)}">
+    <span class="an-bloque">${n.nombre}</span>${valores(n.filas)}</button>`).join('');
+  const leyenda = [['bien', 'En lo recomendado'], ['poco', 'Por debajo o mejorable'], ['encima', 'Por encima'], ['sin', 'Faltan datos']]
+    .map(([e, t]) => `<span class="${e}"><i></i>${t}</span>`).join('');
   const filas = b.apartados.map((a) => `<button class="an-fila" data-detalle="${a.id}"><b>${a.nombre}</b><span class="an-pildora ${colorEstado(a.estado)}">${a.etiqueta}</span><span class="an-cifra">${a.cifra}</span></button>`).join('');
   return `${completos}<div class="an-dos">
-    <section class="tarjeta an-piramide"><div class="fila entre"><h2>Tu pirámide</h2><span class="nota">${b.subtitulo}</span></div><div class="niveles">${niveles}</div></section>
+    <section class="tarjeta an-piramide"><div class="fila entre"><h2>Tu pirámide</h2><span class="nota">${b.subtitulo}</span></div><div class="niveles">${niveles}</div><p class="an-leyenda">${leyenda}</p></section>
     <section class="tarjeta an-filas">${filas}</section></div>
     <p class="nota an-pie">${[REFERENCIAS, ...b.avisos].join(' ')}</p>${detalle(r, b)}`;
 }

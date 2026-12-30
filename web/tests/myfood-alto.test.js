@@ -202,16 +202,16 @@ test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !
         const donde = `Análisis ${alto}, ${dias} días, ${periodo}`
         assert.ok(m.sobra <= 0 && m.ancho <= 0 && m.pie <= 0, `${donde}: ${JSON.stringify(m)}`)
         assert.deepEqual([m.niveles, m.filas], [9, 6], donde)
-        // cada nivel dice su cifra entera, sin montarse con el de al lado
-        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel .texto')].filter((t) => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1 || !t.querySelector('.an-media').textContent).length`), 0, donde)
-        // ni el texto de un nivel se sale de su franja
+        // cada bloque lleva su nombre entero y, a su altura, sus cifras, sin salirse ni montarse
+        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .an-bloque, .an-piramide .an-media, .an-piramide .an-rec')].filter((e) => !e.textContent || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).length`), 0, donde)
         assert.equal(await js(`[...document.querySelectorAll('.an-piramide .nivel')].filter((n) => { const c = n.getBoundingClientRect()
-          return [...n.querySelectorAll('.an-linea > *')].some((e) => { const r = e.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 }) }).length`), 0, donde)
-        // ni una columna sobre otra
-        assert.equal(await js(`[...document.querySelectorAll('.an-piramide .an-linea > *')].filter((e) => e.scrollWidth > e.clientWidth + 1).length`), 0, donde)
+          return [...n.querySelectorAll('.an-bloque, .an-valores > *')].some((e) => { const r = e.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 }) }).length`), 0, donde)
+        // escalonada: de la mitad del ancho de la base a la base
+        const anchos = await js(`[...document.querySelectorAll('.an-piramide .an-bloque')].map((e) => e.getBoundingClientRect().width)`)
+        assert.ok(anchos.every((a, i) => i === 0 || a > anchos[i - 1]) && Math.abs(anchos[0] / anchos[8] - 0.5) < 0.02, `${donde} ${anchos}`)
         // el estado no se escribe en la pirámide, pero sí se dice
         assert.equal(await js(`document.querySelectorAll('.an-piramide .an-pildora').length`), 0, donde)
-        assert.match(await js(`document.querySelector('.an-piramide .nivel').getAttribute('aria-label')`), /, (Bien|Poco|Por encima)\./)
+        assert.match(await js(`document.querySelector('.an-piramide .nivel').getAttribute('aria-label')`), /, (Bien|Poco|Por encima|Mejor menos|Faltan datos)\./)
         if (process.env.CAPTURAS && dias === 400 && periodo === 'semana') {
           await pulsar('[data-mover="-1"]')
           const { data } = await cdp('Page.captureScreenshot', { format: 'png' })

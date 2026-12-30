@@ -353,26 +353,29 @@
 /* análisis: pirámide y tarjetas */
 .mf-raiz .bloque { margin: 6px 0 0; }
 .mf-raiz .niveles { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; }
-.mf-raiz .niveles button.nivel { display: grid; grid-template-columns: minmax(56px, 20%) 1fr; gap: 12px; align-items: stretch; flex: 1; min-height: 36px; text-align: left; }
-.mf-raiz .nivel .forma { position: relative; }
-.mf-raiz .nivel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mf-raiz .nivel .texto { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 3px 0; }
-/* verde, ámbar y rojo en cualquier paleta: el ámbar y el rojo fijan el tono a partir de sus variables */
-.mf-raiz .niveles { --n-ambar: oklch(from var(--rd-ambar) 0.78 0.15 75); --n-rojo: oklch(from var(--rd-baja) 0.57 0.2 28); }
-.mf-raiz .nivel polygon.bien { fill: var(--verde); }
-.mf-raiz .nivel polygon.poco { fill: var(--n-ambar); }
-.mf-raiz .nivel polygon.encima { fill: var(--n-rojo); }
-/* una línea por nivel en tres columnas: qué es, mi media y lo recomendado */
-.mf-raiz .an-linea { display: grid; grid-template-columns: minmax(0, 37fr) minmax(0, 32fr) minmax(0, 31fr); gap: 0 10px; width: 100%; font-size: 15px; line-height: 1.35; }
-.mf-raiz .an-linea b { font-weight: 700; }
-.mf-raiz .an-rec { color: var(--gris); }
-.mf-raiz .an-cabecera { display: grid; grid-template-columns: minmax(56px, 20%) 1fr; gap: 12px; }
-.mf-raiz .an-cabecera .an-linea { font-size: 12px; color: var(--gris); }
-.mf-raiz .nivel polygon.sin { fill: var(--pista); }
+/* la pirámide: a la izquierda los bloques, cada vez más anchos, y a su altura la media y lo recomendado */
+.mf-raiz .niveles button.nivel, .mf-raiz .an-cabecera { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: stretch; text-align: left; }
+.mf-raiz .niveles button.nivel { flex: 1 0 auto; min-height: 36px; }
+.mf-raiz .an-bloque { justify-self: center; width: var(--ancho); display: flex; align-items: center; justify-content: center; padding: 2px 6px; border-radius: 8px; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.15; }
+.mf-raiz .an-valores { display: grid; grid-template-columns: 60px 150px; gap: 2px 14px; align-content: center; font-size: 15px; line-height: 1.3; }
+.mf-raiz .an-media { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mf-raiz .an-rec { text-align: left; color: var(--gris); }
+.mf-raiz .an-cabecera .an-valores { font-size: 12px; }
+.mf-raiz .an-cabecera .an-media { font-weight: 400; color: var(--gris); white-space: nowrap; }
+/* un fondo suave y el texto en el tono del mismo color, en cualquier paleta y en oscuro */
+.mf-raiz .niveles, .mf-raiz .an-leyenda { --n-ambar: oklch(from var(--rd-ambar) 0.78 0.15 75); --n-rojo: oklch(from var(--rd-baja) 0.57 0.2 28); }
+.mf-raiz .an-piramide .bien { --tono: var(--verde); }
+.mf-raiz .an-piramide .poco { --tono: var(--n-ambar); }
+.mf-raiz .an-piramide .encima { --tono: var(--n-rojo); }
+.mf-raiz .an-piramide .sin { --tono: var(--gris); }
+.mf-raiz .nivel .an-bloque { background: color-mix(in srgb, var(--tono) 24%, var(--rd-superficie)); color: color-mix(in srgb, var(--tono) 45%, var(--rd-tinta)); }
+.mf-raiz .an-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; font-size: 12px; color: var(--gris); }
+.mf-raiz .an-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.mf-raiz .an-leyenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--tono); }
 
 /* Análisis en una pantalla: la pirámide a la izquierda y las filas a la derecha */
 .mf-raiz .an-completos { margin: 0; }
-.mf-raiz .an-dos { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 12px; }
+.mf-raiz .an-dos { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 9fr); gap: 12px; }
 .mf-raiz .an-filas { gap: 0; padding-top: 4px; padding-bottom: 4px; }
 .mf-raiz .an-filas button.an-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; align-items: center; gap: 2px 10px; flex: 1; min-height: 56px; text-align: left; border-top: 1px solid var(--borde); }
 .mf-raiz .an-filas button.an-fila:first-child { border-top: 0; }
@@ -413,7 +416,6 @@
 /* la pirámide escribe en dos líneas fruta y verdura, y frutos secos y aceite */
 .mf-raiz .mf-detalle .destacado { white-space: pre-line; }
 /* el nivel de dos líneas crece lo que pida su texto en vez de montarse con el siguiente */
-.mf-raiz .niveles button.nivel { flex: 1 0 auto; }
 .mf-raiz .medida { height: 8px; border-radius: 4px; background: var(--pista); overflow: hidden; margin: 6px 0; }
 .mf-raiz .medida span { display: block; height: 100%; background: var(--verde); }
 .mf-raiz .medida.encima span { background: var(--ambar); }
