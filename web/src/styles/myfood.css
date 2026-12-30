@@ -352,31 +352,61 @@
 
 /* análisis: pirámide y tarjetas */
 .mf-raiz .bloque { margin: 6px 0 0; }
-.mf-raiz .niveles { display: grid; gap: 4px; margin: 8px 0; }
-.mf-raiz .niveles button.nivel { display: grid; grid-template-columns: minmax(96px, 42%) 1fr; gap: 12px; align-items: stretch; min-height: 58px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mf-raiz .niveles { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; }
+.mf-raiz .niveles button.nivel { display: grid; grid-template-columns: minmax(96px, 52%) 1fr; gap: 12px; align-items: stretch; flex: 1; min-height: 36px; text-align: left; }
 .mf-raiz .nivel .forma { position: relative; }
 .mf-raiz .nivel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mf-raiz .nivel .texto { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 2px 0; }
-.mf-raiz .nivel.demas .texto span { color: color-mix(in srgb, var(--ambar) 40%, var(--texto)); }
-.mf-raiz .nivel[aria-expanded='true'] .texto b { text-decoration: underline; text-underline-offset: 3px; }
-.mf-raiz .nivel polygon.cumplido, .mf-raiz .nivel polygon.lleno { fill: var(--verde); }
-.mf-raiz .nivel polygon.falta { fill: color-mix(in srgb, var(--verde) 24%, var(--tarjeta)); }
-.mf-raiz .nivel polygon.demas { fill: var(--ambar); }
-.mf-raiz .nivel polygon.neutro { fill: var(--pista); }
-.mf-raiz .nivel polygon.vacio { fill: none; stroke: var(--borde); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.mf-raiz .leyenda i.verde { background: var(--verde); }
-.mf-raiz .leyenda i.falta { background: color-mix(in srgb, var(--verde) 24%, var(--tarjeta)); }
-.mf-raiz .leyenda i.demas { background: var(--ambar); }
-.mf-raiz .detalle-nivel { border-top: 1px solid var(--borde); padding-top: 8px; }
+.mf-raiz .nivel .texto { display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 0 8px; min-width: 0; line-height: 1.25; }
+.mf-raiz .nivel polygon.bien, .mf-raiz .nivel polygon.lleno { fill: var(--verde); }
+.mf-raiz .nivel polygon.poco { fill: color-mix(in srgb, var(--verde) 24%, var(--tarjeta)); }
+.mf-raiz .nivel polygon.encima { fill: var(--ambar); }
+.mf-raiz .nivel polygon.sin { fill: var(--pista); }
+
+/* Análisis en una pantalla: la pirámide a la izquierda y las filas a la derecha */
+.mf-raiz .an-completos { margin: 0; }
+.mf-raiz .an-dos { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 12px; }
+.mf-raiz .an-filas { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+.mf-raiz .an-filas button.an-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; align-items: center; gap: 2px 10px; flex: 1; min-height: 56px; text-align: left; border-top: 1px solid var(--borde); }
+.mf-raiz .an-filas button.an-fila:first-child { border-top: 0; }
+.mf-raiz .an-cifra { grid-column: 1 / -1; color: var(--gris); }
+.mf-raiz .an-pildora { padding: 1px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mf-raiz .an-pildora:empty { display: none; }
+.mf-raiz .an-pildora.bien { background: var(--dentro-suave); }
+.mf-raiz .an-pildora.encima { background: var(--fuera-suave); }
+.mf-raiz .an-pildora.sin { background: var(--pista); color: var(--gris); }
+.mf-raiz .an-pie { line-height: 1.4; }
+.mf-raiz button.mf-velo { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--color-sombra) 35%, transparent); cursor: default; }
+.mf-raiz .mf-detalle { position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 18px 20px; border-radius: 16px; background: var(--tarjeta); box-shadow: 0 12px 40px color-mix(in srgb, var(--color-sombra) 25%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.mf-raiz .mf-detalle .fila.entre { align-items: center; }
+.mf-raiz .mf-detalle .an-parte { display: flex; flex-direction: column; gap: 4px; }
+.mf-raiz .mf-detalle .an-parte + .an-parte { border-top: 1px solid var(--borde); padding-top: 10px; }
+.mf-raiz .mf-detalle .medida { flex: none; }
+.mf-raiz .an-estado-linea { margin: 0; }
+@media (max-width: 900px) {
+  .mf-raiz .an-dos { grid-template-columns: minmax(0, 1fr); }
+  .mf-raiz .niveles button.nivel { min-height: 44px; }
+}
+/* con poco alto, menos aire antes que letra más pequeña */
+@media (min-width: 901px) and (max-height: 820px) {
+  .mf-raiz.mf-analisis .mf-hoja { padding-top: 14px; padding-bottom: 10px; gap: 8px; }
+  .mf-analisis .mf-contenido { gap: 8px; }
+  .mf-raiz.mf-analisis .an-piramide { padding-top: 10px; padding-bottom: 10px; gap: 4px; }
+  .mf-raiz .niveles button.nivel { min-height: 34px; }
+  .mf-raiz .an-filas button.an-fila { min-height: 50px; }
+}
+@media (min-width: 901px) and (min-height: 821px) {
+  .mf-raiz .niveles button.nivel { min-height: 48px; }
+  .mf-raiz .an-filas button.an-fila { min-height: 70px; }
+}
 .mf-raiz ul.aportan { list-style: none; margin: 4px 0; padding: 0; }
 .mf-raiz ul.aportan li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--borde); }
 .mf-raiz ul.aportan b { white-space: nowrap; font-weight: 500; }
 .mf-raiz .destacado { font-size: 1.15em; font-weight: 700; }
 .mf-raiz .medida { height: 8px; border-radius: 4px; background: var(--pista); overflow: hidden; margin: 6px 0; }
 .mf-raiz .medida span { display: block; height: 100%; background: var(--verde); }
-.mf-raiz .medida.encima span, .mf-raiz .medida.falta span { background: var(--ambar); }
+.mf-raiz .medida.encima span { background: var(--ambar); }
+.mf-raiz .medida.sin span { background: var(--gris); }
 .mf-raiz .tres-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; align-items: start; }
-.mf-raiz .limite .pildora { white-space: nowrap; align-self: flex-start; }
 .mf-raiz ul.alimentos li button.con-barra { flex-direction: column; align-items: stretch; gap: 4px; }
 .mf-raiz .con-barra .linea { display: flex; gap: 10px; align-items: baseline; }
 .mf-raiz .desglose.de-proteinas, .mf-raiz .leyenda.de-proteinas { --macro: var(--proteinas); }

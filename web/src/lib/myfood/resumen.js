@@ -226,12 +226,13 @@ export function desviaciones(r, periodo = 'mes') {
     l.push({ nombre, cuanto: Math.abs(d), texto: `${entero(Math.abs(Math.round(v) - Math.round(m)))} ${unidad} por ${d > 0 ? 'encima' : 'debajo'}`, de: `${entero(v)} de ${entero(m)} ${unidad}` })
   }
   const b = C.balance(r, periodo)
-  for (const t of [...b.limitar, b.asegurar[0]]) {
+  // los tres límites y la fibra
+  for (const t of b.apartados.slice(0, 4)) {
     if (t.estado === 'sin') continue
-    const nombre = t.id === 'azucares' ? 'Azúcares añadidos' : t.nombre
+    const nombre = t.nombre
     miradas.push(nombre.toLowerCase())
     if (t.estado === 'bien') continue
-    l.push({ nombre, cuanto: Math.abs(t.fraccion - 1), texto: t.lineas.find((x) => /faltan/i.test(x)) ?? t.etiqueta, de: 'en el periodo' })
+    l.push({ nombre, cuanto: Math.abs(t.partes[0].fraccion - 1), texto: t.etiqueta, de: 'en el periodo' })
   }
   return { miradas, lista: l.sort((a, b) => b.cuanto - a.cuanto).slice(0, 3) }
 }

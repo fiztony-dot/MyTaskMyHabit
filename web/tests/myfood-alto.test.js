@@ -98,7 +98,7 @@ const MEDIR = `(() => {
   }
 })()`
 
-test('el Resumen de MyFood se ve entero, sin scroll', { skip: !NAVEGADOR && 'no hay Edge ni Chrome', timeout: 180_000 }, async (t) => {
+test('el Resumen y el Análisis de MyFood se ven enteros, sin scroll', { skip: !NAVEGADOR && 'no hay Edge ni Chrome', timeout: 180_000 }, async (t) => {
   const { cdp, js, cerrar } = await arrancar()
   t.after(cerrar)
   await cdp('Page.enable')
@@ -179,6 +179,30 @@ test('el Resumen de MyFood se ve entero, sin scroll', { skip: !NAVEGADOR && 'no 
     await mirar(`${alto}-vacio`)
     await abrir(ancho, alto, 400, true)
     await mirar(`${alto}-oscuro`)
+  }
+  // Análisis: la pirámide y las seis filas, a la vista y sin scroll; el detalle se abre encima y dice lo mismo que la fila
+  for (const [ancho, alto] of [[1887, 906], [1280, 720]]) {
+    for (const dias of [400, 1]) {
+      await abrir(ancho, alto, dias)
+      await js(`[...document.querySelectorAll('.mf-pestanas button')].find((b) => b.textContent === 'Análisis').click()`)
+      await hasta(`!!document.querySelector('.an-dos')`)
+      await espera(200)
+      for (const periodo of ['semana', 'mes', 'anio']) {
+        await pulsar(`[data-periodo="${periodo}"]`)
+        const m = await js(`(() => { const r = document.querySelector('.mf-raiz'); return {
+          sobra: r.scrollHeight - r.clientHeight, ancho: r.scrollWidth - r.clientWidth,
+          pie: document.querySelector('.an-pie').getBoundingClientRect().bottom - innerHeight,
+          niveles: document.querySelectorAll('.an-piramide .nivel').length, filas: document.querySelectorAll('.an-fila').length } })()`)
+        const donde = `Análisis ${alto}, ${dias} días, ${periodo}`
+        assert.ok(m.sobra <= 0 && m.ancho <= 0 && m.pie <= 0, `${donde}: ${JSON.stringify(m)}`)
+        assert.deepEqual([m.niveles, m.filas], [9, 6], donde)
+      }
+      const fila = await js(`document.querySelector('[data-detalle="saturadas"] .an-cifra').textContent`)
+      await pulsar('[data-detalle="saturadas"]')
+      assert.equal(await js(`document.querySelector('.mf-detalle .destacado').textContent`), fila)
+      await pulsar('.mf-detalle-cerrar')
+      assert.equal(await js(`!!document.querySelector('.mf-detalle')`), false)
+    }
   }
   // Inicio y el módulo dicen lo mismo de hoy
   await abrir(1280, 720, 30)

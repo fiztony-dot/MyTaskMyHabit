@@ -104,6 +104,7 @@ function Seccion() {
   useEffect(() => {
     const cerrar = (e) => {
       if (e.type === 'keydown' && e.key !== 'Escape') return
+      if (e.type === 'keydown') document.querySelector('.mf-detalle-cerrar')?.click()
       for (const d of document.querySelectorAll('.mf-res-balance[open]')) if (e.type === 'keydown' || !d.contains(e.target) || e.target.closest('.mf-bal-velo')) d.open = false
     }
     const senalar = (e) => {
@@ -178,7 +179,7 @@ function Seccion() {
       sidebarCollapsed
       sidebar={<SidebarEjercicio titulo={moduloPorClave('myfood').nombre} onLogout={logout} />}
     >
-      <main className={`mf-raiz${pestana === 'resumen' ? ' mf-resumen' : ''}`}>
+      <main className={`mf-raiz${pestana === 'resumen' || pestana === 'analisis' ? ` mf-${pestana}` : ''}`}>
         <div className="mf-hoja">
           <CabeceraModulo modulo="myfood">
             <nav className="mf-pestanas" aria-label="MyFood">

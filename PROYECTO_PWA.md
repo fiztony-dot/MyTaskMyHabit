@@ -1084,10 +1084,11 @@ El Resumen de la PWA es propio (`web/src/lib/myfood/resumen.js`); Diario, Alimen
 - Selector Semana, Mes, 3 meses y Año compartido por todas las pestañas, también Informes; las fechas, siempre a la vista.
   El Diario solo ofrece Semana y Mes.
 - Alimentos: botones por nutriente, alimentos sin el dato y cuándo se tomó cada uno. Resumen, «Lo que más aporta», igual.
-- Análisis: pirámide AESAN, ultraprocesados, a limitar y a asegurar. Sale de `balance` en `calc.js` (copiado de MyFood);
+- Análisis (app 1.27): en una pantalla, pirámide AESAN a la izquierda y seis filas a la derecha; el detalle se abre
+  encima (`Escape` o «Cerrar»). Sale de `balance` en `calc.js` (copiado de MyFood);
   «En qué te desvías» del Resumen usa las mismas cuentas. El límite de azúcares añadidos sale del objetivo de calorías.
-  Los añadidos los decide la app (app 1.26) con los ingredientes y llegan en el envío como clase y parte; las tarjetas
-  de «A limitar» dicen «X de Y» y «Dentro del límite» o «Te pasas N g». Ultraprocesado desconocido: «Sin saber».
+  Los añadidos los decide la app (app 1.26) con los ingredientes y llegan en el envío como clase y parte; cada fila
+  dice «X de Y» y «Dentro», «Te pasas N g», «Faltan N g», «Cumplido» o «Faltan datos».
 - Los datos anteriores a la app 1.18 no traen grupo ni omega 3: se ven como «sin clasificar» hasta el siguiente envío.
 
 ### Desglose de macros e informes concisos (MF11 y MF12)

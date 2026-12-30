@@ -23,7 +23,7 @@ let hoy = '';
 let vista = null;
 const SIN_DIAS = 'Las medias empiezan mañana.';
 
-export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, nivel: null, nutriente: 'kcal', buscar: '', alimento: null });
+export const nuevaVista = (dia) => ({ periodo: 'mes', ancla: dia, dia: null, detalle: null, nutriente: 'kcal', buscar: '', alimento: null });
 
 export function tituloPeriodo(periodo, t) {
   const [a, b] = C.rango(periodo, t);
@@ -327,66 +327,86 @@ function porcion(i, total, estado, fraccion) {
   const puntos = `${50 - a / 2},0 ${50 + a / 2},0 ${50 + b / 2},${ALTO} ${50 - b / 2},${ALTO}`;
   const corte = 50 - b / 2 + Math.max(0, Math.min(1, fraccion)) * b;
   const x = (izq, w) => Math.max(izq, Math.min(corte, izq + w));
-  const lleno = estado === 'falta' && fraccion > 0
+  const lleno = estado === 'poco' && fraccion > 0
     ? `<polygon class="lleno" points="${50 - a / 2},0 ${x(50 - a / 2, a)},0 ${x(50 - b / 2, b)},${ALTO} ${50 - b / 2},${ALTO}"/>` : '';
   return `<span class="forma"><svg viewBox="0 0 100 ${ALTO}" preserveAspectRatio="none" aria-hidden="true"><polygon class="${estado}" points="${puntos}"/>${lleno}</svg></span>`;
 }
 
-const deLaPiramide = (cuando) => cuando.replace(/^en /, 'de ').replace(/^el /, 'del ');
 const lista = (l) => `<ul class="aportan">${l.map((x) => `<li><span>${esc(x.nombre)}</span><b>${x.texto}</b></li>`).join('')}</ul>`;
 const desplegable = (titulo, cuerpoHtml) => `<details><summary>${titulo}</summary>${cuerpoHtml}</details>`;
 const cuantos = (n, uno, varios) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
 
-function detalleNivel(n) {
-  const grupos = [...new Set(n.detalle.map((x) => x.grupo))];
-  return `<div class="detalle-nivel" id="detalle-nivel"><h3>${n.nombre}</h3><p>${n.texto}</p>
-    ${(n.partes ?? []).map((t) => `<p>${t}</p>`).join('')}
-    ${n.detalle.length ? grupos.map((g) => `${grupos.length > 1 ? `<h4>${C.GRUPOS.find(([c]) => c === g)[1]}</h4>` : ''}
-      ${lista(n.detalle.filter((x) => x.grupo === g).map((x) => ({ nombre: `${x.nombre}${x.estimado ? ' (estimación)' : ''}`, texto: x.texto })))}`).join('') : nota('No hay alimentos de este grupo en el periodo.')}
-    <p class="nota">${n.nota}</p></div>`;
-}
-
-function piramide(b) {
-  if (!b.niveles.some((n) => n.id === vista.nivel)) vista.nivel = null;
-  const elegido = b.niveles.find((n) => n.id === vista.nivel);
-  return tarjeta('piramide', `<h2 class="titulo">Tu pirámide ${deLaPiramide(b.cuando)}</h2><p class="nota">${b.subtitulo}</p>
-    ${b.espera ? `<p class="aviso-caja">${b.espera}</p>` : ''}
-    <div class="niveles">${b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-nivel="${n.id}" aria-expanded="${n.id === vista.nivel}">
-      ${porcion(i, b.niveles.length, n.estado, n.fraccion)}<span class="texto"><b>${n.nombre}</b><span>${n.texto}</span></span></button>`).join('')}</div>
-    ${b.espera ? '' : '<p class="leyenda"><span><i class="verde"></i>Cumplido</span><span><i class="falta"></i>Falta</span><span><i class="demas"></i>De más</span></p>'}
-    <p>${b.huevos}</p>
-    ${elegido ? detalleNivel(elegido) : nota('Toca un nivel para ver los alimentos contados y la recomendación.')}
-    ${b.sinClasificar.length ? desplegable(`${cuantos(b.sinClasificar.length, 'alimento sin clasificar: no cuenta', 'alimentos sin clasificar: no cuentan')} en la pirámide`,
-      `<ul>${b.sinClasificar.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${nota('El grupo se cambia en el móvil, en la ficha del alimento.')}`) : ''}`);
-}
-
-function tarjetaUltra(u) {
-  return tarjeta('ultra', `<h2>Ultraprocesados</h2>${u.frases.map((f, i) => `<p${i === 0 ? ' class="destacado"' : ''}>${f}</p>`).join('')}
-    ${u.principales.length ? `<h3>Los que más aportan</h3>${lista(u.principales)}` : ''}
-    ${u.sinClasificar?.length ? desplegable(cuantos(u.sinClasificar.length, 'alimento sin clasificar', 'alimentos sin clasificar'), `<ul>${u.sinClasificar.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`) : ''}`);
-}
+const UNIDAD = {
+  g: (v) => `${gramos(v)} g`,
+  mg: (v) => `${entero(v * 1000)} mg`,
+  rac: (v) => `${decimal(v)} ${decimal(v) === '1' ? 'ración' : 'raciones'}`,
+  pct: (v) => `${entero(v)} %`,
+};
 
 /** El detalle por días (media al día en las barras de una semana o de un mes). */
-function porDias(r, t, unidad) {
+function porDias(r, t, nombre) {
+  const unidad = UNIDAD[t.unidad];
   const l = tramos(r.conHoy(), vista.periodo);
   const valores = new Map(t.porDia.map((d) => [d.fecha, d]));
   const barras = l.map((x) => {
     const dias = [...valores.keys()].filter((d) => d >= x.t && (vista.periodo === 'semana' || vista.periodo === 'mes' ? d === x.t : d < C.mover(vista.periodo === 'anio' ? 'mes' : 'semana', x.t, 1)));
     const v = media(dias.map((d) => valores.get(d).valor));
     const limite = media(dias.map((d) => valores.get(d).limite));
-    const pasa = v !== null && t.minimo !== true && v > limite;
+    const pasa = v !== null && !t.minimo && v > limite;
     return {
       partes: v === null ? [] : [[v, pasa ? 'fuera' : 'dentro']], marca: limite, etiqueta: x.etiqueta, signo: pasa ? '▲' : '', enCurso: x.t === r.hoy,
       titulo: `${x.titulo}: ${v === null ? 'sin anotar' : `${unidad(v)}, ${t.minimo ? 'mínimo' : 'límite'} ${unidad(limite)}`}`,
     };
   });
   const porTramo = vista.periodo === 'anio' || vista.periodo === 'trimestre';
-  return desplegable('Ver por días', `${grafica(barras, `${t.nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}La línea marca ${t.minimo ? 'el mínimo' : 'el límite'} de cada día.</p>`);
+  return desplegable('Ver por días', `${grafica(barras, `${nombre} por día`)}<p class="nota">${porTramo ? 'Media al día. ' : ''}La línea marca ${t.minimo ? 'el mínimo' : 'el límite'} de cada día.</p>`);
 }
 
-const decir = (v) => `${gramos(v)} g`;
-const barraLimite = (t) => (t.fraccion === null ? '' : `<div class="medida ${t.estado}" role="img" aria-label="${Math.round(t.fraccion * 100)} %"><span style="width:${Math.min(100, t.fraccion * 100)}%"></span></div>`);
-const estadoTexto = { bien: ['bien', 'Dentro'], encima: ['encima', 'Por encima'], falta: ['encima', 'Falta'], sin: ['', 'Sin comparar'] };
+const colorEstado = (e) => (e === 'bien' ? 'bien' : e === 'sin' ? 'sin' : 'encima');
+const REFERENCIAS = 'Referencias: raciones de la AESAN (2022); azúcares añadidos, saturadas y sal, de la OMS. Es orientativo, no un consejo médico.';
+
+/** Cifra, barra, una línea, lo que más aporta y los días: igual para filas y niveles. */
+function cuerpoDetalle(r, d, nombre, partes = null) {
+  const completar = d.sinDato && datos.editable ? ' · <button class="mf-enlace" data-completar="si">Completar ›</button>' : '';
+  return `${d.titulo ? `<h3>${d.titulo}</h3>` : ''}<p class="destacado">${d.cifra}</p>
+    ${d.fraccion === null ? '' : `<div class="medida ${colorEstado(d.estado)}" role="img" aria-label="${Math.round(d.fraccion * 100)} %"><span style="width:${Math.min(100, d.fraccion * 100)}%"></span></div>`}
+    <p class="an-estado-linea">${d.linea}${completar}</p>
+    ${(partes ?? []).map((t) => `<p class="nota">${t}</p>`).join('')}
+    ${d.avisos.map((a) => `<p class="nota">${esc(a)}</p>`).join('')}
+    ${d.principales.length ? lista(d.principales) : ''}
+    ${d.porDia.length > 1 ? porDias(r, d, nombre) : ''}`;
+}
+
+/** El detalle de una fila o de un nivel, abierto encima de la pantalla. */
+function detalle(r, b) {
+  const a = b.apartados.find((x) => x.id === vista.detalle);
+  const n = b.niveles.find((x) => x.id === vista.detalle);
+  if (!a && !n) return '';
+  const nombre = (a ?? n).nombre;
+  const cuerpoHtml = a
+    ? a.partes.map((d) => `<div class="an-parte">${cuerpoDetalle(r, d, d.titulo || nombre)}</div>`).join('')
+      + (a.id === 'azucares' ? desplegable('Qué son los azúcares añadidos', nota(EXPLICA_ANADIDOS) + a.extras.map((t) => `<p>${t}</p>`).join('')) : '')
+    : cuerpoDetalle(r, n.detalle, nombre, n.partes) + nota(n.nota);
+  return `<button class="mf-velo" data-cerrar="1" tabindex="-1" aria-label="Cerrar el detalle"></button>
+    <div class="mf-detalle" role="dialog" aria-modal="true" aria-label="${esc(nombre)}">
+    <div class="fila entre"><h2 class="titulo">${nombre}</h2><button class="mf-boton mf-detalle-cerrar" data-cerrar="1">Cerrar</button></div>${cuerpoHtml}</div>`;
+}
+
+/** La pirámide a la izquierda y las seis filas a la derecha, todo a la vista. */
+function analisisPantalla(r) {
+  if (vista.completar && datos.editable) return completarPantalla();
+  const b = C.balance(r, vista.periodo);
+  if (!b.dias) return tarjeta('', nota('No hay nada anotado en este periodo.'));
+  const completos = datos.editable && b.completos < C.COMPLETOS_BASTA
+    ? `<p class="an-completos"><span title="De cada alimento se miran ocho datos; el porcentaje pesa cada uno por sus calorías.">Datos completos ${b.completos}&nbsp;%</span> · <button class="mf-enlace" data-completar="si">Completar ›</button></p>` : '';
+  const niveles = b.niveles.map((n, i) => `<button class="nivel ${n.estado}" data-detalle="${n.id}">
+    ${porcion(i, b.niveles.length, n.estado, n.fraccion)}<span class="texto"><b>${n.nombre}</b><span class="an-pildora ${colorEstado(n.estado)}">${n.etiqueta}</span></span></button>`).join('');
+  const filas = b.apartados.map((a) => `<button class="an-fila" data-detalle="${a.id}"><b>${a.nombre}</b><span class="an-pildora ${colorEstado(a.estado)}">${a.etiqueta}</span><span class="an-cifra">${a.cifra}</span></button>`).join('');
+  return `${completos}<div class="an-dos">
+    <section class="tarjeta an-piramide"><div class="fila entre"><h2>Tu pirámide</h2><span class="nota">${b.subtitulo}</span></div><div class="niveles">${niveles}</div></section>
+    <section class="tarjeta an-filas">${filas}</section></div>
+    <p class="nota an-pie">${[REFERENCIAS, ...b.avisos].join(' ')}</p>${detalle(r, b)}`;
+}
 
 // ---- completar datos ----------------------------------------------------------------------
 const NOMBRE_DATO = { grupo: 'Grupo', nova: 'Procesado', saturadas: 'Saturadas', fibra: 'Fibra', azucares: 'Azúcares', sal: 'Sal', epa: 'EPA', dha: 'DHA', ala: 'ALA (omega 3 vegetal)' };
@@ -429,44 +449,6 @@ function completarPantalla() {
     ${seguros.length ? `<div><button class="mf-boton principal" data-responder="aceptar" data-ficha="${esc(seguros.map((x) => x.f.ref).join(' '))}">${seguros.length === 1 ? 'Aceptar el seguro' : `Aceptar los ${seguros.length} seguros`}</button></div>` : ''}`;
 }
 
-function avisoCompletar(b) {
-  if (b.completos >= C.COMPLETOS_BASTA) return '';
-  return tarjeta('limite', `<div class="fila entre"><div><h3>Datos completos: ${b.completos}&nbsp;%</h3>
-    <p class="nota">${cuantos(b.porCompletar, 'alimento por completar', 'alimentos por completar')}</p></div>
-    <button class="mf-boton" data-completar="si">Completar ›</button></div>
-    ${desplegable('Cómo se calcula', nota('De cada alimento del periodo se miran ocho datos: fibra, sal, azúcares, grasas saturadas, omega 3 de pescado, omega 3 vegetal, grupo y procesado. El porcentaje es la parte que se conoce, pesando cada alimento por las calorías que te ha dado.'))}`);
-}
-
-function cuerpoTarjeta(r, t, minimo) {
-  const unidad = t.id === 'omega_pescado' ? (v) => `${entero(v * 1000)} mg` : decir;
-  return `${t.lineas.map((l, i) => `<p${i === 0 ? ' class="destacado"' : ''}>${esc(l)}</p>`).join('')}${barraLimite(t)}
-    ${t.avisos.map((a) => `<p class="nota">${esc(a)}</p>`).join('')}
-    ${t.principales.length ? `<h3>${t.id === 'azucares' ? 'De dónde vienen los añadidos' : 'Lo que más aporta'}</h3>${lista(t.principales)}` : ''}
-    ${t.sinDato.length ? desplegable(cuantos(t.sinDato.length, 'alimento sin este dato', 'alimentos sin este dato'), `<ul>${t.sinDato.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`) : ''}
-    ${t.porDia.length > 1 ? porDias(r, { ...t, minimo }, unidad) : ''}`;
-}
-
-const pildora = (t) => {
-  const clase = t.etiqueta === 'Casi' ? '' : estadoTexto[t.estado][0];
-  return t.estado === 'sin' ? `<span class="gris">${t.etiqueta}</span>` : `<span class="pildora ${clase}">${t.etiqueta}</span>`;
-};
-
-function analisisPantalla(r) {
-  if (vista.completar && datos.editable) return completarPantalla();
-  const b = C.balance(r, vista.periodo);
-  if (!b.dias) return tarjeta('', nota('No hay nada anotado en este periodo.'));
-  // las de «A limitar» dicen en la segunda línea si estoy dentro: título corto y sin fechas
-  const una = (t, minimo, extra = '') => tarjeta('limite', `${minimo ? `<div class="fila entre"><h2>${t.nombre} ${b.cuando}</h2>${pildora(t)}</div>` : `<h2>${t.nombre}</h2>`}${cuerpoTarjeta(r, t, minimo)}${extra}`);
-  const [fibra, pescado, vegetal] = b.asegurar;
-  const omega = tarjeta('limite', `<h2>Omega 3 ${b.cuando}</h2>
-    ${[[pescado, 'De pescado (EPA y DHA)'], [vegetal, 'Vegetal (ALA)']].map(([t, n]) => `<div class="fila entre"><h3>${n}</h3>${pildora(t)}</div>${cuerpoTarjeta(r, t, true)}`).join('')}`);
-  return `${datos.editable ? avisoCompletar(b) : ''}${b.avisos.map((a) => `<p class="nota">${a}</p>`).join('')}
-    <h2 class="bloque">A limitar</h2><div class="tres-tarjetas">${b.limitar.map((t) => una(t, false, t.id === 'azucares' ? desplegable('Qué son los azúcares añadidos', nota(EXPLICA_ANADIDOS)) : '')).join('')}</div>
-    <h2 class="bloque">A asegurar</h2><div class="dos-iguales">${una(fibra, true)}${omega}</div>
-    <h2 class="bloque">Cómo comes</h2><div class="dos-columnas">${piramide(b)}${tarjetaUltra(b.ultra)}</div>
-    ${nota('Referencias: raciones de la AESAN (2022); azúcares añadidos, saturadas y sal, de la OMS. Es orientativo, no un consejo médico.')}`;
-}
-
 // ---- marco --------------------------------------------------------------------------------
 function cuando(generado) {
   const d = new Date(generado);
@@ -506,7 +488,7 @@ export function cuerpo(d, v, dia, p) {
     const [x, y] = C.rango(periodo, C.mover(periodo, vista.ancla, -1));
     return barra + (!r.dias && r.enCurso ? soloHoy(r, p) : resumenPantalla(r, C.resumen(datos, x, y, hoy)));
   }
-  if (p !== 'analisis') vista.completar = false;
+  if (p !== 'analisis') Object.assign(vista, { completar: false, detalle: null });
   else if (vista.completar && datos.editable) return completarPantalla();
   return barra + (p === 'diario' ? diarioPantalla() : p === 'alimentos' ? alimentosPantalla(r.conHoy()) : analisisPantalla(r));
 }
@@ -519,14 +501,19 @@ export function pulsar(v, d, pestana) {
   if (d.periodo) v.periodo = d.periodo;
   else if (d.mover) v.ancla = C.moverHasta(pestana === 'diario' ? periodoDiario(v) : v.periodo, v.ancla, +d.mover, hoy);
   else if (d.dia) v.dia = d.dia;
-  else if (d.completar) v.completar = d.completar === 'si';
+  else if (d.completar) Object.assign(v, { completar: d.completar === 'si', detalle: null });
+  else if (d.detalle) v.detalle = d.detalle;
+  else if (d.cerrar) {
+    const antes = v.detalle;
+    v.detalle = null;
+    return `[data-detalle="${antes}"]`;
+  }
   else if (d.nutriente) v.nutriente = d.nutriente;
-  else if (d.nivel) v.nivel = v.nivel === d.nivel ? null : d.nivel;
   else if (d.alimento !== undefined) v.alimento = d.alimento;
   else if (d.fila) v.fila = v.fila === d.fila ? null : d.fila;
   else if (d.ir) { v.dia = d.ir; v.ancla = d.ir; return 'diario'; }
   else return null;
-  return d.fila ? `[data-fila="${d.fila}"]` : d.nivel ? `[data-nivel="${d.nivel}"]` : d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
+  return d.detalle ? '.mf-detalle-cerrar' : d.fila ? `[data-fila="${d.fila}"]` : d.nutriente ? `[data-nutriente="${d.nutriente}"]` : d.dia ? `[data-dia="${d.dia}"]` : d.periodo ? `[data-periodo="${d.periodo}"]` : d.mover ? `[data-mover="${d.mover}"]` : true;
 }
 
 export function filtrar(raiz, buscar) {
