@@ -1,6 +1,7 @@
 // Tarea dictada en la PWA. Traducción de app/.../core/voice/VozTaskParser.kt. Se aparta de Android
-// en cuatro cosas: «ya» solo da prioridad alta como palabra suelta, el título conserva tildes y eñes,
-// «a la…» solo sale del título si es una hora y «mañana por la mañana» es mañana. El resto, rarezas
+// en esto: «ya» solo da prioridad alta como palabra suelta, el título conserva tildes y eñes, «a la…»
+// solo sale del título si es una hora, «mañana por la mañana/tarde/noche» es mañana y una hora en letra
+// se reconoce aunque vaya detrás de otro «a la…». El resto, rarezas
 // incluidas, igual (ver docs/HABITOS_BACKLOG.md, sección 7). El texto dictado no va a los logs.
 
 export const MAX_TEXTO = 300 // el mismo límite que ComandoTarea en Android
@@ -87,7 +88,7 @@ function diaSemana(t, ahora, hoy, hora) {
 function fechaExplicita(t, ahora, hora) {
   const hoy = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()))
   if (/\bpasado\s+manana\b/.test(t)) return sumarDias(hoy, 2)
-  if (/\bmanana\s+por\s+la\s+manana\b/.test(t)) return sumarDias(hoy, 1)
+  if (/\bmanana\s+por\s+la\s+(manana|tarde|noche)\b/.test(t)) return sumarDias(hoy, 1)
   if (/\besta\s+(manana|tarde|noche)\b/.test(t) || /\bpor\s+la\s+(manana|tarde|noche)\b/.test(t)) return hoy
   if (/\bmanana\b/.test(t)) return sumarDias(hoy, 1)
   if (/\bhoy\b/.test(t)) return hoy
@@ -115,11 +116,10 @@ function horaExplicita(t, franja) {
     const m = Number(n[2] ?? 0)
     if (h <= 23 && m <= 59) return { h: segunFranja(h, franja), m }
   }
-  const p = t.match(/\ba\s+las?\s+([a-z]+)(?:\s+y\s+(media|cuarto))?\b/)
+  // El primer «a la…» cuya palabra sea una hora: «a la playa a las cinco» son las cinco
+  const p = [...t.matchAll(HORA_LETRA)].find((m) => horaEnLetra(m[1]) !== null)
   if (!p) return null
-  const h = horaEnLetra(p[1])
-  if (h === null) return null
-  return { h: segunFranja(h, franja), m: p[2] === 'media' ? 30 : p[2] === 'cuarto' ? 15 : 0 }
+  return { h: segunFranja(horaEnLetra(p[1]), franja), m: p[2] === 'media' ? 30 : p[2] === 'cuarto' ? 15 : 0 }
 }
 
 function prioridad(t) {
@@ -133,7 +133,7 @@ const HORA_CIFRA = /\ba\s+las?\s+(\d{1,2})(?::(\d{2}))?(?:\s*horas?)?\b/g
 const HORA_LETRA = /\ba\s+las?\s+([a-z]+)(?:\s+y\s+(media|cuarto))?\b/g
 const PATRONES_TITULO = [
   /\bpasado\s+manana\b/g,
-  /\bmanana\s+por\s+la\s+manana\b/g,
+  /\bmanana\s+por\s+la\s+(manana|tarde|noche)\b/g,
   /\bmanana\b/g,
   /\bhoy\b/g,
   /\besta\s+(manana|tarde|noche)\b/g,

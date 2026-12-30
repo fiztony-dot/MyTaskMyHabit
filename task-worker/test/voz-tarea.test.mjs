@@ -62,8 +62,6 @@ test('«a la…» solo sale del título si es una hora', () => comprobar([
   ['ir a la oficina a las 17:30', 'Ir a la oficina', null, '17:30'],
   ['comprar entradas a las 30', 'Comprar entradas a las 30', null, null],
   ['fichar a las 9:75', 'Fichar a las 9:75', null, null],
-  // Como en Android, una hora en letra detrás de otro «a la…» no se reconoce: se queda en el título
-  ['ir a la piscina a las cinco', 'Ir a la piscina a las cinco', null, null],
 ]))
 
 test('«mañana por la mañana» es mañana', () => comprobar([
@@ -72,8 +70,30 @@ test('«mañana por la mañana» es mañana', () => comprobar([
   // Lo demás, como estaba
   ['regar por la mañana', 'Regar por la', '2026-12-30', '09:00'],
   ['regar esta mañana', 'Regar esta', '2026-12-30', '09:00'],
-  ['regar mañana por la tarde', 'Regar', '2026-12-30', '17:00'],
+  ['regar esta tarde', 'Regar', '2026-12-30', '17:00'],
 ]))
+
+test('«mañana por la tarde» y «mañana por la noche» son mañana', () => comprobar([
+  ['regar mañana por la tarde', 'Regar', '2026-12-31', '17:00'],
+  ['sacar al perro mañana por la noche', 'Sacar al perro', '2026-12-31', '21:00'],
+  ['mañana por la tarde a las 6 llamar', 'Llamar', '2026-12-31', '18:00'],
+  ['mañana por la noche a las once cerrar', 'Cerrar', '2026-12-31', '23:00'],
+]))
+
+test('las horas en letra se reconocen como las de número', () => {
+  comprobar([
+    ['ir a la piscina a las cinco', 'Ir a la piscina', null, '05:00'],
+    ['llevar a las niñas a la playa a las ocho y media', 'Llevar a las niñas a la playa', null, '08:30'],
+    ['ir a la piscina esta tarde a las cinco', 'Ir a la piscina', '2026-12-30', '17:00'],
+    ['pasar a la tienda a la una y cuarto', 'Pasar a la tienda', null, '01:15'],
+  ])
+  for (const [n, letra] of [[1, 'una'], [5, 'cinco'], [12, 'doce'], [21, 'veintiuna']]) {
+    for (const resto of ['', ' de la mañana', ' de la tarde', ' de la noche', ' el miércoles']) {
+      const frase = (h) => interpretar(`ir a la playa a ${n === 1 ? 'la' : 'las'} ${h}${resto}`, AHORA)
+      assert.deepEqual(frase(letra), frase(n), `${letra}${resto}`)
+    }
+  }
+})
 
 test('la hora es la de España, en invierno y en verano', () => {
   assert.equal(horaLocal(new Date('2026-12-31T23:30:00Z')).toISOString(), '2027-01-01T00:30:00.000Z')

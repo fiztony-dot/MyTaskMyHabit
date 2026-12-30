@@ -76,14 +76,13 @@ Vistos al copiar las reglas a la PWA (30 dic 2026). Android no se ha tocado.
 - «ya» da prioridad alta también dentro de otra palabra («playa», «proyecto»).
 - El título sale sin tildes ni eñes («reunión» → «Reunion», «año» → «Ano»).
 - Cualquier «a la…» o «a las…» sale del título aunque no sea una hora: «ir a la playa» → «Ir».
-- «mañana por la mañana» pone hoy, y deja «por la» en el título.
+- «mañana por la mañana», «por la tarde» y «por la noche» ponen hoy, y la primera deja «por la» en el título.
+- Una hora en letra detrás de otro «a la…» no se reconoce («ir a la playa a las cinco»).
 
 **Pendiente en Android y en la PWA** (la PWA lo copia):
 
-- «mañana por la tarde» y «mañana por la noche» ponen **hoy**.
 - «por la mañana» deja «por la» en el título, y «de la mañana», «de la»; «a las 9 de la mañana» pone mañana.
 - «el viernes» deja «el» en el título.
-- Una hora en letra detrás de otro «a la…» no se reconoce («ir a la playa a las cinco»). La PWA la deja en el título.
 - Una hora sin día se guarda sin fecha (en la PWA el formulario pide el día).
 
 La PWA está en `task-worker/src/voz-tarea.js` y sus pruebas.
