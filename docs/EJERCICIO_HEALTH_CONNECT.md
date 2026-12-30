@@ -526,7 +526,7 @@ Respuesta (200 aunque haya operaciones rechazadas):
 
 ### 13.7 `GET /api/ejercicio/natacion?desde=AAAA-MM-DD&hasta=AAAA-MM-DD&pagina=N`
 
-Ruta nueva (E5) sobre `server/migrations/015_ejercicio_natacion_bitacora.sql`; las anteriores no cambian. **Solo lectura** (otro método, 405). Mismas reglas que 13.3: autenticación, `no-store`, rango de 5 años como máximo, 500 filas por página y ausentes como `null`. Orden: `fecha` y `numero`, ascendente. Ejemplo inventado, con parte de los campos:
+Ruta (E5) sobre `server/migrations/015_ejercicio_natacion_bitacora.sql`. `GET` lee; `POST` añade o corrige una sesión (18.6). Otro método, 405. Mismas reglas que 13.3: autenticación, `no-store`, rango de 5 años como máximo, 500 filas por página y ausentes como `null`. Orden: `fecha` y `numero`, ascendente. Ejemplo inventado, con parte de los campos:
 
 ```json
 { "sesiones": [ { "numero": 99, "fecha": "2030-01-15", "enfoque": "Sesión inventada",
@@ -600,7 +600,7 @@ Esperado: 3 filas con `rls = true`, `politicas = 0` y las tres columnas `anon_�
 
 ## 15. Panel en la PWA (E3, rediseñado en E3d)
 
-Ruta `/ejercicio`. **Solo lectura**. Pide `GET /api/ejercicio/sesiones` y `GET /api/ejercicio/natacion`; el diario ya no se pide (la pantalla no muestra pasos ni pulso en reposo).
+Ruta `/ejercicio`. Solo lectura, salvo la bitácora de natación (18.6). Pide `GET /api/ejercicio/sesiones` y `GET /api/ejercicio/natacion`; el diario ya no se pide (la pantalla no muestra pasos ni pulso en reposo).
 
 ### 15.1 Vistas y periodos
 
@@ -871,6 +871,38 @@ ON CONFLICT (usuario_id, numero) DO UPDATE SET
 ```
 
 La carga inicial con datos reales es un fichero aparte, **fuera del repositorio**.
+
+### 18.6 Pegar una sesión desde la PWA (30 dic 2026)
+
+«Pegar natación» (cabecera de Ejercicio y detalle de una natación). Se pega el texto, se ve la vista previa y se guarda solo al confirmar. No sale con los datos de ejemplo.
+
+```
+Sesión: 40
+Fecha: 05/01/2027
+Vueltas: 40
+Ciclos: 500
+Ciclos por largo: 12,50
+Movimientos de brazo por largo: 25,0
+Metros por ciclo: 2,00
+SWOLF: 50
+Cadencia media: 22
+Cadencia máx: 30
+Ritmo medio: 2'30"
+Ritmo óptimo: 2'05"
+TE aeróbico: —
+Enfoque: texto libre (1.000 m)
+Observaciones: texto libre
+```
+
+**`POST /api/ejercicio/natacion`** con `{ "texto": "…", "guardar": false }`. El texto se interpreta en el Worker (`task-worker/src/natacion.js`); la PWA solo enseña la respuesta: `guardado`, `existe`, `numero`, `fecha`, `campos` (`nombre`, `valor`, `antes`, `cambia`), `sesion` (la del reloj, o `null`), `avisos`, `noEntendidos` y `errores`. Con `errores`, `guardar: true` da 400.
+
+- Obligatorios: `Sesión`, `Fecha` (dd/mm/aaaa, no futura) y algún dato. `Vueltas` son largos. «—» es sin dato y, al corregir, **vacía** ese campo; una línea que no está no lo toca.
+- Lo no reconocido (campo desconocido, repetido o valor ilegible) se enseña y no se guarda. Las líneas que siguen a `Observaciones` forman parte de ellas.
+- Solo se escriben las columnas de la plantilla: distancia, tiempos, pulso, calorías y los datos del reloj no se tocan.
+- La clave es (usuario del token, número): repetir corrige, sin duplicar, y se avisa antes, con la fecha anterior si cambia.
+- Unión con el reloj por fecha y, si hay varias, por orden (15.3). Sin sesión del reloj se guarda y se une cuando llegue. Una sesión así no tiene distancia ni tiempo hasta entonces.
+- Límites: 5000 caracteres. En los logs, solo recuentos y códigos.
+- Sin SQL nuevo: la 015 ya da `INSERT` y `UPDATE` a `service_role`. Hace falta desplegar el Worker; hasta entonces la ventana lo dice.
 
 ### 18.5 Orden de despliegue (lo hace el usuario)
 

@@ -78,5 +78,5 @@ Bajar la bitácora al móvil: una descarga paginada al actualizar la app, con `(
 
 1. Tiempo activo en la PWA (hecho).
 2. Trasladar los cálculos al Worker.
-3. Ventana de pegado y su ruta `POST`.
+3. Ventana de pegado y su ruta `POST` (hecho el 30 dic 2026, antes que el 2; ver `EJERCICIO_HEALTH_CONNECT.md`, 18.6).
 4. Aparte, pulso sin paradas en Android, si la prueba confirma que coincide con Zepp.

@@ -37,7 +37,7 @@ function Evolucion({ evolucion, color, onMetrica, onSesion }) {
   )
 }
 
-export default function Deporte({ vista, tipo, onMetrica, onSesion, onMes, onIrADatos }) {
+export default function Deporte({ vista, tipo, onMetrica, onSesion, onMes, onIrADatos, onPegar }) {
   const dia = tipo === 'dia'
   return (
     <>
@@ -51,7 +51,7 @@ export default function Deporte({ vista, tipo, onMetrica, onSesion, onMes, onIrA
         </div>
       </div>
 
-      {dia ? <Sesion vista={vista} onSesion={onSesion} onIrADatos={onIrADatos} /> : (
+      {dia ? <Sesion vista={vista} onSesion={onSesion} onIrADatos={onIrADatos} onPegar={onPegar} /> : (
         <>
           <div className="ej-marcas" role="group" aria-label="Marcas personales">
             {vista.marcas.map((m) => (

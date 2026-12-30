@@ -1,7 +1,7 @@
 import Filas from './Filas'
 import { SinSesiones } from './Resumen'
 
-export default function Sesion({ vista, onSesion, onIrADatos }) {
+export default function Sesion({ vista, onSesion, onIrADatos, onPegar }) {
   const { detalle, anterior, siguiente, actual, filas } = vista
   return (
     <>
@@ -34,7 +34,16 @@ export default function Sesion({ vista, onSesion, onIrADatos }) {
           </div>
         </section>
       )}
+      {detalle?.observaciones && (
+        <details>
+          <summary>Observaciones</summary>
+          <p className="ej-observaciones">{detalle.observaciones}</p>
+        </details>
+      )}
       <div className="ej-saltos">
+        {vista.nat && actual && onPegar && (
+          <button className="ej-boton ej-pulsable" onClick={onPegar}>{actual.bit ? 'Corregir los datos pegando el texto' : 'Pegar los datos de esta natación'}</button>
+        )}
         {anterior && <button className="ej-boton ej-pulsable" onClick={() => onSesion(anterior)}>‹ Sesión anterior</button>}
         {siguiente && <button className="ej-boton ej-pulsable" onClick={() => onSesion(siguiente)}>Sesión siguiente ›</button>}
       </div>

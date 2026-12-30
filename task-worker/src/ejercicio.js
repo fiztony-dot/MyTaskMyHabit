@@ -2,6 +2,8 @@
 // Son datos de salud: el usuario sale siempre del JWT, las respuestas no se cachean
 // y en los logs solo van códigos de estado.
 
+import { postNatacion } from './natacion.js'
+
 export const MAX_OPS = 500
 export const MAX_BYTES = 512 * 1024
 export const MAX_SEGMENTOS = 1000
@@ -225,9 +227,9 @@ async function getDiario(url, env, usuarioId, { json, supabaseRequest }) {
   })
 }
 
-// ── Bitácora de natación (solo lectura) ──────────────────────────────────────
+// ── Bitácora de natación ──────────────────────────────────────
 
-// [nombre en la API, columna]. Las filas se cargan a mano con SQL.
+// [nombre en la API, columna]. Las sesiones nuevas entran pegando su texto (natacion.js).
 export const BITACORA = [
   ['numero', 'numero'],
   ['fecha', 'fecha'],
@@ -274,7 +276,7 @@ const RUTAS = {
   '/api/ejercicio/sesiones': 'GET',
   '/api/ejercicio/diario': 'GET',
   '/api/ejercicio/cambios': 'POST',
-  '/api/ejercicio/natacion': 'GET',
+  '/api/ejercicio/natacion': 'GET, POST',
 }
 
 async function atender(request, env, helpers) {
@@ -282,7 +284,7 @@ async function atender(request, env, helpers) {
   const url = new URL(request.url)
   const permitido = Object.hasOwn(RUTAS, url.pathname) ? RUTAS[url.pathname] : null
   if (!permitido) return json({ error: 'Ruta no encontrada' }, 404)
-  if (request.method !== permitido) {
+  if (!permitido.split(', ').includes(request.method)) {
     const res = json({ error: 'Método no permitido' }, 405)
     res.headers.set('Allow', permitido)
     return res
@@ -295,7 +297,9 @@ async function atender(request, env, helpers) {
 
   if (url.pathname === '/api/ejercicio/sesiones') return getSesiones(url, env, usuarioId, helpers)
   if (url.pathname === '/api/ejercicio/diario') return getDiario(url, env, usuarioId, helpers)
-  if (url.pathname === '/api/ejercicio/natacion') return getNatacion(url, env, usuarioId, helpers)
+  if (url.pathname === '/api/ejercicio/natacion') {
+    return request.method === 'GET' ? getNatacion(url, env, usuarioId, helpers) : postNatacion(request, env, usuarioId, helpers)
+  }
   return postCambios(request, env, usuarioId, helpers)
 }
 

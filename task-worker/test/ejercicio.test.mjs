@@ -334,13 +334,13 @@ test('el SQL inserta las mismas columnas que envía el Worker y no crea polític
 const anotacion = (numero, fecha, extra = {}) => ({ usuario_id: 1, numero, fecha, ...extra })
 const rango = 'natacion?desde=2030-01-01&hasta=2030-12-31'
 
-test('bitácora: sin sesión 401 y solo admite GET, sin caché', async () => {
+test('bitácora: sin sesión 401 y solo admite GET y POST, sin caché', async () => {
   const anonimo = await pedir(rango, { usuario: null })
   assert.equal(anonimo.status, 401)
   assert.equal(anonimo.cache, 'no-store')
-  const post = await pedir('natacion', { method: 'POST', body: {} })
+  const post = await pedir('natacion', { method: 'PUT', body: {} })
   assert.equal(post.status, 405)
-  assert.equal(post.allow, 'GET')
+  assert.equal(post.allow, 'GET, POST')
   assert.equal(post.cache, 'no-store')
   assert.equal(llamadas.length, 0)
 })

@@ -4,6 +4,7 @@ import AppLayout from '../components/layout/AppLayout'
 import Rail from '../components/layout/Rail'
 import Cabecera from '../components/ejercicio/Cabecera'
 import Deporte from '../components/ejercicio/Deporte'
+import PegarNatacion from '../components/ejercicio/PegarNatacion'
 import Resumen from '../components/ejercicio/Resumen'
 import SidebarEjercicio from '../components/ejercicio/SidebarEjercicio'
 import { deporte, primerDia, resumen, ultimoConDatos } from '../lib/ejercicio/modelo'
@@ -23,6 +24,7 @@ export default function Ejercicio() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [pegando, setPegando] = useState(false)
   const estado = leerEstado(params)
   const { datos, fallo, cargando, hoy, actualizar } = useEjercicio(estado.ejemplo)
 
@@ -50,6 +52,12 @@ export default function Ejercicio() {
   const destino = ultimo ? desplazamientoDe(estado.periodo, ultimo, hoy) : estado.desplazamiento
   const irADatos = destino === p.off ? null : () => ir({ desplazamiento: destino, sesion: 0 })
   const verMes = (desplazamiento) => ir({ periodo: 'mes', desplazamiento, sesion: 0 })
+  // Con los datos de ejemplo no se escribe nada
+  const pegar = estado.ejemplo ? undefined : () => setPegando(true)
+  const verNatacion = (fecha) => {
+    setPegando(false)
+    ir({ vista: 'deporte', deporte: 'nat', periodo: 'dia', desplazamiento: desplazamientoDe('dia', fecha, hoy), sesion: 0 })
+  }
 
   return (
     <AppLayout
@@ -67,6 +75,7 @@ export default function Ejercicio() {
             onPeriodo={(clave) => ir({ periodo: clave, desplazamiento: 0, sesion: 0 })}
             onMover={(paso) => ir({ desplazamiento: p.off + paso, sesion: 0 })}
             onActualizar={actualizar}
+            onPegar={pegar}
           />
 
           {estado.ejemplo && (
@@ -103,9 +112,11 @@ export default function Ejercicio() {
             <Deporte
               vista={vista} tipo={p.tipo} onSesion={abrirSesion} onMes={verMes} onIrADatos={irADatos}
               onMetrica={(metrica) => ir({ metrica }, { replace: true })}
+              onPegar={pegar}
             />
           )}
         </div>
+        {pegando && <PegarNatacion onCerrar={() => setPegando(false)} onGuardado={actualizar} onVer={verNatacion} />}
       </main>
     </AppLayout>
   )

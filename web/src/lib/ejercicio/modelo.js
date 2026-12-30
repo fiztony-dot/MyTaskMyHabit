@@ -336,7 +336,7 @@ function detalle(todas, s) {
   if (nat) cifras.push({ v: ritmo(s.bit?.ritmoMedioSeg100m), l: 'ritmo medio' }, { v: s.bit?.swolf != null ? String(s.bit.swolf) : SIN, l: 'SWOLF' })
   if (s.fc) cifras.push({ v: `${s.fc} ppm`, l: 'pulso medio' })
   if (s.kcal) cifras.push({ v: `${Math.round(s.kcal)} kcal`, l: 'calorías' })
-  return { cifras, tecnica: nat ? tecnica(s.bit) : [], comparativa: comparaConMedia(s, todas), tiempo: tiempoSesion(s) }
+  return { cifras, observaciones: s.bit?.observaciones ?? null, tecnica: nat ? tecnica(s.bit) : [], comparativa: comparaConMedia(s, todas), tiempo: tiempoSesion(s) }
 }
 
 /** La vista de un deporte en el periodo. En «día» es el detalle de la sesión número [indice] de ese día. */

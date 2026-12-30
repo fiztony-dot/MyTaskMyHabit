@@ -30,6 +30,22 @@
 .ej-pasos > span:not(.ej-hueco) { width: 210px; text-align: center; font-weight: 500; white-space: nowrap; }
 .ej-raiz button.ej-flecha { width: 32px; height: 32px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-s); background: var(--rd-superficie-suave); font-size: 16px; display: inline-flex; align-items: center; justify-content: center; }
 .ej-flecha .material-icons { font-size: 18px; }
+.ej-raiz button.ej-pegar { height: 32px; margin-left: var(--rd-esp-2); padding: 0 12px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-s); background: var(--rd-superficie-suave); white-space: nowrap; }
+
+/* Pegar sesión de natación */
+.ej-ventana { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: var(--rd-esp-4); border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-l); background: var(--rd-superficie); color: var(--rd-tinta); overflow: auto; }
+.ej-ventana::backdrop { background: color-mix(in srgb, var(--color-sombra) 45%, transparent); }
+.ej-ventana > * + * { margin-top: var(--rd-esp-3); }
+.ej-ventana textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--rd-linea); border-radius: var(--rd-radio-s); background: var(--rd-superficie-suave); color: inherit; font: inherit; resize: vertical; }
+.ej-ventana table { width: 100%; border-collapse: collapse; font-size: var(--rd-texto-s); }
+.ej-ventana th, .ej-ventana td { padding: 3px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rd-linea); white-space: pre-line; overflow-wrap: anywhere; }
+.ej-ventana th { font-weight: 500; }
+.ej-ventana ul { padding-left: 18px; overflow-wrap: anywhere; }
+.ej-cambia td { font-weight: 600; }
+.ej-fallo { color: var(--rd-acento-texto); }
+.ej-aviso { color: var(--rd-apagado); font-size: var(--rd-texto-s); }
+.ej-ventana button:disabled { opacity: 0.5; cursor: default; }
+.ej-observaciones { white-space: pre-line; overflow-wrap: anywhere; color: var(--rd-apagado); font-size: var(--rd-texto-s); }
 .ej-hueco { width: 32px; }
 
 /* Cifra héroe */
@@ -227,6 +243,8 @@
   .ej-raiz .ej-periodos button { padding: 5px 8px; }
   .ej-pasos > span { min-width: 0; font-size: var(--rd-texto-s); }
   .ej-raiz button.ej-flecha { width: 28px; height: 28px; }
+  .ej-pasos { flex-wrap: wrap; }
+  .ej-raiz button.ej-pegar { height: 28px; }
   .ej-hueco { width: 28px; }
   .ej-heroe { gap: var(--rd-esp-2); padding-bottom: var(--rd-esp-2); }
   .ej-heroe-n { font-size: 40px; }

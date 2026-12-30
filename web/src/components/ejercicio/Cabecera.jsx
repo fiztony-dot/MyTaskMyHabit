@@ -1,7 +1,7 @@
 import { PERIODOS } from '../../lib/ejercicio/periodos'
 import CabeceraModulo from '../layout/CabeceraModulo'
 
-export default function Cabecera({ estado, p, puede, deporte, onResumen, onPeriodo, onMover, onActualizar }) {
+export default function Cabecera({ estado, p, puede, deporte, onResumen, onPeriodo, onMover, onActualizar, onPegar }) {
   return (
     <CabeceraModulo modulo="ejercicio">
       {deporte && (
@@ -28,6 +28,7 @@ export default function Cabecera({ estado, p, puede, deporte, onResumen, onPerio
           <button className="ej-flecha ej-pulsable" aria-label="Actualizar" title="Actualizar" onClick={onActualizar}>
             <span className="material-icons" aria-hidden="true">refresh</span>
           </button>
+          {onPegar && <button className="ej-pegar ej-pulsable" onClick={onPegar}>Pegar natación</button>}
         </div>
       </div>
     </CabeceraModulo>

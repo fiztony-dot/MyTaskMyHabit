@@ -267,3 +267,8 @@ test('con pausas se enseña el tiempo activo en sesiones, totales y comparativas
   const dia = m.deporte(datos, 'nat', per.periodo('dia', 0, HOY), HOY)
   assert.deepEqual([dia.cifras[0].v, dia.cifras[0].l], ['17 min', 'tiempo activo'])
 })
+
+test('las observaciones de la bitácora llegan al detalle de la natación', () => {
+  const datos = unir([nado(HOY)], [bit(1, HOY, { observaciones: 'texto inventado' })])
+  assert.equal(m.deporte(datos, 'nat', per.periodo('dia', 0, HOY), HOY).detalle.observaciones, 'texto inventado')
+})
